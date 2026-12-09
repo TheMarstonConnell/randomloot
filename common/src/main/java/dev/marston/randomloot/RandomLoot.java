@@ -26,15 +26,15 @@ public class RandomLoot {
         ModDataComponents.init();
         ModCriteria.init();
         ModItems.init();
+        LootCase.init();
         Recipies.init();
     }
 
     /**
      * Registration that must run after registries are frozen but before the
      * game runs; loaders call this from their common-setup phase (thread-safe
-     * context).
+     * context). Nothing needs it since 26.4 made the case's dispenser behavior data.
      */
     public static void commonSetup() {
-        LootCase.initDispenser();
     }
 }
