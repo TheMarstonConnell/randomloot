@@ -17,7 +17,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSet;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
 
@@ -66,9 +66,9 @@ public abstract class PlaceOnUseModifier extends AbstractModifier implements Use
 			}
 		}
 
-		SoundType soundtype = placedState.getSoundType();
-		level.playSound(player, blockpos, soundtype.getPlaceSound(), SoundSource.BLOCKS,
-				(soundtype.getVolume() + 1.0F) / 2.0F, soundtype.getPitch() * 0.8F);
+		BlockSoundSet sounds = placedState.getSounds(level);
+		sounds.placeSound().ifPresent(sound -> level.playSound(player, blockpos, sound, SoundSource.BLOCKS,
+				(sounds.volume() + 1.0F) / 2.0F, sounds.pitch() * 0.8F));
 		level.gameEvent(GameEvent.BLOCK_PLACE, blockpos, GameEvent.Context.of(player, placedState));
 
 		return InteractionResult.SUCCESS;

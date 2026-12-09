@@ -4,8 +4,9 @@ import dev.marston.randomloot.Config;
 import dev.marston.randomloot.RandomLoot;
 import dev.marston.randomloot.items.ModItems;
 import dev.marston.randomloot.platform.GameHooks;
-import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry;
-import fuzs.forgeconfigapiport.fabric.api.v5.ModConfigEvents;
+import fuzs.forgeconfigapiport.fabric.api.v6.ConfigRegistry;
+import fuzs.forgeconfigapiport.fabric.api.v6.ModConfigEvents;
+import fuzs.forgeconfigapiport.fabric.fml.config.ModConfig;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
@@ -15,7 +16,6 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.item.v1.EnchantmentEvents;
 import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
 import net.fabricmc.fabric.api.util.TriState;
-import net.neoforged.fml.config.ModConfig;
 
 /**
  * The Fabric mod entrypoint and, in {@link #registerHooks}, most of the Fabric shim for
@@ -42,9 +42,10 @@ public class RandomLootFabric implements ModInitializer {
         // NeoForge-style TOML config via Forge Config API Port; same file name on both loaders.
         // The hooks go first: Forge Config API Port loads the file inside register(), so a
         // loading listener added after it never hears the first load, and the mod then runs
-        // on its defaults whatever the file says.
+        // on its defaults whatever the file says. FCAP 26.4 renamed COMMON to LOCAL (as FML did
+        // in 26.3); the explicit file name keeps it randomloot-common.toml, matching NeoForge.
         registerHooks();
-        ConfigRegistry.INSTANCE.register(RandomLoot.MODID, ModConfig.Type.COMMON, Config.SPEC);
+        ConfigRegistry.INSTANCE.register(RandomLoot.MODID, ModConfig.Type.LOCAL, Config.SPEC, "randomloot-common.toml");
 
         // Shared gametests from the common table; does nothing outside a gametest run or dev environment.
         RandomLootFabricGameTests.registerShared();

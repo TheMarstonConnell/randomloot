@@ -6,8 +6,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 
-import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.ParseResults;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestion;
 
@@ -41,6 +39,10 @@ import dev.marston.randomloot.recipes.TraitAdditionRecipe;
 import dev.marston.randomloot.loot.modifiers.TraitDispatch;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.ParseContext;
+import net.minecraft.commands.ServerPlayerSuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -651,8 +653,8 @@ public final class GameTestBodies {
 
 	/**
 	 * A redstone-fired dispenser consumes a Loot Case and ejects generated gear instead
-	 * of the case itself. The regression was initDispenser() never being called, which
-	 * left the vanilla item-eject behavior in place.
+	 * of the case itself. The regression was the case's dispenser behavior never being
+	 * hooked up, which left the vanilla item-eject behavior in place.
 	 */
 	public static void dispenserOpensCase(GameTestHelper helper) {
 		BlockPos dispenserPos = new BlockPos(1, 1, 1);
@@ -1658,7 +1660,7 @@ public final class GameTestBodies {
 	public static void adminCommands(GameTestHelper helper) {
 		ServerPlayer player = helper.makeMockServerPlayerInLevel();
 		CommandSourceStack source = player.createCommandSourceStack().withPermission(PermissionSet.ALL_PERMISSIONS);
-		CommandDispatcher<CommandSourceStack> commands = helper.getLevel().getServer().getCommands().getDispatcher();
+		Commands commands = helper.getLevel().getServer().getCommands();
 
 		helper.assertTrue(run(commands, source, "randomloot give sword") == 1, "give should succeed");
 		ItemStack given = player.getInventory().getNonEquipmentItems().stream()
@@ -1719,9 +1721,15 @@ public final class GameTestBodies {
 				"the reply should name the trait as it is on the gear, " + onGear + ", got " + replies);
 
 		// Tab-completion for `trait add` only offers traits the command would accept.
-		ParseResults<CommandSourceStack> parse = commands.parse("randomloot trait add ", source);
-		List<String> suggested = commands.getCompletionSuggestions(parse).join().getList().stream()
-				.map(Suggestion::getText).toList();
+		// 26.4 completes against the server's suggestion tree, from a player context (opped, like source).
+		SuggestionContext asOp = new ServerPlayerSuggestionContext(player) {
+			@Override
+			public PermissionSet permissions() {
+				return PermissionSet.ALL_PERMISSIONS;
+			}
+		};
+		List<String> suggested = commands.suggestionBox().parse("randomloot trait add ", asOp).computeSuggestions()
+				.join().getList().stream().map(Suggestion::getText).toList();
 		helper.assertTrue(suggested.contains("critical"), "addable trait should be suggested");
 		helper.assertFalse(suggested.contains("thorny"), "armor-only trait must not be suggested for a sword");
 		helper.assertFalse(suggested.contains("void_touched"),
@@ -1735,7 +1743,7 @@ public final class GameTestBodies {
 				.withMaximumPermission(PermissionSet.NO_PERMISSIONS);
 		boolean denied;
 		try {
-			commands.execute("randomloot xp 1", noPerms);
+			execute(commands, noPerms, "randomloot xp 1");
 			denied = false;
 		} catch (CommandSyntaxException e) {
 			denied = true;
@@ -2239,9 +2247,17 @@ public final class GameTestBodies {
 		return tab;
 	}
 
-	public static int run(CommandDispatcher<CommandSourceStack> commands, CommandSourceStack source, String command) {
+	/** 26.4: Commands keeps no dispatcher; parse through the server's tree, then execute. */
+	private static int execute(Commands commands, CommandSourceStack source, String command)
+			throws CommandSyntaxException {
+		return commands.parseBox().parse(command, ParseContext.of(source)).unpack().executeAll(source,
+				(ctx, success, result) -> {
+				});
+	}
+
+	public static int run(Commands commands, CommandSourceStack source, String command) {
 		try {
-			return commands.execute(command, source);
+			return execute(commands, source, command);
 		} catch (CommandSyntaxException e) {
 			throw new IllegalStateException("command failed to parse: " + command, e);
 		}

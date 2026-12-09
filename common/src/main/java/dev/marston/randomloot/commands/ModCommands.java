@@ -1,7 +1,5 @@
 package dev.marston.randomloot.commands;
 
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 
@@ -12,9 +10,13 @@ import dev.marston.randomloot.loot.TraitEligibility;
 import dev.marston.randomloot.loot.TraitGrant;
 import dev.marston.randomloot.loot.modifiers.Modifier;
 import dev.marston.randomloot.loot.modifiers.ModifierRegistry;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityTypes;
@@ -37,56 +39,54 @@ import java.util.stream.Stream;
  */
 public class ModCommands {
 
-	private static final SuggestionProvider<CommandSourceStack> ADDABLE_TRAITS = (ctx, builder) -> {
-		ServerPlayer player = ctx.getSource().getPlayer();
-		if (player == null) {
+	private static final SuggestionProvider<CommandSourceStack> ADDABLE_TRAITS = SuggestionProviders.serverOnly((server, ctx, builder) -> {
+		if (!(ctx.getSource().entity() instanceof ServerPlayer player)) {
 			return builder.buildFuture();
 		}
 		ItemStack held = player.getMainHandItem();
 		if (!LootUtils.isLootGear(held)) {
 			return builder.buildFuture();
 		}
-		return SharedSuggestionProvider.suggest(ModifierRegistry.getModifiers().values().stream()
+		return SuggestionContext.suggest(ModifierRegistry.getModifiers().values().stream()
 				.filter(mod -> TraitEligibility.check(held, mod).allowed()).map(Modifier::tagName), builder);
-	};
+	});
 
-	private static final SuggestionProvider<CommandSourceStack> HELD_TRAITS = (ctx, builder) -> {
-		ServerPlayer player = ctx.getSource().getPlayer();
-		if (player == null) {
+	private static final SuggestionProvider<CommandSourceStack> HELD_TRAITS = SuggestionProviders.serverOnly((server, ctx, builder) -> {
+		if (!(ctx.getSource().entity() instanceof ServerPlayer player)) {
 			return builder.buildFuture();
 		}
 		// Raw tag keys, not getModifiers(): config-disabled traits should still be removable.
-		return SharedSuggestionProvider
+		return SuggestionContext
 				.suggest(LootUtils.rawTraitNames(player.getMainHandItem()), builder);
-	};
+	});
 
-	private static final SuggestionProvider<CommandSourceStack> GEAR_TYPES = (ctx, builder) -> SharedSuggestionProvider
+	private static final SuggestionProvider<CommandSourceStack> GEAR_TYPES = SuggestionProviders.serverOnly((server, ctx, builder) -> SuggestionContext
 			.suggest(Stream.of(ToolType.values()).filter(t -> t != ToolType.NULL)
-					.map(t -> t.name().toLowerCase(Locale.ROOT)), builder);
+					.map(t -> t.name().toLowerCase(Locale.ROOT)), builder));
 
 	/** Registers /randomloot; called from each loader's command-registration hook. */
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
 		dispatcher.register(Commands.literal("randomloot")
-				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+				.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
 				.then(Commands.literal("give")
-						.then(Commands.argument("type", StringArgumentType.word())
+						.then(Commands.argument("type", StringArgument.word())
 								.suggests(GEAR_TYPES)
-								.executes(ctx -> give(ctx.getSource(), StringArgumentType.getString(ctx, "type")))))
+								.executes(ctx -> give(ctx.getSource(), StringArgument.getString(ctx, "type")))))
 				.then(Commands.literal("trait")
 						.then(Commands.literal("add")
-								.then(Commands.argument("trait", StringArgumentType.word())
+								.then(Commands.argument("trait", StringArgument.word())
 										.suggests(ADDABLE_TRAITS)
 										.executes(ctx -> addTrait(ctx.getSource(),
-												StringArgumentType.getString(ctx, "trait")))))
+												StringArgument.getString(ctx, "trait")))))
 						.then(Commands.literal("remove")
-								.then(Commands.argument("trait", StringArgumentType.word())
+								.then(Commands.argument("trait", StringArgument.word())
 										.suggests(HELD_TRAITS)
 										.executes(ctx -> removeTrait(ctx.getSource(),
-												StringArgumentType.getString(ctx, "trait"))))))
+												StringArgument.getString(ctx, "trait"))))))
 				.then(Commands.literal("xp")
-						.then(Commands.argument("amount", IntegerArgumentType.integer(1))
+						.then(Commands.argument("amount", IntegerArgument.integer(1))
 								.executes(ctx -> addXp(ctx.getSource(),
-										IntegerArgumentType.getInteger(ctx, "amount"))))));
+										IntegerArgument.getInteger(ctx, "amount"))))));
 	}
 
 	private static int give(CommandSourceStack source, String typeName) throws CommandSyntaxException {

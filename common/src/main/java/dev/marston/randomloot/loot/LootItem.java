@@ -399,7 +399,8 @@ public class LootItem extends LootGearItem {
 		Direction face = ctx.getClickedFace();
 		BlockTransformer transformer = level.registryAccess().lookupOrThrow(Registries.BLOCK_TRANSFORMER).getValueOrThrow(key);
 		for (BlockTransformer.BlockTransformData data : transformer.transforms()) {
-			if (!data.sound().equals(sound) || data.disallowedFaces().contains(face)) {
+			// 26.4 made the transform's sound optional; an unset sound never matches an action.
+			if (!data.sound().filter(sound::equals).isPresent() || data.disallowedFaces().contains(face)) {
 				continue;
 			}
 			BlockState newState = data.blockStateProvider().value().getOptionalState(level, level.getRandom(), pos);
