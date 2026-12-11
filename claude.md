@@ -12,7 +12,7 @@ An RPG-style loot system mod for Minecraft that generates randomized tools with 
 - **NeoForge**: 26.4.0.16-beta · **ModDevGradle**: 2.0.150
 - **Fabric**: loader 0.20.1, fabric-api 0.169.3+26.4, fabric-loom 1.20.1
 - **Forge Config API Port**: 26.4.1 (NeoForge config API on Fabric; bundled jar-in-jar)
-- **Gradle**: 9.8.1 (wrapper) — fabric-loom 1.18 requires Gradle ≥9.7 and a Java 25 launcher JVM
+- **Gradle**: 9.9.4 (wrapper) — fabric-loom 1.20 requires Gradle ≥9.9 and a Java 25 launcher JVM
 - **Java**: 25 (toolchain auto-provisioned via foojay-resolver-convention 1.0.0; loom 1.18 also requires the Gradle launcher JVM itself to be 25)
 - **Mod ID**: `randomloot`
 - **Package**: `dev.marston.randomloot`
