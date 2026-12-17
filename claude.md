@@ -9,7 +9,7 @@ An RPG-style loot system mod for Minecraft that generates randomized tools with 
 
 ## Current Version
 - **Minecraft**: 26.4 (fabric/NeoForm artifacts use `26.4`; NeoForge builds are `26.4.0.x`)
-- **NeoForge**: 26.4.0.33-beta · **ModDevGradle**: 2.0.150
+- **NeoForge**: 26.4.0.34-beta · **ModDevGradle**: 2.0.150
 - **Fabric**: loader 0.20.1, fabric-api 0.169.4+26.4, fabric-loom 1.20.2
 - **Forge Config API Port**: 26.4.2 (NeoForge config API on Fabric; bundled jar-in-jar)
 - **Gradle**: 9.9.4 (wrapper) — fabric-loom 1.20 requires Gradle ≥9.9.0 and a Java 25 launcher JVM
