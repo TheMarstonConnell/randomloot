@@ -8,9 +8,9 @@ An RPG-style loot system mod for Minecraft that generates randomized tools with 
 **Vocabulary**: `GLOSSARY.md` (repo root) defines the project's words - gear, trait, case, goodness, forger, reveal roll - and names its modules (loader shim, loader hook contract, gametest table, trait grant, trait dispatch, gear roll, XP step, trait declaration, trait registry, config setting, wiki generation). Use those words in code comments and PRs, and when you introduce a module, add its name there.
 
 ## Current Version
-- **Minecraft**: 26.4 (fabric/NeoForm artifacts use `26.4`; NeoForge builds are `26.4.0.x`)
-- **NeoForge**: 26.4.0.34-beta · **ModDevGradle**: 2.0.150
-- **Fabric**: loader 0.20.1, fabric-api 0.169.4+26.4, fabric-loom 1.20.2
+- **Minecraft**: 26.4.1 (fabric/NeoForm artifacts use `26.4.1`; NeoForge builds are `26.4.1.x`)
+- **NeoForge**: 26.4.1.0-beta · **ModDevGradle**: 2.0.151
+- **Fabric**: loader 0.20.1, fabric-api 0.169.5+26.4.1, fabric-loom 1.20.2
 - **Forge Config API Port**: 26.4.2 (NeoForge config API on Fabric; bundled jar-in-jar)
 - **Gradle**: 9.9.4 (wrapper) — fabric-loom 1.20 requires Gradle ≥9.9.0 and a Java 25 launcher JVM
 - **Java**: 25 (toolchain auto-provisioned via foojay-resolver-convention 1.0.0; loom 1.20 also requires the Gradle launcher JVM itself to be 25)
