@@ -71,8 +71,22 @@ jobs:
             }
             fs.writeFileSync(`${dir}/issues.md`, issues);
 
+      # Without an output, the prompts below ask for a first pass.
+      - name: Find what earlier passes covered
+        id: pass
+        continue-on-error: true
+        uses: actions/github-script@v7
+        env:
+          CTX_DIR: ${{ runner.temp }}/codex-review
+        with:
+          script: |
+            const findPass = require(`${process.env.GITHUB_WORKSPACE}/.github/codex/review-pass.js`);
+            await findPass({ github, context, core });
+
       - name: Build review prompt
         env:
+          CODEX_PASS: ${{ steps.pass.outputs.codex || 'first' }}
+          MINIMALISM_PASS: ${{ steps.pass.outputs.minimalism || 'first' }}
           CTX_DIR: ${{ runner.temp }}/codex-review
           PR_NUMBER: ${{ github.event.pull_request.number }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
@@ -82,15 +96,17 @@ jobs:
               echo "Review pull request #${PR_NUMBER} of this repository."
               echo
               echo "The fixed point is origin/${BASE_REF}."
+              echo "Pass: $3."
               echo "Spec context files:"
               echo "- ${CTX_DIR}/pr.md (PR title and description)"
               echo "- ${CTX_DIR}/issues.md (linked issues; may be empty)"
+              echo "Open threads file: ${CTX_DIR}/threads.json"
               echo
-              cat "$1"
+              cat "$1" .github/codex/review-passes.md
             } > "$2"
           }
-          build_prompt .github/codex/review-prompt.md "${CTX_DIR}/prompt.md"
-          build_prompt .github/codex/minimalism-review-prompt.md "${CTX_DIR}/minimalism-prompt.md"
+          build_prompt .github/codex/review-prompt.md "${CTX_DIR}/prompt.md" "${CODEX_PASS}"
+          build_prompt .github/codex/minimalism-review-prompt.md "${CTX_DIR}/minimalism-prompt.md" "${MINIMALISM_PASS}"
 
       # Auth comes from the CODEX_AUTH_JSON repository secret (a codex
       # ChatGPT login). Each codex step restores it only for that process and
@@ -183,58 +199,61 @@ jobs:
       # Read-only sandbox, and no GitHub token in the environment: codex can
       # inspect the checkout but not write, reach the network, or post
       # anything. The github-script steps are the only writers.
-      - name: Run codex
+      #
+      # Both reviews run at once. Each records its own success, so one failing
+      # or timing out fails the job without costing the other.
+      - name: Run codex and minimalism reviews
+        id: reviews
+        timeout-minutes: 30
         env:
           CTX_DIR: ${{ runner.temp }}/codex-review
           CODEX_AUTH_JSON: ${{ secrets.CODEX_AUTH_JSON }}
         run: |
+          set -o pipefail
           mkdir -p ~/.codex
           printf '%s' "$CODEX_AUTH_JSON" > ~/.codex/auth.json
           chmod 600 ~/.codex/auth.json
           unset CODEX_AUTH_JSON
           trap 'rm -f ~/.codex/auth.json' EXIT
-          codex exec \
-            --model gpt-6.3-astra \
-            -c model_reasoning_effort=low \
-            --sandbox read-only \
-            --output-schema .github/codex/review-schema.json \
-            --output-last-message "${CTX_DIR}/review.json" \
-            - < "${CTX_DIR}/prompt.md"
-          jq -e --arg head "$(git rev-parse HEAD)" \
-            '.reviewed_commit == $head' "${CTX_DIR}/review.json" > /dev/null
+          head=$(git rev-parse HEAD)
+
+          # $1 is the review's name, $2 the prefix of its files.
+          review() {
+            codex exec \
+              --model gpt-6.3-astra \
+              -c model_reasoning_effort=low \
+              --sandbox read-only \
+              --output-schema ".github/codex/$2review-schema.json" \
+              --output-last-message "${CTX_DIR}/$2review.json" \
+              - < "${CTX_DIR}/$2prompt.md" 2>&1 | sed -u "s/^/[$1] /" &&
+              jq -e --arg head "$head" '.reviewed_commit == $head' \
+                "${CTX_DIR}/$2review.json" > /dev/null &&
+              echo "$1=success" >> "$GITHUB_OUTPUT"
+          }
+          review codex "" & codex=$!
+          review minimalism minimalism- & minimalism=$!
+
+          failed=0
+          wait "$codex" || { echo "::error::codex review failed"; failed=1; }
+          wait "$minimalism" || { echo "::error::minimalism review failed"; failed=1; }
+          exit "$failed"
 
       - name: Post review
+        if: ${{ !cancelled() && steps.reviews.outputs.codex == 'success' }}
         uses: actions/github-script@v7
         env:
+          CTX_DIR: ${{ runner.temp }}/codex-review
           REVIEW_FILE: ${{ runner.temp }}/codex-review/review.json
         with:
           script: |
             const post = require(`${process.env.GITHUB_WORKSPACE}/.github/codex/post-review.js`);
             await post({ github, context });
 
-      - name: Run minimalism review
-        env:
-          CTX_DIR: ${{ runner.temp }}/codex-review
-          CODEX_AUTH_JSON: ${{ secrets.CODEX_AUTH_JSON }}
-        run: |
-          mkdir -p ~/.codex
-          printf '%s' "$CODEX_AUTH_JSON" > ~/.codex/auth.json
-          chmod 600 ~/.codex/auth.json
-          unset CODEX_AUTH_JSON
-          trap 'rm -f ~/.codex/auth.json' EXIT
-          codex exec \
-            --model gpt-6.3-astra \
-            -c model_reasoning_effort=low \
-            --sandbox read-only \
-            --output-schema .github/codex/minimalism-review-schema.json \
-            --output-last-message "${CTX_DIR}/minimalism-review.json" \
-            - < "${CTX_DIR}/minimalism-prompt.md"
-          jq -e --arg head "$(git rev-parse HEAD)" \
-            '.reviewed_commit == $head' "${CTX_DIR}/minimalism-review.json" > /dev/null
-
       - name: Post minimalism review
+        if: ${{ !cancelled() && steps.reviews.outputs.minimalism == 'success' }}
         uses: actions/github-script@v7
         env:
+          CTX_DIR: ${{ runner.temp }}/codex-review
           REVIEW_FILE: ${{ runner.temp }}/codex-review/minimalism-review.json
           REVIEW_KIND: minimalism
         with:
