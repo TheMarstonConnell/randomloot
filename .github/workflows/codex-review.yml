@@ -100,7 +100,7 @@ jobs:
               echo "Spec context files:"
               echo "- ${CTX_DIR}/pr.md (PR title and description)"
               echo "- ${CTX_DIR}/issues.md (linked issues; may be empty)"
-              echo "Open threads file: ${CTX_DIR}/threads.json"
+              echo "Open findings file: ${CTX_DIR}/open-findings.json"
               echo
               cat "$1" .github/codex/review-passes.md
             } > "$2"
@@ -148,10 +148,16 @@ jobs:
         with:
           script: |
             const fs = require('fs');
-            const { fetchThreads, candidates } = require(
+            const { fetchThreads, candidates, openFindings } = require(
               `${process.env.GITHUB_WORKSPACE}/.github/codex/threads.js`
             );
-            const found = candidates(await fetchThreads({ github, context }));
+            const threads = await fetchThreads({ github, context });
+            // Reviewers must also know the findings a person has replied to.
+            fs.writeFileSync(
+              `${process.env.CTX_DIR}/open-findings.json`,
+              JSON.stringify(openFindings(threads), null, 2)
+            );
+            const found = candidates(threads);
             fs.writeFileSync(
               `${process.env.CTX_DIR}/threads.json`,
               JSON.stringify(found, null, 2)

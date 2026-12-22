@@ -237,7 +237,6 @@ Big jump — Minecraft adopted calendar versioning and shipped deobfuscated. See
 - **After opening or updating a PR, wait until both summary comments name the head commit, then fix everything from both in one push.** A push cancels the review in flight. Edit the PR description before you push: an edit alone does not start a review.
 - **The first pass covers the whole diff; later passes do not.** A later pass covers what changed since the last reviewed commit and serious bugs anywhere. It checks the whole diff again only against a changed PR description or linked issue. The rules are in `.github/codex/review-passes.md`.
 - **To get a full review again**, re-run the workflow on a head both reviews have finished.
-- `review-pass.js` reads the last reviewed commit from the fourth line of each summary, which `summaries.js` writes and parses. A summary it cannot parse, or a commit no longer in the branch, means a first pass.
 
 ## Key Files
 - `gradle.properties` - Version configuration, mod metadata

@@ -1,8 +1,10 @@
 const fs = require('fs');
-const { findSummary, requirementsFingerprint, summaryHeader } = require('./summaries.js');
+const {
+  REVIEWERS, fetchSummaries, requirementsFingerprint, summaryHeader,
+} = require('./summaries.js');
 
 const KIND = process.env.REVIEW_KIND || 'codex';
-const AXES = { codex: ['standards', 'spec'], minimalism: ['minimalism'] }[KIND];
+const { axes: AXES } = REVIEWERS[KIND];
 
 module.exports = async ({ github, context }) => {
   const pr = context.payload.pull_request;
@@ -13,7 +15,7 @@ module.exports = async ({ github, context }) => {
   const review = JSON.parse(raw);
 
   const upsertSummary = async (body) => {
-    const existing = await findSummary({ github, context, kind: KIND });
+    const existing = (await fetchSummaries({ github, context }))[KIND];
     if (existing) {
       await github.rest.issues.updateComment({ ...repo, comment_id: existing.id, body });
     } else {

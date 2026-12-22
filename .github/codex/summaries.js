@@ -1,9 +1,15 @@
 const crypto = require('crypto');
 const fs = require('fs');
 
-const MARKERS = {
-  codex: '<!-- codex-two-axis-review -->',
-  minimalism: '<!-- codex-minimalism-review -->',
+const REVIEWERS = {
+  codex: {
+    marker: '<!-- codex-two-axis-review -->',
+    axes: ['standards', 'spec'],
+  },
+  minimalism: {
+    marker: '<!-- codex-minimalism-review -->',
+    axes: ['minimalism'],
+  },
 };
 
 // Everything below the header line is model output and is never parsed.
@@ -11,7 +17,7 @@ const HEADER_LINE = 3;
 const REVIEWED = /^Reviewed ([0-9a-f]{40}) for requirements ([0-9a-f]{16}): /;
 
 function summaryHeader({ kind, head, requirements }) {
-  return `${MARKERS[kind]}\n## ${kind} review\n\n` +
+  return `${REVIEWERS[kind].marker}\n## ${kind} review\n\n` +
     `Reviewed ${head} for requirements ${requirements}: `;
 }
 
@@ -27,17 +33,18 @@ function requirementsFingerprint(dir) {
   return hash.digest('hex').slice(0, 16);
 }
 
-async function findSummary({ github, context, kind }) {
+async function fetchSummaries({ github, context }) {
   const comments = await github.paginate(github.rest.issues.listComments, {
     ...context.repo, issue_number: context.payload.pull_request.number, per_page: 100,
   });
-  return comments.find((c) =>
-    c.user?.type === 'Bot' &&
-    c.user.login === 'github-actions[bot]' &&
-    c.body?.includes(MARKERS[kind])
-  );
+  return Object.fromEntries(Object.entries(REVIEWERS).map(([kind, { marker }]) =>
+    [kind, comments.find((c) =>
+      c.user?.type === 'Bot' &&
+      c.user.login === 'github-actions[bot]' &&
+      c.body?.includes(marker)
+    )]));
 }
 
 module.exports = {
-  MARKERS, summaryHeader, parseSummary, requirementsFingerprint, findSummary,
+  REVIEWERS, summaryHeader, parseSummary, requirementsFingerprint, fetchSummaries,
 };

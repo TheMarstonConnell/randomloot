@@ -34,7 +34,7 @@ fixed-point diff belong to this pull request. Report only:
 Leave out every other finding about code an earlier pass covered. Do not list
 what you left out.
 
-**Either pass.** The open threads file lists findings already posted on the pull
-request; it may be missing. Each body starts with its axis. Do not return those
+**Either pass.** The open findings file lists findings already posted on the
+pull request; it may be missing. Each body starts with its axis. Do not return those
 again in `findings`, even reworded: that posts a duplicate. Instead, name in
 `summary` the ones on your axes that are still true.
