@@ -162,8 +162,8 @@ jobs:
             cat .github/codex/resolve-prompt.md
           } > "${CTX_DIR}/resolve-prompt-full.md"
           codex exec \
-            --model gpt-5.6-sol \
-            -c model_reasoning_effort=medium \
+            --model gpt-6.3-astra \
+            -c model_reasoning_effort=low \
             --sandbox read-only \
             --output-schema .github/codex/resolve-schema.json \
             --output-last-message "${CTX_DIR}/resolutions.json" \
@@ -194,8 +194,8 @@ jobs:
           unset CODEX_AUTH_JSON
           trap 'rm -f ~/.codex/auth.json' EXIT
           codex exec \
-            --model gpt-5.6-sol \
-            -c model_reasoning_effort=medium \
+            --model gpt-6.3-astra \
+            -c model_reasoning_effort=low \
             --sandbox read-only \
             --output-schema .github/codex/review-schema.json \
             --output-last-message "${CTX_DIR}/review.json" \
@@ -223,8 +223,8 @@ jobs:
           unset CODEX_AUTH_JSON
           trap 'rm -f ~/.codex/auth.json' EXIT
           codex exec \
-            --model gpt-5.6-sol \
-            -c model_reasoning_effort=medium \
+            --model gpt-6.3-astra \
+            -c model_reasoning_effort=low \
             --sandbox read-only \
             --output-schema .github/codex/minimalism-review-schema.json \
             --output-last-message "${CTX_DIR}/minimalism-review.json" \
