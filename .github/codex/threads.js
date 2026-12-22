@@ -77,27 +77,31 @@ async function fetchThread({ github, id }) {
   return drainComments({ github, thread: res.node });
 }
 
-function candidates(threads) {
-  const found = [];
-  for (const t of threads) {
-    if (t.isResolved) continue;
-    const comments = t.comments.nodes;
-    if (comments.length === 0) continue;
-    const first = comments[0];
-    if (first.author?.login !== 'github-actions') continue;
-    if (!FINDING_PREFIX.test(first.body)) continue;
-    // A non-bot reply makes the thread theirs; an unnamed author was a person.
-    if (comments.some((c) => c.author?.__typename !== 'Bot')) continue;
-    found.push({
-      id: t.id,
-      path: first.path,
-      // line is null once the anchor line is gone; originalLine remembers it.
-      line: first.line ?? first.originalLine,
-      outdated: t.isOutdated,
-      body: first.body,
-    });
-  }
-  return found;
+function describe(thread) {
+  const first = thread.comments.nodes[0];
+  return {
+    id: thread.id,
+    path: first.path,
+    // line is null once the anchor line is gone; originalLine remembers it.
+    line: first.line ?? first.originalLine,
+    outdated: thread.isOutdated,
+    body: first.body,
+  };
 }
 
-module.exports = { fetchThreads, fetchThread, candidates };
+function isOpenFinding(thread) {
+  const first = thread.comments.nodes[0];
+  return !thread.isResolved && first?.author?.login === 'github-actions' &&
+    FINDING_PREFIX.test(first.body);
+}
+
+// A non-bot reply makes the thread theirs; an unnamed author was a person.
+function isOurs(thread) {
+  return thread.comments.nodes.every((c) => c.author?.__typename === 'Bot');
+}
+
+const openFindings = (threads) => threads.filter(isOpenFinding).map(describe);
+const candidates = (threads) =>
+  threads.filter((t) => isOpenFinding(t) && isOurs(t)).map(describe);
+
+module.exports = { fetchThreads, fetchThread, candidates, openFindings };

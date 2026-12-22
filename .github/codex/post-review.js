@@ -1,18 +1,10 @@
 const fs = require('fs');
+const {
+  REVIEWERS, fetchSummaries, requirementsFingerprint, summaryHeader,
+} = require('./summaries.js');
 
-const REVIEWERS = {
-  codex: {
-    marker: '<!-- codex-two-axis-review -->',
-    axes: ['standards', 'spec'],
-  },
-  minimalism: {
-    marker: '<!-- codex-minimalism-review -->',
-    axes: ['minimalism'],
-  },
-};
 const KIND = process.env.REVIEW_KIND || 'codex';
-const { marker: MARKER, axes: AXES } = REVIEWERS[KIND];
-const TITLE = `${KIND} review`;
+const { axes: AXES } = REVIEWERS[KIND];
 
 module.exports = async ({ github, context }) => {
   const pr = context.payload.pull_request;
@@ -23,14 +15,7 @@ module.exports = async ({ github, context }) => {
   const review = JSON.parse(raw);
 
   const upsertSummary = async (body) => {
-    const comments = await github.paginate(github.rest.issues.listComments, {
-      ...repo, issue_number: pr.number, per_page: 100,
-    });
-    const existing = comments.find((c) =>
-      c.user?.type === 'Bot' &&
-      c.user.login === 'github-actions[bot]' &&
-      c.body?.includes(MARKER)
-    );
+    const existing = (await fetchSummaries({ github, context }))[KIND];
     if (existing) {
       await github.rest.issues.updateComment({ ...repo, comment_id: existing.id, body });
     } else {
@@ -89,8 +74,10 @@ module.exports = async ({ github, context }) => {
   const counts = Object.fromEntries(AXES.map((axis) => [axis, 0]));
   for (const f of review.findings) counts[f.axis] = (counts[f.axis] || 0) + 1;
 
-  let body = `${MARKER}\n## ${TITLE}\n\n`;
-  body += `Reviewed ${headSha}: ${review.findings.length} finding(s):`;
+  let body = summaryHeader({
+    kind: KIND, head: headSha, requirements: requirementsFingerprint(process.env.CTX_DIR),
+  });
+  body += `${review.findings.length} new finding(s):`;
   body += ` ${AXES.map((axis) => `${counts[axis]} ${axis}`).join(', ')}.\n\n`;
   body += review.summary.trim() + '\n';
   if (unanchored.length > 0) {
