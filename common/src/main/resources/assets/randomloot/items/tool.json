@@ -170,6 +170,34 @@
                 }
             },
             {
+                "threshold": 0.1023,
+                "model": {
+                    "type": "minecraft:model",
+                    "model": "randomloot:item/tools/pickaxe/24"
+                }
+            },
+            {
+                "threshold": 0.1024,
+                "model": {
+                    "type": "minecraft:model",
+                    "model": "randomloot:item/tools/pickaxe/25"
+                }
+            },
+            {
+                "threshold": 0.1025,
+                "model": {
+                    "type": "minecraft:model",
+                    "model": "randomloot:item/tools/pickaxe/26"
+                }
+            },
+            {
+                "threshold": 0.1026,
+                "model": {
+                    "type": "minecraft:model",
+                    "model": "randomloot:item/tools/pickaxe/27"
+                }
+            },
+            {
                 "threshold": 0.2,
                 "model": {
                     "type": "minecraft:model",
@@ -258,6 +286,34 @@
                 "model": {
                     "type": "minecraft:model",
                     "model": "randomloot:item/tools/shovel/13"
+                }
+            },
+            {
+                "threshold": 0.2013,
+                "model": {
+                    "type": "minecraft:model",
+                    "model": "randomloot:item/tools/shovel/14"
+                }
+            },
+            {
+                "threshold": 0.2014,
+                "model": {
+                    "type": "minecraft:model",
+                    "model": "randomloot:item/tools/shovel/15"
+                }
+            },
+            {
+                "threshold": 0.2015,
+                "model": {
+                    "type": "minecraft:model",
+                    "model": "randomloot:item/tools/shovel/16"
+                }
+            },
+            {
+                "threshold": 0.2016,
+                "model": {
+                    "type": "minecraft:model",
+                    "model": "randomloot:item/tools/shovel/17"
                 }
             },
             {
@@ -391,6 +447,34 @@
                 "model": {
                     "type": "minecraft:model",
                     "model": "randomloot:item/tools/axe/19"
+                }
+            },
+            {
+                "threshold": 0.3019,
+                "model": {
+                    "type": "minecraft:model",
+                    "model": "randomloot:item/tools/axe/20"
+                }
+            },
+            {
+                "threshold": 0.302,
+                "model": {
+                    "type": "minecraft:model",
+                    "model": "randomloot:item/tools/axe/21"
+                }
+            },
+            {
+                "threshold": 0.3021,
+                "model": {
+                    "type": "minecraft:model",
+                    "model": "randomloot:item/tools/axe/22"
+                }
+            },
+            {
+                "threshold": 0.3022,
+                "model": {
+                    "type": "minecraft:model",
+                    "model": "randomloot:item/tools/axe/23"
                 }
             },
             {
@@ -769,6 +853,34 @@
                 "model": {
                     "type": "minecraft:model",
                     "model": "randomloot:item/tools/sword/54"
+                }
+            },
+            {
+                "threshold": 0.4054,
+                "model": {
+                    "type": "minecraft:model",
+                    "model": "randomloot:item/tools/sword/55"
+                }
+            },
+            {
+                "threshold": 0.4055,
+                "model": {
+                    "type": "minecraft:model",
+                    "model": "randomloot:item/tools/sword/56"
+                }
+            },
+            {
+                "threshold": 0.4056,
+                "model": {
+                    "type": "minecraft:model",
+                    "model": "randomloot:item/tools/sword/57"
+                }
+            },
+            {
+                "threshold": 0.4057,
+                "model": {
+                    "type": "minecraft:model",
+                    "model": "randomloot:item/tools/sword/58"
                 }
             },
             {

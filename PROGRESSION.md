@@ -76,10 +76,10 @@ Random Loot generates four types of tools, each with multiple texture variants:
 
 | Tool Type | Texture Variants | Primary Use |
 |-----------|------------------|-------------|
-| Pickaxe | 23 | Mining stone and ores |
-| Axe | 19 | Chopping wood |
-| Shovel | 13 | Digging dirt and sand |
-| Sword | 54 | Combat |
+| Pickaxe | 27 | Mining stone and ores |
+| Axe | 23 | Chopping wood |
+| Shovel | 17 | Digging dirt and sand |
+| Sword | 58 | Combat |
 
 Armor comes in 19 sets, each covering all four pieces.
 
