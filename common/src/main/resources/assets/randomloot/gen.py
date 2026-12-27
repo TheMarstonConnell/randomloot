@@ -1,9 +1,9 @@
-"""Writes items/tool.json AND items/armor.json from the model variants on disk.
+"""Writes the overrides of models/item/tool.json AND models/item/armor.json from the model variants on disk.
 
 Both files carry the IDENTICAL union of every tool and armor entry: while a
 freshly opened item is rolling (LootUtils.rollingTexture), the cosmetic
 property spins through every variant of every type, so a sword stack must be
-able to display helmet looks and vice versa. Only the fallback model differs.
+able to display helmet looks and vice versa. The rest of each file is kept.
 
 Tool counts come from listing models/item/tools/<type>; armor sets are the
 fixed 1..ARMOR_SETS from gen_armor.py + gen_armor_netherite.py. Offsets must
@@ -13,7 +13,7 @@ match LootUtils.typeOffset(). Run from this directory: python3 gen.py
 import json
 import os
 
-ARMOR_SETS = 15
+ARMOR_SETS = 19
 
 # (type offset, model path prefix) in LootUtils.typeOffset() order.
 TOOL_TYPES = [
@@ -33,11 +33,8 @@ ARMOR_TYPES = [
 def entries_for(offset, prefix, count):
     return [
         {
-            "threshold": round(offset + i / 10000, 4),
-            "model": {
-                "type": "minecraft:model",
-                "model": f"randomloot:item/{prefix}/{i + 1}",
-            },
+            "predicate": {"randomloot:cosmetic": round(offset + i / 10000, 4)},
+            "model": f"randomloot:item/{prefix}/{i + 1}",
         }
         for i in range(count)
     ]
@@ -53,16 +50,12 @@ def main():
         entries += entries_for(offset, prefix, ARMOR_SETS)
 
     for name in ("tool", "armor"):
-        with open(f"items/{name}.json", "w") as f:
-            json.dump({
-                "model": {
-                    "type": "minecraft:range_dispatch",
-                    "property": "randomloot:cosmetic",
-                    "scale": 1,
-                    "fallback": {"type": "minecraft:model", "model": f"randomloot:item/{name}"},
-                    "entries": entries,
-                }
-            }, f, indent=4)
+        path = f"models/item/{name}.json"
+        with open(path) as f:
+            model = json.load(f)
+        model["overrides"] = entries
+        with open(path, "w") as f:
+            json.dump(model, f, indent=2)
             f.write("\n")
 
 
