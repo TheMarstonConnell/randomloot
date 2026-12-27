@@ -138,6 +138,36 @@
     },
     {
       "predicate": {
+        "randomloot:cosmetic": 0.1022
+      },
+      "model": "randomloot:item/tools/pickaxe/23"
+    },
+    {
+      "predicate": {
+        "randomloot:cosmetic": 0.1023
+      },
+      "model": "randomloot:item/tools/pickaxe/24"
+    },
+    {
+      "predicate": {
+        "randomloot:cosmetic": 0.1024
+      },
+      "model": "randomloot:item/tools/pickaxe/25"
+    },
+    {
+      "predicate": {
+        "randomloot:cosmetic": 0.1025
+      },
+      "model": "randomloot:item/tools/pickaxe/26"
+    },
+    {
+      "predicate": {
+        "randomloot:cosmetic": 0.1026
+      },
+      "model": "randomloot:item/tools/pickaxe/27"
+    },
+    {
+      "predicate": {
         "randomloot:cosmetic": 0.2
       },
       "model": "randomloot:item/tools/shovel/1"
@@ -207,6 +237,36 @@
         "randomloot:cosmetic": 0.2011
       },
       "model": "randomloot:item/tools/shovel/12"
+    },
+    {
+      "predicate": {
+        "randomloot:cosmetic": 0.2012
+      },
+      "model": "randomloot:item/tools/shovel/13"
+    },
+    {
+      "predicate": {
+        "randomloot:cosmetic": 0.2013
+      },
+      "model": "randomloot:item/tools/shovel/14"
+    },
+    {
+      "predicate": {
+        "randomloot:cosmetic": 0.2014
+      },
+      "model": "randomloot:item/tools/shovel/15"
+    },
+    {
+      "predicate": {
+        "randomloot:cosmetic": 0.2015
+      },
+      "model": "randomloot:item/tools/shovel/16"
+    },
+    {
+      "predicate": {
+        "randomloot:cosmetic": 0.2016
+      },
+      "model": "randomloot:item/tools/shovel/17"
     },
     {
       "predicate": {
@@ -315,6 +375,36 @@
         "randomloot:cosmetic": 0.3017
       },
       "model": "randomloot:item/tools/axe/18"
+    },
+    {
+      "predicate": {
+        "randomloot:cosmetic": 0.3018
+      },
+      "model": "randomloot:item/tools/axe/19"
+    },
+    {
+      "predicate": {
+        "randomloot:cosmetic": 0.3019
+      },
+      "model": "randomloot:item/tools/axe/20"
+    },
+    {
+      "predicate": {
+        "randomloot:cosmetic": 0.302
+      },
+      "model": "randomloot:item/tools/axe/21"
+    },
+    {
+      "predicate": {
+        "randomloot:cosmetic": 0.3021
+      },
+      "model": "randomloot:item/tools/axe/22"
+    },
+    {
+      "predicate": {
+        "randomloot:cosmetic": 0.3022
+      },
+      "model": "randomloot:item/tools/axe/23"
     },
     {
       "predicate": {
@@ -633,6 +723,36 @@
         "randomloot:cosmetic": 0.4052
       },
       "model": "randomloot:item/tools/sword/53"
+    },
+    {
+      "predicate": {
+        "randomloot:cosmetic": 0.4053
+      },
+      "model": "randomloot:item/tools/sword/54"
+    },
+    {
+      "predicate": {
+        "randomloot:cosmetic": 0.4054
+      },
+      "model": "randomloot:item/tools/sword/55"
+    },
+    {
+      "predicate": {
+        "randomloot:cosmetic": 0.4055
+      },
+      "model": "randomloot:item/tools/sword/56"
+    },
+    {
+      "predicate": {
+        "randomloot:cosmetic": 0.4056
+      },
+      "model": "randomloot:item/tools/sword/57"
+    },
+    {
+      "predicate": {
+        "randomloot:cosmetic": 0.4057
+      },
+      "model": "randomloot:item/tools/sword/58"
     },
     {
       "predicate": {

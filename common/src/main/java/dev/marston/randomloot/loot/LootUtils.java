@@ -63,10 +63,10 @@ public class LootUtils {
 		return LootUtils.getTexture(stack);
 	}
 
-	private static int PICKAXE_COUNT = 22;
-	private static int AXE_COUNT = 18;
-	private static int SHOVEL_COUNT = 12;
-	private static int SWORD_COUNT = 53;
+	private static int PICKAXE_COUNT = 27;
+	private static int AXE_COUNT = 23;
+	private static int SHOVEL_COUNT = 17;
+	private static int SWORD_COUNT = 58;
 	/** Number of armor texture sets; each set is one helmet/chestplate/leggings/boots look. */
 	public static final int ARMOR_SET_COUNT = 19;
 
