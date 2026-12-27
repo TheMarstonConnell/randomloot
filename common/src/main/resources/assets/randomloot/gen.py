@@ -13,7 +13,7 @@ match LootUtils.typeOffset(). Run from this directory: python3 gen.py
 import json
 import os
 
-ARMOR_SETS = 15
+ARMOR_SETS = 19
 
 # (type offset, model path prefix) in LootUtils.typeOffset() order.
 TOOL_TYPES = [
