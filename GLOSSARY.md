@@ -56,6 +56,10 @@ _Avoid_: trait config (config is the toml file), registration
 One thing a trait does, such as mining a vein or giving a potion effect. The rule is code and its numbers come from the trait definition, so many traits can use the same one and a trait can have several.
 _Avoid_: ability, component, behaviour, effect on its own where a potion effect could be meant
 
+**Trait condition**:
+Something that has to hold for a trait effect to happen, such as a chance, a cooldown or the holder crouching. It is set in the trait definition and works the same for every trait effect that an event sets off.
+_Avoid_: requirement (that is one condition, vanilla's loot condition), gate (that is trait eligibility)
+
 **Trait loader**:
 The module that reads trait definitions from the mod and from datapacks, and sends the server's to its players.
 _Avoid_: trait parser, reload listener

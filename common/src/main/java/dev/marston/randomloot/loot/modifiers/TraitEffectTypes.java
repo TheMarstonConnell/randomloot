@@ -3,11 +3,11 @@ package dev.marston.randomloot.loot.modifiers;
 import com.google.gson.JsonParseException;
 import com.mojang.serialization.Codec;
 import dev.marston.randomloot.RandomLoot;
+import dev.marston.randomloot.loot.modifiers.Conditions.When;
+import dev.marston.randomloot.loot.modifiers.TraitAction.Target;
+import dev.marston.randomloot.loot.modifiers.TraitAction.Trigger;
+import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
 import dev.marston.randomloot.loot.modifiers.effects.*;
-import dev.marston.randomloot.loot.modifiers.effects.TraitAction.On;
-import dev.marston.randomloot.loot.modifiers.effects.TraitAction.Target;
-import dev.marston.randomloot.loot.modifiers.effects.TraitAction.Trigger;
-import dev.marston.randomloot.loot.modifiers.effects.TraitAction.When;
 import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -26,6 +26,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.Validatable;
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Collections;
 import java.util.EnumSet;
@@ -42,16 +43,22 @@ import java.util.function.Supplier;
  */
 public final class TraitEffectTypes {
 
-	/** Reads a type's fields once, and returns what makes an instance for each trait. */
+	/** Reads a type's own fields once, and returns what makes an instance for each trait. */
 	@FunctionalInterface
-	private interface Type {
+	private interface Reader {
 		Supplier<? extends TraitEffect> read(JsonFields fields);
 	}
 
-	/** An {@link Type} that also has everything {@link Trigger} says. */
+	/** A {@link Reader} for an effect that can happen on any event. */
 	@FunctionalInterface
-	private interface ActionType {
+	private interface ActionReader {
 		Supplier<? extends TraitEffect> read(JsonFields fields, Trigger trigger);
+	}
+
+	/** Reads a type's own fields and what it happens on. */
+	@FunctionalInterface
+	private interface Type {
+		EffectDeclaration read(JsonFields fields);
 	}
 
 	private static final Codec<List<TagOrElementLocation>> IDS_OR_TAGS = ExtraCodecs
@@ -60,7 +67,7 @@ public final class TraitEffectTypes {
 	private static final Codec<Holder<SoundEvent>> SOUND = BuiltInRegistries.SOUND_EVENT.holderByNameCodec();
 	private static final Codec<Block> BLOCK = BuiltInRegistries.BLOCK.byNameCodec();
 	private static final Codec<LootItemCondition> REQUIREMENTS = LootItemCondition.DIRECT_CODEC
-			.validate(condition -> Validatable.<LootItemCondition>validatorForContext(TraitAction.REQUIREMENT_KEYS)
+			.validate(condition -> Validatable.<LootItemCondition>validatorForContext(Conditions.REQUIREMENT_KEYS)
 					.apply(condition));
 
 	private static final Map<String, Type> TYPES = new TreeMap<>();
@@ -88,12 +95,12 @@ public final class TraitEffectTypes {
 		action("bonus_damage", (f, trigger) -> {
 			requireOther(f, trigger);
 			LevelValue share = shareOrAmount(f, trigger);
-			LevelValue amount = f.optionalLevel("amount");
+			LevelValue amount = f.optionalLevel("amount", 0);
 			return () -> new BonusDamage(trigger, share, amount);
 		});
 		action("heal", (f, trigger) -> {
 			LevelValue share = shareOrAmount(f, trigger);
-			LevelValue amount = f.optionalLevel("amount");
+			LevelValue amount = f.optionalLevel("amount", 0);
 			return () -> new Heal(trigger, share, amount);
 		});
 		action("knockback", (f, trigger) -> {
@@ -107,7 +114,8 @@ public final class TraitEffectTypes {
 		});
 		action("damage_item", (f, trigger) -> {
 			LevelValue points = f.level("points", 1);
-			f.numbers.put("rate", step -> 1 + trigger.chance().at(step) * points.at(step));
+			LevelValue chance = chance(f);
+			f.numbers.put("rate", step -> 1 + chance.at(step) * points.at(step));
 			return () -> new DamageItem(trigger, points);
 		});
 		action("particles", (f, trigger) -> {
@@ -130,160 +138,157 @@ public final class TraitEffectTypes {
 		});
 
 		// ---- on a hit ----
-		type("combo", f -> {
+		type("combo", Set.of(On.HIT), f -> {
 			LevelValue share = f.level("share");
 			int seconds = f.whole("seconds", 2, 1);
 			return () -> new Combo(share, seconds);
 		});
-		type("crowd_bonus", f -> {
+		type("crowd_bonus", Set.of(On.HIT), f -> {
 			LevelValue perMob = f.level("per_mob");
 			LevelValue max = f.level("max", 0.5f);
 			float radius = f.number("radius", 10);
 			return () -> new CrowdBonus(perMob, max, radius);
 		});
-		type("execute", f -> {
+		action("execute", On.HIT, null, 0, (f, trigger) -> {
+			requireOther(f, trigger);
 			LevelValue below = f.level("below");
-			return () -> new Execute(below);
+			return () -> new Execute(trigger, below);
 		});
-		type("first_strike", f -> {
+		type("first_strike", Set.of(On.HIT), f -> {
 			LevelValue share = f.level("share");
 			return () -> new FirstStrike(share);
 		});
-		type("fluctuating_damage", f -> {
+		type("fluctuating_damage", Set.of(On.HIT), f -> {
 			float max = f.number("max", 0.5f);
 			float seconds = f.number("seconds", 5);
 			return () -> new FluctuatingDamage(max, seconds);
 		});
-		type("lightning", f -> {
+		action("lightning", On.HIT, null, 0, (f, trigger) -> {
 			int seconds = f.whole("seconds", 10, 1);
-			return () -> new Lightning(seconds);
+			return () -> new Lightning(trigger, seconds);
 		});
-		type("low_health_bonus", f -> {
+		type("low_health_bonus", Set.of(On.HIT), f -> {
 			LevelValue scale = f.level("scale");
 			return () -> new LowHealthBonus(scale);
 		});
-		type("most_killed_bonus", f -> {
+		type("most_killed_bonus", Set.of(On.HIT, On.KILL), f -> {
 			LevelValue share = f.level("share");
 			return () -> new MostKilledBonus(share);
 		});
-		type("owner_bonus", f -> {
+		type("owner_bonus", Set.of(On.HIT), f -> {
 			LevelValue damage = f.level("damage", 0);
 			LevelValue speed = f.level("speed", 0);
 			return () -> new OwnerBonus(damage, speed);
 		});
-		type("slam", f -> Slam::new);
+		action("slam", On.HIT, null, 0, (f, trigger) -> () -> new Slam(trigger));
 
 		// ---- when a block breaks ----
-		type("block_experience", f -> {
+		action("block_experience", On.BLOCK_BREAK, Target.HOLDER, 0, (f, trigger) -> {
 			int blocks = f.whole("blocks", 10, 1);
 			int experience = f.whole("experience", 3, 0);
-			return () -> new BlockExperience(blocks, experience);
+			return () -> new BlockExperience(trigger, blocks, experience);
 		});
-		type("explode", f -> {
+		action("explode", On.BLOCK_BREAK, null, 0, (f, trigger) -> {
 			float power = f.number("power", 4);
-			return () -> new Explode(power);
+			return () -> new Explode(trigger, power);
 		});
-		type("fell_tree", f -> {
+		type("fell_tree", Set.of(On.BLOCK_BREAK), f -> {
 			BlockMatch logs = blocks(f, "blocks", tag("minecraft", "logs"));
 			int max = f.whole("max", 64, 1);
 			return () -> new FellTree(logs, max);
 		});
-		type("find_loot", f -> {
-			LevelValue chance = f.chance("chance");
-			BlockMatch blocks = blocks(f, "blocks");
+		action("find_loot", On.BLOCK_BREAK, null, 0, (f, trigger) -> {
+			BlockMatch blocks = f.has("blocks") ? blocks(f, "blocks") : null;
 			ResourceKey<LootTable> table = f.key("loot_table", Registries.LOOT_TABLE);
-			return () -> new FindLoot(chance, blocks, table);
+			return () -> new FindLoot(trigger, blocks, table);
 		});
-		type("mine_area", f -> {
+		type("mine_area", Set.of(On.BLOCK_BREAK), When.CROUCHING, f -> {
 			int radius = f.whole("radius", 1, 1);
 			return () -> new MineArea(radius);
 		});
-		type("mine_vein", f -> {
+		type("mine_vein", Set.of(On.BLOCK_BREAK), When.CROUCHING, f -> {
 			float reach = f.number("reach", 5);
 			return () -> new MineVein(reach);
 		});
-		type("pull_drops", f -> PullDrops::new);
-		type("smelt_drops", f -> SmeltDrops::new);
+		type("pull_drops", Set.of(On.BLOCK_BREAK), f -> PullDrops::new);
+		type("smelt_drops", Set.of(On.BLOCK_BREAK), f -> SmeltDrops::new);
 
 		// ---- on a right-click ----
-		type("light_fire", f -> {
+		type("light_fire", Set.of(On.USE_ON_BLOCK), When.CROUCHING, f -> {
 			int cost = f.whole("cost", 2, 0);
 			return () -> new LightFire(cost);
 		});
-		type("place_block", f -> {
+		type("place_block", Set.of(On.USE_ON_BLOCK), When.CROUCHING, f -> {
 			Block block = f.decode("block", BLOCK);
 			Block wallBlock = f.decode("wall_block", BLOCK, null);
 			int cost = f.whole("cost", 1, 0);
 			return () -> new PlaceBlock(block, wallBlock, cost);
 		});
-		type("teleport", f -> {
+		action("teleport", On.USE, Target.HOLDER, 10, (f, trigger) -> {
 			LevelValue distance = f.level("distance");
-			int cost = f.whole("cost", 10, 0);
-			return () -> new Teleport(distance, cost);
+			return () -> new Teleport(trigger, distance);
 		});
-		type("throw_fireball", f -> {
+		action("throw_fireball", On.USE, null, 20, (f, trigger) -> {
 			int power = f.whole("power", 1, 0);
-			int cost = f.whole("cost", 20, 0);
-			return () -> new ThrowFireball(power, cost);
+			return () -> new ThrowFireball(trigger, power);
 		});
 
 		// ---- while held or worn ----
-		type("bone_meal", f -> {
-			LevelValue seconds = f.level("seconds");
+		action("bone_meal", On.HOLD, Target.HOLDER, 0, (f, trigger) -> {
+			LevelValue seconds = f.level("seconds", 10);
 			int radius = f.whole("radius", 5, 1);
 			BlockMatch blocks = blocks(f, "blocks", tag(RandomLoot.MODID, "naturalist_targets"));
-			return () -> new BoneMeal(seconds, radius, blocks);
+			return () -> new BoneMeal(trigger, seconds, radius, blocks);
 		});
-		type("extend_effects", f -> {
+		type("extend_effects", Set.of(On.HOLD), f -> {
 			LevelValue multiplier = f.level("multiplier");
 			return () -> new ExtendEffects(multiplier);
 		});
-		type("freeze_water", f -> {
+		action("freeze_water", On.HOLD, Target.HOLDER, 0, (f, trigger) -> {
 			LevelValue radius = f.level("radius");
-			return () -> new FreezeWater(radius);
+			return () -> new FreezeWater(trigger, radius);
 		});
-		type("highlight_blocks", f -> {
+		action("highlight_blocks", On.HOLD, Target.HOLDER, 0, (f, trigger) -> {
 			BlockMatch blocks = blocks(f, "blocks");
 			BlockMatch except = blocks(f, "except", List.of());
-			return () -> new HighlightBlocks(blocks, except);
+			return () -> new HighlightBlocks(trigger, blocks, except);
 		});
-		type("pull_items", f -> {
+		action("pull_items", On.HOLD, Target.HOLDER, 0, (f, trigger) -> {
 			LevelValue radius = f.level("radius");
-			return () -> new PullItems(radius);
+			return () -> new PullItems(trigger, radius);
 		});
-		type("self_repair", f -> {
-			LevelValue chance = f.chance("chance");
+		action("self_repair", On.HOLD, Target.HOLDER, 0, (f, trigger) -> {
+			LevelValue points = f.level("points", 1);
 			boolean whispers = f.flag("whispers", false);
-			return () -> new SelfRepair(chance, whispers);
+			return () -> new SelfRepair(trigger, points, whispers);
 		});
-		type("well_fed", f -> {
+		type("well_fed", Set.of(On.HIT, On.HOLD), f -> {
 			LevelValue share = f.level("share");
 			return () -> new WellFed(share);
 		});
 
 		// ---- when the wearer is hurt ----
-		type("reduce_damage", f -> {
+		type("reduce_damage", Set.of(On.HURT), f -> {
 			LevelValue share = f.level("share");
-			LevelValue chance = f.chance("chance", 1);
 			TagKey<DamageType> damageType = f.decode("damage_type", TagKey.hashedCodec(Registries.DAMAGE_TYPE), null);
 			Holder<SoundEvent> sound = f.decode("sound", SOUND, null);
-			return () -> new ReduceDamage(share, chance, damageType, sound);
+			return () -> new ReduceDamage(share, damageType, sound);
 		});
-		type("reflect_damage", f -> {
+		type("reflect_damage", Set.of(On.HURT), f -> {
 			LevelValue share = f.level("share");
 			return () -> new ReflectDamage(share);
 		});
 
 		// ---- always ----
-		type("stat_boost", f -> {
+		constant("stat_boost", f -> {
 			LevelValue share = f.level("share");
 			return () -> new StatBoost(share);
 		});
-		type("unbreaking", f -> {
+		constant("unbreaking", f -> {
 			LevelValue chance = f.chance("chance");
 			return () -> new Unbreaking(chance);
 		});
-		type("wear_bonus", f -> {
+		type("wear_bonus", Set.of(On.HIT), f -> {
 			LevelValue damage = f.level("damage", 0);
 			LevelValue speed = f.level("speed", 0);
 			return () -> new WearBonus(damage, speed);
@@ -306,39 +311,92 @@ public final class TraitEffectTypes {
 		if (type == null) {
 			throw new JsonParseException(fields.at("type") + ": there is no effect type " + name);
 		}
-		Supplier<? extends TraitEffect> factory = type.read(fields);
+		EffectDeclaration effect = type.read(fields);
 		fields.finish();
-		return new EffectDeclaration(factory, Map.copyOf(fields.numbers), Map.copyOf(fields.words));
+		return effect;
 	}
 
-	private static void type(String name, Type type) {
-		TYPES.put(name, type);
+	/** A type that no event sets off, so that it cannot have conditions. */
+	private static void constant(String name, Reader reader) {
+		TYPES.put(name, f -> declare(f, reader.read(f), Conditions.NONE));
 	}
 
-	private static void action(String name, ActionType type) {
-		type(name, fields -> type.read(fields, trigger(fields)));
+	/** A type that always happens on {@code on}. */
+	private static void type(String name, Set<On> on, Reader reader) {
+		type(name, on, When.ALWAYS, reader);
 	}
 
-	private static Trigger trigger(JsonFields f) {
+	/** @param when what has to hold if the definition does not say */
+	private static void type(String name, Set<On> on, When when, Reader reader) {
+		TYPES.put(name, f -> declare(f, reader.read(f), conditions(f, on, when)));
+	}
+
+	/** A type for which the definition has to say what it happens on. */
+	private static void action(String name, ActionReader reader) {
+		action(name, null, null, 0, reader);
+	}
+
+	/** A type that happens on {@code on}, to {@code target}, for {@code cost} durability unless the definition says otherwise. */
+	private static void action(String name, @Nullable On on, @Nullable Target target, int cost, ActionReader reader) {
+		TYPES.put(name, f -> {
+			Trigger trigger = trigger(f, on, target, cost);
+			return declare(f, reader.read(f, trigger), conditions(f, trigger.on(), When.ALWAYS));
+		});
+	}
+
+	private static EffectDeclaration declare(JsonFields f, Supplier<? extends TraitEffect> factory, Conditions conditions) {
+		return new EffectDeclaration(factory, conditions, Map.copyOf(f.numbers), Map.copyOf(f.words));
+	}
+
+	private static Trigger trigger(JsonFields f, @Nullable On defaultOn, @Nullable Target defaultTarget, int defaultCost) {
 		EnumSet<On> on = EnumSet.noneOf(On.class);
-		on.addAll(f.choices("on", On.class));
+		if (defaultOn != null && !f.has("on")) {
+			on.add(defaultOn);
+		} else {
+			on.addAll(f.choices("on", On.class));
+		}
 
 		// A hit and a kill are about the enemy; everything else is about the holder.
 		boolean attack = EnumSet.of(On.HIT, On.KILL).containsAll(on);
-		Target target = f.choice("target", Target.class, attack ? Target.TARGET : Target.HOLDER);
-		LevelValue radius = target == Target.NEARBY_MONSTERS ? f.level("radius") : LevelValue.constant(0);
-		LevelValue chance = f.chance("chance", 1);
-		if (f.has("interval") && !on.equals(EnumSet.of(On.HOLD))) {
-			throw new JsonParseException(f.at("interval") + " only means something with on: hold");
+		Target target = f.choice("target", Target.class,
+				defaultTarget != null ? defaultTarget : attack ? Target.TARGET : Target.HOLDER);
+		boolean nearby = target.isNearby();
+		if (!nearby && f.has("nearby_type")) {
+			throw new JsonParseException(f.at("nearby_type") + " only means something with one of the nearby targets");
 		}
-		LevelValue interval = f.level("interval", 0);
-		When when = f.choice("when", When.class, When.ALWAYS);
-		List<TagOrElementLocation> targetType = f.decode("target_type", IDS_OR_TAGS, List.of());
-		LootItemCondition requirements = f.serverOnly("requirements", REQUIREMENTS);
+		LevelValue radius = nearby ? f.level("radius") : LevelValue.constant(0);
+		List<TagOrElementLocation> nearbyType = nearby ? f.decode("nearby_type", IDS_OR_TAGS, List.of()) : List.of();
+		LevelValue cost = defaultCost == 0 ? f.optionalLevel("cost", 0) : f.level("cost", defaultCost);
 		try {
-			return new Trigger(on, target, radius, chance, interval, when, targetType, requirements);
+			return new Trigger(on, target, radius, nearbyType, cost);
 		} catch (JsonParseException e) {
 			throw new JsonParseException(f.at("on") + ": " + e.getMessage());
+		}
+	}
+
+	/** The fields every type shares, for one that happens on {@code on}. */
+	private static Conditions conditions(JsonFields f, Set<On> on, When defaultWhen) {
+		EnumSet<When> when = EnumSet.noneOf(When.class);
+		if (f.has("when")) {
+			when.addAll(f.choices("when", When.class));
+		} else {
+			when.add(defaultWhen);
+		}
+		only(f, "interval", on.contains(On.HOLD), "hold");
+		only(f, "target_type", Trigger.WITH_TARGET.containsAll(on), "hit, kill and hurt");
+		only(f, "block_type", Set.of(On.BLOCK_BREAK, On.USE_ON_BLOCK).containsAll(on), "block_break and use_on_block");
+		return new Conditions(when, chance(f), f.optionalLevel("interval", 0), f.optionalLevel("cooldown", 0),
+				f.decode("target_type", IDS_OR_TAGS, List.of()), f.has("block_type") ? blocks(f, "block_type") : null,
+				f.serverOnly("requirements", REQUIREMENTS));
+	}
+
+	private static LevelValue chance(JsonFields f) {
+		return f.has("chance") ? f.chance("chance") : f.optionalLevel("chance", 1);
+	}
+
+	private static void only(JsonFields f, String key, boolean allowed, String events) {
+		if (f.has(key) && !allowed) {
+			throw new JsonParseException(f.at(key) + " only works for " + events);
 		}
 	}
 
@@ -376,7 +434,7 @@ public final class TraitEffectTypes {
 		if (f.has("share") && !Set.of(On.HIT, On.KILL).containsAll(trigger.on())) {
 			throw new JsonParseException(f.at("share") + " is of the damage a weapon deals, so it needs on: hit or kill");
 		}
-		return f.optionalLevel("share");
+		return f.optionalLevel("share", 0);
 	}
 
 	/** For something nobody would do to themselves. */

@@ -2,11 +2,11 @@ package dev.marston.randomloot.loot.modifiers.effects;
 
 import dev.marston.randomloot.advancements.ModCriteria;
 import dev.marston.randomloot.loot.modifiers.ChargeTracker;
-import dev.marston.randomloot.loot.modifiers.EntityHurtModifier;
 import dev.marston.randomloot.loot.modifiers.Modifier;
 import dev.marston.randomloot.loot.modifiers.ModifierConstants;
 import dev.marston.randomloot.loot.modifiers.Stored;
-import dev.marston.randomloot.loot.modifiers.TraitEffect;
+import dev.marston.randomloot.loot.modifiers.TraitAction;
+import dev.marston.randomloot.loot.modifiers.TraitEvent;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -14,15 +14,15 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
-public class Lightning extends TraitEffect implements EntityHurtModifier {
+public class Lightning extends TraitAction {
 	/** Seconds to charge. Stored, so gear keeps the time it was made with. */
 	private final Stored<Integer> points;
 	private final Stored<Long> charged = stored(ModifierConstants.CHARGED, 0L);
 
-	public Lightning(int seconds) {
+	public Lightning(Trigger trigger, int seconds) {
+		super(trigger);
 		this.points = shownAs("seconds", stored(ModifierConstants.POINTS, seconds));
 	}
 
@@ -40,30 +40,33 @@ public class Lightning extends TraitEffect implements EntityHurtModifier {
 	}
 
 	@Override
-	public void hurtEnemy(ItemStack itemstack, LivingEntity hurtee, LivingEntity hurter) {
-		Level level = hurtee.level();
+	protected boolean act(TraitEvent event, LivingEntity hurtee) {
+		LivingEntity hurter = event.holder();
+		ServerLevel level = event.serverLevel();
 
 		long time = level.getGameTime();
 
-		if (level instanceof ServerLevel serverLevel && ChargeTracker.getCharge(level, charged.get(), points.get()) >= 1.0f) {
-			LightningBolt lb = new LightningBolt(EntityTypes.LIGHTNING_BOLT, level);
-			lb.setPos(hurtee.position());
-			if (hurter instanceof ServerPlayer) {
-				lb.setCause((ServerPlayer) hurter);
-			}
-
-			// A real bolt strikes everything within 3 blocks - which, in melee, always
-			// includes the wielder. Show the bolt but apply the strike to the target
-			// alone. The primary hit has just started the target's damage cooldown, so
-			// clear it or the lightning damage would be swallowed.
-			lb.setVisualOnly(true);
-			level.addFreshEntity(lb);
-			hurtee.damageCooldownTime = 0;
-			hurtee.thunderHit(serverLevel, lb);
-
-			ModCriteria.traitUsed(hurter, trait());
-
-			this.charged.set(time);
+		if (ChargeTracker.getCharge(level, charged.get(), points.get()) < 1.0f) {
+			return false;
 		}
+		LightningBolt lb = new LightningBolt(EntityTypes.LIGHTNING_BOLT, level);
+		lb.setPos(hurtee.position());
+		if (hurter instanceof ServerPlayer) {
+			lb.setCause((ServerPlayer) hurter);
+		}
+
+		// A real bolt strikes everything within 3 blocks - which, in melee, always
+		// includes the wielder. Show the bolt but apply the strike to the target
+		// alone. The primary hit has just started the target's damage cooldown, so
+		// clear it or the lightning damage would be swallowed.
+		lb.setVisualOnly(true);
+		level.addFreshEntity(lb);
+		hurtee.damageCooldownTime = 0;
+		hurtee.thunderHit(level, lb);
+
+		ModCriteria.traitUsed(hurter, trait());
+
+		this.charged.set(time);
+		return true;
 	}
 }

@@ -1,20 +1,17 @@
 package dev.marston.randomloot.loot.modifiers.effects;
 
-import dev.marston.randomloot.loot.modifiers.BlockBreakModifier;
 import dev.marston.randomloot.loot.modifiers.Modifier;
 import dev.marston.randomloot.loot.modifiers.ModifierConstants;
 import dev.marston.randomloot.loot.modifiers.Stored;
-import dev.marston.randomloot.loot.modifiers.TraitEffect;
+import dev.marston.randomloot.loot.modifiers.TraitAction;
+import dev.marston.randomloot.loot.modifiers.TraitEvent;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.state.BlockState;
 
-public class BlockExperience extends TraitEffect implements BlockBreakModifier {
+public class BlockExperience extends TraitAction {
 	private static final String COUNT = "count";
 
 	private final int blocks;
@@ -23,15 +20,16 @@ public class BlockExperience extends TraitEffect implements BlockBreakModifier {
 	/** Experience a payout gives. Stored, so gear keeps the amount it was made with. */
 	private final Stored<Integer> points;
 
-	public BlockExperience(int blocks, int experience) {
+	public BlockExperience(Trigger trigger, int blocks, int experience) {
+		super(trigger);
 		this.blocks = blocks;
 		this.points = shownAs("experience", stored(ModifierConstants.POINTS, experience));
 	}
 
 	@Override
-	public void startBreak(ItemStack itemstack, BlockState broken, BlockPos pos, LivingEntity entity) {
-		if (!(entity instanceof Player player)) {
-			return;
+	protected boolean act(TraitEvent event, LivingEntity subject) {
+		if (!(subject instanceof Player player)) {
+			return false;
 		}
 
 		int counted = count.get() + 1;
@@ -42,6 +40,7 @@ public class BlockExperience extends TraitEffect implements BlockBreakModifier {
 		}
 
 		count.set(counted);
+		return true;
 	}
 
 	@Override

@@ -116,6 +116,8 @@ public final class GameTestTable {
 			row("datapack_traits_load", GameTestBodies::datapackTraitsLoad),
 			row("effects_share_a_trait", GameTestBodies::effectsShareATrait),
 			row("retaliation_ends", GameTestBodies::retaliationEnds),
+			row("effects_take_any_event", GameTestBodies::effectsTakeAnyEvent),
+			row("conditions_decide", GameTestBodies::conditionsDecide),
 			row("reload_refreshes_stats", GameTestBodies::reloadRefreshesStats),
 			row("lumbering_fells_tree", GameTestBodies::lumberingFellsTree),
 			row("veiny_breaks_vein", GameTestBodies::veinyBreaksVein),

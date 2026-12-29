@@ -1,0 +1,186 @@
+package dev.marston.randomloot.loot.modifiers;
+
+import com.google.gson.JsonParseException;
+import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.ExtraCodecs.TagOrElementLocation;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * An effect that can happen on any event: the definition says when, and to whom. A
+ * subclass only says what it does to one entity.
+ */
+public abstract class TraitAction extends TraitEffect implements EntityHurtModifier, EntityKillModifier,
+		BlockBreakModifier, HoldModifier, WearerHurtModifier, UseModifier {
+
+	/** Whom an action happens to. */
+	public enum Target {
+		/** Whoever holds or wears the gear. */
+		HOLDER,
+		/** The entity that was hit or killed, or that hurt the wearer. */
+		TARGET,
+		/** Every hostile mob within {@code radius} of the holder. */
+		NEARBY_MONSTERS,
+		/** Every other player within {@code radius} of the holder. */
+		NEARBY_PLAYERS,
+		/** Every other living thing within {@code radius} of the holder. */
+		NEARBY_ENTITIES;
+
+		boolean isNearby() {
+			return this != HOLDER && this != TARGET;
+		}
+	}
+
+	/**
+	 * When an action happens, and to whom.
+	 *
+	 * @param radius     how far a nearby target reaches, in blocks
+	 * @param nearbyType the kinds of entity a nearby target has to be; empty for any
+	 * @param cost       the durability the gear pays each time the action does something
+	 */
+	public record Trigger(Set<On> on, Target target, LevelValue radius, List<TagOrElementLocation> nearbyType,
+			LevelValue cost) {
+
+		static final Set<On> WITH_TARGET = Set.of(On.HIT, On.KILL, On.HURT);
+
+		public Trigger {
+			if (on.isEmpty()) {
+				throw new JsonParseException("it should name at least one event");
+			}
+			if (target == Target.TARGET && !WITH_TARGET.containsAll(on)) {
+				throw new JsonParseException("only hit, kill and hurt have a target");
+			}
+		}
+	}
+
+	/**
+	 * The events that actions are answering right now, on the server thread. An action can
+	 * cause the event it answers: two players who both hurt whoever hurts them would never
+	 * stop. So while one answers an event, that event sets off no more actions.
+	 */
+	private static final Set<On> ANSWERING = EnumSet.noneOf(On.class);
+
+	protected final Trigger trigger;
+
+	protected TraitAction(Trigger trigger) {
+		this.trigger = trigger;
+	}
+
+	/** Does the thing to {@code subject}, on the server. False when there was nothing to do. */
+	protected abstract boolean act(TraitEvent event, LivingEntity subject);
+
+	/** The durability a run costs. */
+	protected int cost() {
+		return Math.round(at(this.trigger.cost()));
+	}
+
+	@Override
+	public final boolean answers(Class<?> hook) {
+		for (On on : this.trigger.on()) {
+			if (on.hook == hook) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	@Override
+	public final void hurtEnemy(ItemStack weapon, LivingEntity target, LivingEntity attacker) {
+		run(TraitEvent.hit(weapon, target, attacker));
+	}
+
+	@Override
+	public final void onKill(ItemStack weapon, LivingEntity victim, LivingEntity killer) {
+		run(TraitEvent.kill(weapon, victim, killer));
+	}
+
+	@Override
+	public final void startBreak(ItemStack tool, BlockState broken, BlockPos pos, LivingEntity breaker) {
+		run(TraitEvent.blockBreak(tool, broken, pos, breaker));
+	}
+
+	@Override
+	public final void hold(ItemStack gear, ServerLevel level, LivingEntity holder) {
+		run(TraitEvent.hold(gear, holder));
+	}
+
+	@Override
+	public final float onWearerHurt(ItemStack armor, LivingEntity wearer, DamageSource source, float damage) {
+		run(TraitEvent.hurt(armor, wearer, source));
+		return damage;
+	}
+
+	@Override
+	public final boolean useAnywhere() {
+		return this.trigger.on().contains(On.USE);
+	}
+
+	@Override
+	public final boolean use(Level level, Player player, InteractionHand hand) {
+		return run(TraitEvent.use(player.getItemInHand(hand), player));
+	}
+
+	/** The client swings and leaves the rest to the server: it cannot tell whether there is something to do. */
+	@Override
+	public final InteractionResult use(UseOnContext ctx) {
+		if (!this.trigger.on().contains(On.USE_ON_BLOCK)) {
+			return InteractionResult.PASS;
+		}
+		return ctx.getLevel().isClientSide() || run(TraitEvent.useOnBlock(ctx)) ? InteractionResult.SUCCESS
+				: InteractionResult.PASS;
+	}
+
+	/** Runs the action, and pays and starts the cooldown if it did something. */
+	private boolean run(TraitEvent event) {
+		if (!ANSWERING.add(event.on())) {
+			return false;
+		}
+		try {
+			boolean acted = false;
+			for (LivingEntity subject : subjects(event)) {
+				acted |= act(event, subject);
+			}
+			if (acted) {
+				TraitDispatch.spendDurability(event.gear(), cost(), event.holder(),
+						event.holder().getEquipmentSlotForItem(event.gear()));
+				startCooldown(event);
+			}
+			return acted;
+		} finally {
+			ANSWERING.remove(event.on());
+		}
+	}
+
+	private List<? extends LivingEntity> subjects(TraitEvent event) {
+		return switch (this.trigger.target()) {
+		case HOLDER -> List.of(event.holder());
+		case TARGET -> event.other() == null ? List.of() : List.of(event.other());
+		// Monster covers most hostile mobs.
+		case NEARBY_MONSTERS -> nearby(event, Monster.class);
+		case NEARBY_PLAYERS -> nearby(event, Player.class);
+		case NEARBY_ENTITIES -> nearby(event, LivingEntity.class);
+		};
+	}
+
+	private <T extends LivingEntity> List<T> nearby(TraitEvent event, Class<T> kind) {
+		double size = 2 * at(this.trigger.radius());
+		return event.level().getEntitiesOfClass(kind, AABB.ofSize(event.holder().position(), size, size, size),
+				entity -> entity != event.holder() && entity.isAlive() && !entity.isSpectator() && (this.trigger.nearbyType().isEmpty()
+						|| Conditions.isOneOf(this.trigger.nearbyType(), entity)));
+	}
+}

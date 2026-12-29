@@ -1,5 +1,7 @@
 package dev.marston.randomloot.loot.modifiers.effects;
 
+import dev.marston.randomloot.loot.modifiers.TraitAction;
+import dev.marston.randomloot.loot.modifiers.TraitEvent;
 import net.minecraft.core.Holder;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.entity.LivingEntity;
@@ -14,9 +16,7 @@ public class RemoveEffect extends TraitAction {
 	}
 
 	@Override
-	protected void act(Event event, LivingEntity subject) {
-		if (subject.hasEffect(this.effect)) {
-			subject.removeEffect(this.effect);
-		}
+	protected boolean act(TraitEvent event, LivingEntity subject) {
+		return subject.removeEffect(this.effect);
 	}
 }

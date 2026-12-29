@@ -2,32 +2,29 @@ package dev.marston.randomloot.loot.modifiers.effects;
 
 import dev.marston.randomloot.advancements.ModCriteria;
 import dev.marston.randomloot.loot.modifiers.LevelValue;
-import dev.marston.randomloot.loot.modifiers.TraitDispatch;
-import dev.marston.randomloot.loot.modifiers.TraitEffect;
-import dev.marston.randomloot.loot.modifiers.UseModifier;
+import dev.marston.randomloot.loot.modifiers.TraitAction;
+import dev.marston.randomloot.loot.modifiers.TraitEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
-public class Teleport extends TraitEffect implements UseModifier {
+public class Teleport extends TraitAction {
 	private final LevelValue distance;
-	private final int cost;
 
-	public Teleport(LevelValue distance, int cost) {
+	public Teleport(Trigger trigger, LevelValue distance) {
+		super(trigger);
 		this.distance = distance;
-		this.cost = cost;
 	}
 
 	@Override
-	public boolean use(Level level, Player player, InteractionHand hand) {
-		Vec3 destination = player.position().add(player.getLookAngle().scale(at(this.distance)));
+	protected boolean act(TraitEvent event, LivingEntity subject) {
+		ServerLevel level = event.serverLevel();
+		Vec3 destination = subject.position().add(subject.getLookAngle().scale(at(this.distance)));
 
 		BlockPos targetPos = BlockPos.containing(destination);
 		BlockPos safePos = findSafeTeleportLocation(level, targetPos);
@@ -37,16 +34,15 @@ public class Teleport extends TraitEffect implements UseModifier {
 			return false;
 		}
 
-		player.teleportTo(safePos.getX() + 0.5, safePos.getY(), safePos.getZ() + 0.5);
+		subject.teleportTo(safePos.getX() + 0.5, safePos.getY(), safePos.getZ() + 0.5);
 
-		((ServerLevel) level).sendParticles(ParticleTypes.PORTAL,
-			player.getX(), player.getY() + 1, player.getZ(),
+		level.sendParticles(ParticleTypes.PORTAL,
+			subject.getX(), subject.getY() + 1, subject.getZ(),
 			32, 0.5, 0.5, 0.5, 0.1);
 
-		TraitDispatch.spendDurability(player.getItemInHand(hand), this.cost, player, EquipmentSlot.MAINHAND);
-		player.playSound(SoundEvents.ENDERMAN_TELEPORT, 1.0f, 1.0f);
+		subject.playSound(SoundEvents.ENDERMAN_TELEPORT, 1.0f, 1.0f);
 
-		ModCriteria.traitUsed(player, trait());
+		ModCriteria.traitUsed(event.holder(), trait());
 
 		return true;
 	}
@@ -63,11 +59,6 @@ public class Teleport extends TraitEffect implements UseModifier {
 			}
 		}
 		return null;
-	}
-
-	@Override
-	public boolean useAnywhere() {
-		return true;
 	}
 
 }

@@ -1,6 +1,8 @@
 package dev.marston.randomloot.loot.modifiers.effects;
 
 import dev.marston.randomloot.loot.modifiers.LevelValue;
+import dev.marston.randomloot.loot.modifiers.TraitAction;
+import dev.marston.randomloot.loot.modifiers.TraitEvent;
 import net.minecraft.core.Holder;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.LivingEntity;
@@ -19,8 +21,9 @@ public class PlaySound extends TraitAction {
 	}
 
 	@Override
-	protected void act(Event event, LivingEntity subject) {
-		event.level().playSound(null, subject.getX(), subject.getY(), subject.getZ(), this.sound,
+	protected boolean act(TraitEvent event, LivingEntity subject) {
+		event.serverLevel().playSound(null, subject.getX(), subject.getY(), subject.getZ(), this.sound,
 				subject.getSoundSource(), at(this.volume), at(this.pitch));
+		return true;
 	}
 }

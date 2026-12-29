@@ -1,6 +1,8 @@
 package dev.marston.randomloot.loot.modifiers.effects;
 
 import dev.marston.randomloot.loot.modifiers.Modifier;
+import dev.marston.randomloot.loot.modifiers.TraitAction;
+import dev.marston.randomloot.loot.modifiers.TraitEvent;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.world.entity.LivingEntity;
 
@@ -14,7 +16,8 @@ public class Particles extends TraitAction {
 	}
 
 	@Override
-	protected void act(Event event, LivingEntity subject) {
-		Modifier.TrackEntityParticle(event.level(), subject, this.particle);
+	protected boolean act(TraitEvent event, LivingEntity subject) {
+		Modifier.TrackEntityParticle(event.serverLevel(), subject, this.particle);
+		return true;
 	}
 }

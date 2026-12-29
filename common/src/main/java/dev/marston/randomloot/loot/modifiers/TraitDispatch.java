@@ -36,6 +36,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * <li>the gear's traits are loaded once for an event's hooks and the durability the event
  * itself costs, without the config-disabled ones;
  * <li>gear still in its reveal roll is inert, worn or held;
+ * <li>an effect whose definition sets {@link Conditions} runs only when they hold;
  * <li>a hit effect that reads pre-hit state ({@link PreHitModifier}) runs before the rest;
  * <li>hooks that change the world run on the server only;
  * <li>a trait whose stored state changed in its hook is written back to the gear, and a
@@ -56,6 +57,7 @@ public final class TraitDispatch {
 		}
 
 		List<Modifier> traits = traitsOf(weapon);
+		TraitEvent event = TraitEvent.hit(weapon, target, attacker);
 		List<Hook<EntityHurtModifier>> hooks = hooks(traits, EntityHurtModifier.class);
 		// Bonus damage is a hit too and overwrites the note a pre-hit effect took, so they all
 		// read theirs first. The sort is stable: the rest keep their order.
@@ -66,7 +68,7 @@ public final class TraitDispatch {
 			}
 		}
 		for (Hook<EntityHurtModifier> hook : hooks) {
-			hook.run(weapon, level, onHit -> onHit.hurtEnemy(weapon, target, attacker));
+			hook.run(event, onHit -> onHit.hurtEnemy(weapon, target, attacker));
 		}
 
 		spend(weapon, traits, 1, attacker, EquipmentSlot.MAINHAND);
@@ -84,8 +86,9 @@ public final class TraitDispatch {
 		}
 
 		List<Modifier> traits = traitsOf(tool);
+		TraitEvent event = TraitEvent.blockBreak(tool, broken, pos, breaker);
 		for (Hook<BlockBreakModifier> hook : hooks(traits, BlockBreakModifier.class)) {
-			hook.run(tool, level, onBreak -> onBreak.startBreak(tool, broken, pos, breaker));
+			hook.run(event, onBreak -> onBreak.startBreak(tool, broken, pos, breaker));
 		}
 
 		spend(tool, traits, 1, breaker, EquipmentSlot.MAINHAND);
@@ -98,13 +101,18 @@ public final class TraitDispatch {
 	 */
 	public static InteractionResult useOn(UseOnContext ctx) {
 		ItemStack tool = ctx.getItemInHand();
-		if (LootUtils.isRolling(tool)) {
+		if (LootUtils.isRolling(tool) || ctx.getPlayer() == null) {
 			return InteractionResult.PASS;
 		}
 
+		TraitEvent event = TraitEvent.useOnBlock(ctx);
 		for (Hook<UseModifier> hook : hooks(traitsOf(tool), UseModifier.class)) {
-			InteractionResult result = hook.call(tool, ctx.getLevel(), onUse -> onUse.use(ctx));
+			if (!hook.allowed(event)) {
+				continue;
+			}
+			InteractionResult result = hook.call(event, onUse -> onUse.use(ctx));
 			if (result.consumesAction()) {
+				hook.happened(event);
 				return result;
 			}
 		}
@@ -117,8 +125,11 @@ public final class TraitDispatch {
 			return false;
 		}
 
+		TraitEvent event = TraitEvent.use(tool, player);
 		for (Hook<UseModifier> hook : hooks(traitsOf(tool), UseModifier.class)) {
-			if (hook.effect().useAnywhere() && hook.call(tool, level, onUse -> onUse.use(level, player, hand))) {
+			if (hook.effect().useAnywhere() && hook.allowed(event)
+					&& hook.call(event, onUse -> onUse.use(level, player, hand))) {
+				hook.happened(event);
 				return true;
 			}
 		}
@@ -145,8 +156,9 @@ public final class TraitDispatch {
 			return;
 		}
 
+		TraitEvent event = TraitEvent.hold(gear, living);
 		for (Hook<HoldModifier> hook : hooks(traitsOf(gear), HoldModifier.class)) {
-			hook.run(gear, level, onHold -> onHold.hold(gear, level, living));
+			hook.run(event, onHold -> onHold.hold(gear, level, living));
 		}
 	}
 
@@ -157,8 +169,9 @@ public final class TraitDispatch {
 			return;
 		}
 
+		TraitEvent event = TraitEvent.kill(weapon, victim, killer);
 		for (Hook<EntityKillModifier> hook : hooks(traitsOf(weapon), EntityKillModifier.class)) {
-			hook.run(weapon, level, onKill -> onKill.onKill(weapon, victim, killer));
+			hook.run(event, onKill -> onKill.onKill(weapon, victim, killer));
 		}
 	}
 
@@ -183,9 +196,14 @@ public final class TraitDispatch {
 			return damage;
 		}
 
+		TraitEvent event = TraitEvent.hurt(armor, wearer, source);
 		for (Hook<WearerHurtModifier> hook : hooks(traitsOf(armor), WearerHurtModifier.class)) {
+			if (!hook.allowed(event)) {
+				continue;
+			}
 			float incoming = damage;
-			damage = hook.call(armor, level, onHurt -> onHurt.onWearerHurt(armor, wearer, source, incoming));
+			damage = hook.call(event, onHurt -> onHurt.onWearerHurt(armor, wearer, source, incoming));
+			hook.happened(event);
 		}
 		return damage;
 	}
@@ -266,7 +284,7 @@ public final class TraitDispatch {
 		for (Modifier trait : traits) {
 			for (TraitEffect effect : trait.effects()) {
 				if (effect.answers(kind)) {
-					hooks.add(new Hook<>(trait, kind.cast(effect), !effect.stored.isEmpty()));
+					hooks.add(new Hook<>(trait, effect, kind.cast(effect)));
 				}
 			}
 		}
@@ -276,15 +294,32 @@ public final class TraitDispatch {
 	/**
 	 * One effect about to be asked, and the trait it belongs to.
 	 *
-	 * @param stores whether the effect keeps anything on gear, and so could change it
+	 * @param base   the effect
+	 * @param effect the same one, as the hook it is asked through
 	 */
-	private record Hook<H>(Modifier trait, H effect, boolean stores) {
+	private record Hook<H>(Modifier trait, TraitEffect base, H effect) {
 
-		void run(ItemStack gear, Level level, Consumer<H> action) {
-			call(gear, level, effect -> {
+		/** Whether the definition's conditions let the effect happen this time. */
+		boolean allowed(TraitEvent event) {
+			return this.base.allows(event);
+		}
+
+		/** Starts the effect's cooldown. An action does so itself, since only it knows whether it did anything. */
+		void happened(TraitEvent event) {
+			if (!(this.base instanceof TraitAction)) {
+				this.base.startCooldown(event);
+			}
+		}
+
+		void run(TraitEvent event, Consumer<H> action) {
+			if (!allowed(event)) {
+				return;
+			}
+			call(event, effect -> {
 				action.accept(effect);
 				return null;
 			});
+			happened(event);
 		}
 
 		/**
@@ -293,14 +328,14 @@ public final class TraitDispatch {
 		 * keeps an untouched trait from writing: a write to a held stack resets the block
 		 * its holder is mining, and would rewrite legacy keys the trait still reads.
 		 */
-		<R> R call(ItemStack gear, Level level, Function<H, R> action) {
-			if (!this.stores || level.isClientSide()) {
+		<R> R call(TraitEvent event, Function<H, R> action) {
+			if (this.base.stored.isEmpty() || event.level().isClientSide()) {
 				return action.apply(this.effect);
 			}
 
 			CompoundTag before = this.trait.toNBT();
 			R result = action.apply(this.effect);
-			LootUtils.updateModifier(gear, this.trait.tagName(), before, this.trait.toNBT());
+			LootUtils.updateModifier(event.gear(), this.trait.tagName(), before, this.trait.toNBT());
 			return result;
 		}
 	}

@@ -1,33 +1,36 @@
 package dev.marston.randomloot.loot.modifiers.effects;
 
-import dev.marston.randomloot.loot.modifiers.HoldModifier;
 import dev.marston.randomloot.loot.modifiers.LevelValue;
-import dev.marston.randomloot.loot.modifiers.TraitEffect;
+import dev.marston.randomloot.loot.modifiers.TraitAction;
+import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
+import dev.marston.randomloot.loot.modifiers.TraitEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
-public class FreezeWater extends TraitEffect implements HoldModifier {
+public class FreezeWater extends TraitAction {
 	private final LevelValue radius;
 
-	public FreezeWater(LevelValue radius) {
+	public FreezeWater(Trigger trigger, LevelValue radius) {
+		super(trigger);
 		this.radius = radius;
 	}
 
 	@Override
-	public void hold(ItemStack stack, ServerLevel level, LivingEntity holder) {
-		if (!(holder instanceof Player player)) return;
+	protected boolean act(TraitEvent event, LivingEntity subject) {
+		ServerLevel level = event.serverLevel();
+		if (!(event.holder() instanceof Player)) return false;
 
 		// Check every 2 ticks for smoother ice generation
-		if (level.getGameTime() % 2 != 0) return;
+		if (event.on() == On.HOLD && level.getGameTime() % 2 != 0) return false;
 
-		BlockPos centerPos = player.blockPosition().below();
+		BlockPos centerPos = subject.blockPosition().below();
 
+		boolean froze = false;
 		int radius = Math.round(at(this.radius));
 
 		// Create circular pattern of frosted ice (like Frost Walker but wider)
@@ -43,9 +46,11 @@ public class FreezeWater extends TraitEffect implements HoldModifier {
 				// Create frosted ice on water surface (mimic Frost Walker)
 				if (below.is(Blocks.WATER) && below.getValue(LiquidBlock.LEVEL) == 0) {
 					level.setBlockAndUpdate(pos, Blocks.FROSTED_ICE.defaultBlockState());
+					froze = true;
 				}
 			}
 		}
-	}
 
+		return froze;
+	}
 }

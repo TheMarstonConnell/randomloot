@@ -2354,6 +2354,85 @@ public final class GameTestBodies {
 		helper.succeed();
 	}
 
+	/** The mod's special effects on events they do not have by themselves, with nearby targets, a cost and a cooldown. */
+	public static void effectsTakeAnyEvent(GameTestHelper helper) {
+		withPack(helper, writePack("any/randomloot/trait/mend.json", """
+				{ "name": "Mend", "description": "x", "fits": ["#weapons"],
+				  "effects": [{ "type": "self_repair", "on": "hit", "points": 10, "cooldown": 60 }] }
+				""", "any/randomloot/trait/cull.json", """
+				{ "name": "Cull", "description": "x", "fits": ["#weapons"],
+				  "effects": [{ "type": "execute", "target": "nearby_entities", "radius": 4, "below": 1,
+				                "nearby_type": "minecraft:zombie", "cost": 7 }] }
+				"""), () -> {
+			ItemStack mend = newTool(ToolType.SWORD, "any:mend");
+			ServerPlayer player = survivalPlayerHolding(helper, mend);
+			LivingEntity cow = helper.spawn(EntityTypes.COW, new BlockPos(1, 2, 1));
+			mend.setDamageValue(50);
+			TraitDispatch.hit(mend, cow, player);
+			TraitDispatch.hit(mend, cow, player);
+			// Each hit costs a point of its own.
+			helper.assertTrue(mend.getDamageValue() == 42,
+					"only the first hit should repair, but the damage went from 50 to " + mend.getDamageValue());
+
+			ItemStack cull = newTool(ToolType.SWORD, "any:cull");
+			player.setItemInHand(InteractionHand.MAIN_HAND, cull);
+			player.setPos(cow.position());
+			LivingEntity zombie = helper.spawn(EntityTypes.ZOMBIE, new BlockPos(2, 2, 1));
+			TraitDispatch.hit(cull, cow, player);
+			helper.assertTrue(zombie.isDeadOrDying() && cow.isAlive() && player.isAlive(),
+					"only the nearby zombie should be executed");
+			helper.assertTrue(cull.getDamageValue() == 8, "the run should cost 7, and the hit 1: " + cull.getDamageValue());
+			TraitDispatch.hit(cull, cow, player);
+			helper.assertTrue(cull.getDamageValue() == 9, "with nobody to execute it should cost nothing: "
+					+ cull.getDamageValue());
+		});
+		helper.succeed();
+	}
+
+	/** Conditions on a right-click, and one that replaces the crouch a vein needs by default. */
+	public static void conditionsDecide(GameTestHelper helper) {
+		withPack(helper, writePack("if/randomloot/trait/swift.json", """
+				{ "name": "Swift", "description": "x", "fits": ["pickaxe"],
+				  "effects": [{ "type": "apply_effect", "on": "use_on_block", "effect": "minecraft:speed", "seconds": 5,
+				                "block_type": "minecraft:stone", "when": ["crouching", "always"], "cost": 3 }] }
+				""", "if/randomloot/trait/vein.json", """
+				{ "name": "Vein", "description": "x", "fits": ["pickaxe"],
+				  "effects": [{ "type": "mine_vein", "when": "standing" }] }
+				"""), () -> {
+			ItemStack swift = newTool(ToolType.PICKAXE, "if:swift");
+			ServerPlayer player = survivalPlayerHolding(helper, swift);
+			BlockPos gold = new BlockPos(0, 1, 0);
+			BlockPos stone = new BlockPos(2, 1, 0);
+			helper.setBlock(gold, Blocks.GOLD_BLOCK);
+			helper.setBlock(stone, Blocks.STONE);
+
+			useOnBlock(helper, player, stone);
+			helper.assertFalse(player.hasEffect(MobEffects.SPEED), "it should wait for a crouch");
+			player.setShiftKeyDown(true);
+			player.setPose(Pose.CROUCHING);
+			useOnBlock(helper, player, gold);
+			helper.assertFalse(player.hasEffect(MobEffects.SPEED), "and for stone");
+			helper.assertTrue(swift.getDamageValue() == 0, "neither should cost anything");
+			useOnBlock(helper, player, stone);
+			helper.assertTrue(player.hasEffect(MobEffects.SPEED), "crouching at stone should work");
+			helper.assertTrue(swift.getDamageValue() == 3, "and cost 3, not " + swift.getDamageValue());
+
+			ItemStack vein = newTool(ToolType.PICKAXE, "if:vein");
+			LootUtils.setStats(vein, 8.0f);
+			player.setItemInHand(InteractionHand.MAIN_HAND, vein);
+			for (int z = 1; z <= 2; z++) {
+				helper.setBlock(new BlockPos(0, 1, z), Blocks.GOLD_BLOCK);
+			}
+			player.gameMode.destroyBlock(helper.absolutePos(gold));
+			helper.assertBlockPresent(Blocks.GOLD_BLOCK, new BlockPos(0, 1, 1));
+			player.setShiftKeyDown(false);
+			player.setPose(Pose.STANDING);
+			player.gameMode.destroyBlock(helper.absolutePos(new BlockPos(0, 1, 1)));
+			helper.assertBlockNotPresent(Blocks.GOLD_BLOCK, new BlockPos(0, 1, 2));
+		});
+		helper.succeed();
+	}
+
 	/** Gear stamped while a datapack trait raised its stats loses that once the trait is gone, on its next check. */
 	public static void reloadRefreshesStats(GameTestHelper helper) {
 		ItemStack chestplate = newArmor(ToolType.CHESTPLATE);

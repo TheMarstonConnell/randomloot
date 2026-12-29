@@ -224,6 +224,14 @@ class TraitDefinitionTest {
 				{ "name": "Ouch", "description": "x", "fits": ["sword"],
 				  "effects": [{ "type": "bonus_damage", "on": "hit", "target": "holder", "amount": 1 }] }""");
 		assertProblem("levels.max should be at most", FROSTBITE.replace("\"max\": 3", "\"max\": 2147483647"));
+		assertProblem("effects[0].interval only works for hold", FROSTBITE.replace("\"on\":", "\"interval\": 1, \"on\":"));
+		assertProblem("effects[0].block_type only works for", FROSTBITE.replace("\"on\":", "\"block_type\": \"stone\", \"on\":"));
+		assertProblem("effects[0].when should be one of", FROSTBITE.replace("\"on\":", "\"when\": [\"day\", \"noon\"], \"on\":"));
+		assertProblem("effects[0].nearby_type", FROSTBITE.replace("\"on\":", "\"nearby_type\": \"cow\", \"on\":"));
+		// Nothing sets these off, so there is nothing to put a condition on.
+		assertProblem("effects[0].cooldown is not a known field", """
+				{ "name": "Fast", "description": "x", "fits": ["pickaxe"],
+				  "effects": [{ "type": "stat_boost", "share": 1, "cooldown": 5 }] }""");
 		// Both keep "points" on the gear.
 		assertProblem("cannot share", """
 				{ "name": "Both", "description": "x", "fits": ["sword"],
@@ -300,6 +308,27 @@ class TraitDefinitionTest {
 		TraitLoader.receive(TraitSync.STREAM_CODEC.decode(wire), REGISTRIES);
 		assertEquals(server, shown());
 		assertEquals(0, ModifierRegistry.getModifier("critical").weight());
+	}
+
+	@Test
+	void aPlaceholderSkipsWhatAnEffectLeavesOut() {
+		assertEquals("25% for 4", read("""
+				{ "name": "Mix", "description": "{chance:percent}% for {cost}", "fits": ["sword"],
+				  "effects": [{ "type": "slam" }, { "type": "slam", "chance": 0.25, "cost": 4 }] }""").create().description());
+	}
+
+	@Test
+	void traitsThatUseRightClicksExcludeEachOther() {
+		String slam = """
+				{ "name": "Slam", "description": "x", "fits": ["sword"], "effects": [{ "type": "slam", "on": "%s" }] }""";
+		TraitDeclaration fireball = ModifierRegistry.builtIn().get("flame_thrower");
+		assertTrue(read(slam.formatted("use_on_block")).excludes(fireball));
+		assertFalse(read(slam.formatted("hit")).excludes(fireball));
+	}
+
+	private static TraitDeclaration read(String json) {
+		return TraitDeclaration.read("test:test", JsonParser.parseString(json),
+				RegistryOps.create(JsonOps.INSTANCE, REGISTRIES), false);
 	}
 
 	@Test

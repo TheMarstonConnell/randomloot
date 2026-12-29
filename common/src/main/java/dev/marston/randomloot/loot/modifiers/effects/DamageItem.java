@@ -2,7 +2,9 @@ package dev.marston.randomloot.loot.modifiers.effects;
 
 import com.google.gson.JsonParseException;
 import dev.marston.randomloot.loot.modifiers.LevelValue;
+import dev.marston.randomloot.loot.modifiers.TraitAction;
 import dev.marston.randomloot.loot.modifiers.TraitDispatch;
+import dev.marston.randomloot.loot.modifiers.TraitEvent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 
@@ -19,10 +21,12 @@ public class DamageItem extends TraitAction {
 	}
 
 	@Override
-	protected void act(Event event, LivingEntity subject) {
+	protected boolean act(TraitEvent event, LivingEntity subject) {
 		if (subject instanceof ServerPlayer player) {
 			TraitDispatch.spendDurability(event.gear(), Math.round(at(this.points)), player,
 					player.getEquipmentSlotForItem(event.gear()));
+			return true;
 		}
+		return false;
 	}
 }

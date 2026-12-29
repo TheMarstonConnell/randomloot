@@ -94,7 +94,7 @@ If several packs have this file, their entries are combined. Where two name the 
 | `found_in` | | Where gear has to come from to take the trait. See below. |
 | `weight` | | How likely the trait is to roll. Default 10. |
 | `named_after_forger` | | `true` puts the name of the world's forger in front. |
-| `wiki_groups` | | Used for the mod's own docs. Packs can leave it out, except that two traits in the `users` group never share gear. |
+| `wiki_groups` | | Used for the mod's own docs. Packs can leave it out. |
 
 ### Numbers that grow with the level
 
@@ -106,7 +106,7 @@ Wherever a table below marks a field with ↑, you can write:
 
 ### Placeholders
 
-`{seconds}` in a description shows the number from the trait's effects, at the gear's level. With several effects, the first one that has the field is used; `{1.seconds}` asks the second effect, counting from 0.
+`{seconds}` in a description shows the number from the trait's effects, at the gear's level. With several effects, the first one that sets the field is used; `{1.seconds}` asks the second effect, counting from 0.
 
 | Write | To show |
 |---|---|
@@ -136,34 +136,56 @@ One entry of `any_of` has to match, and an entry matches when all its fields do:
 
 A trait can have any number of effects. Each has a `type`, and types are written without a namespace.
 
-### General effects
+Most effects can happen on any event. Say when with `on`, to whom with `target`, and add any conditions. The ones marked with a default event need no `on`: they do what the mod's own traits do unless you change it.
 
-These answer whichever event you choose, and all take the fields in the second table.
+This one strikes everyone near the wearer with lightning when they are hurt at night:
 
-| Type | What it does | Its fields |
-|---|---|---|
-| `apply_effect` | Gives a potion effect. | `effect`, `seconds` ↑, `amplifier` ↑ (0), `ambient` (false), `particles` (false), `only_if_absent` (false) |
-| `remove_effect` | Takes a potion effect away. | `effect` |
-| `ignite` | Sets on fire. | `seconds` ↑ |
-| `bonus_damage` | Deals extra damage to the target or nearby monsters. | `share` ↑ of the weapon's damage (only on `hit` and `kill`), `amount` ↑, or both |
-| `heal` | Restores health. | `share` ↑ of the weapon's damage (only on `hit` and `kill`), `amount` ↑, or both |
-| `knockback` | Throws back. | `strength` ↑, `lift` ↑ (0.3) |
-| `drain_food` | Uses up hunger. | `points` ↑ (1) |
-| `damage_item` | Costs the gear durability. | `points` ↑ (1) |
-| `particles` | Shows particles. | `particle`, such as `{ "type": "minecraft:crit" }` |
-| `play_sound` | Plays a sound. | `sound`, `volume` ↑ (1), `pitch` ↑ (1) |
-| `summon` | Spawns a mob. | `entity` |
-| `run_function` | Runs an `.mcfunction`, as and at the target. | `function` |
+```json
+{
+  "type": "lightning",
+  "on": "hurt",
+  "target": "nearby_entities",
+  "radius": 6,
+  "when": "night",
+  "seconds": 5
+}
+```
+
+### When it happens
+
+| `on` | When |
+|---|---|
+| `hit` | A melee hit lands. |
+| `kill` | The gear gets a kill. |
+| `block_break` | The gear breaks a block. |
+| `use` | Right-click, whatever it is aimed at. |
+| `use_on_block` | Right-click on a block. |
+| `hold` | Every tick while held or worn. Set `interval` for anything heavy. |
+| `hurt` | The wearer is about to take damage (armor only). |
+
+`on` can be a list. Gear answers a right-click once, so two traits that use right-clicks never share gear. A block's own right-click, such as opening a chest, comes first.
+
+### Whom it happens to
 
 | Field | What it is |
 |---|---|
-| `on` | Required. When it happens: `hit`, `kill`, `block_break`, `hold` (every tick while held or worn), `hurt` (armor only, when the wearer takes damage). Can be a list. |
-| `target` | Whom it happens to: `holder`, `target` (whoever was hit or killed, or hurt the wearer) or `nearby_monsters`. The default is `target` for hits and kills, and otherwise `holder`. |
-| `radius` ↑ | How far `nearby_monsters` reaches, in blocks. |
+| `target` | `holder`, `target` (whoever was hit or killed, or hurt the wearer), `nearby_monsters`, `nearby_players` or `nearby_entities`. The nearby ones never include the holder. The default is `target` for hits and kills, and otherwise `holder`. |
+| `radius` ↑ | How far a nearby target reaches, in blocks. An effect with a `radius` of its own uses the same number for both. |
+| `nearby_type` | Entity ids or `#tags`: only nearby entities of these kinds. |
+| `cost` ↑ | Durability the gear pays each time the effect does something. Default 0. |
+
+### Conditions
+
+Every effect takes these, except `stat_boost` and `unbreaking`. All of them have to hold.
+
+| Field | What it is |
+|---|---|
 | `chance` ↑ | From 0 to 1. Default 1. |
-| `interval` ↑ | With `hold`: seconds between runs. The default is every tick, so set this for anything heavy. |
-| `when` | `always`, `in_rain` or `underwater`. |
-| `target_type` | Entity ids or `#tags`: only when the other entity is one of these. |
+| `cooldown` ↑ | Seconds before the effect can happen again for the same player, on any of their gear. It starts when the effect does something, and a restart or `/reload` clears it. |
+| `interval` ↑ | With `hold`: seconds between runs. |
+| `when` | One of these, or a list that must all hold: `always`, `crouching`, `standing` (not crouching), `sprinting`, `airborne`, `on_fire`, `in_water`, `underwater`, `in_rain`, `day`, `night`. |
+| `target_type` | With `hit`, `kill` and `hurt`: only when the other entity is one of these ids or `#tags`. |
+| `block_type` | With `block_break` and `use_on_block`: only for these block ids or `#tags`. |
 | `requirements` | Any vanilla [loot condition](https://minecraft.wiki/w/Predicate). `this` is the holder and `target_entity` is the other entity. |
 
 `requirements` uses the same format as a loot table's `condition`. This one only lets skeletons through:
@@ -178,52 +200,71 @@ These answer whichever event you choose, and all take the fields in the second t
 
 An effect never sets itself off again. If armor hurts an attacker whose armor does the same, each strikes once.
 
-### Special effects
+### Effects for any event
 
-These come with their own event.
+| Type | What it does | Its fields | `on` if left out |
+|---|---|---|---|
+| `apply_effect` | Gives a potion effect. | `effect`, `seconds` ↑, `amplifier` ↑ (0), `ambient` (false), `particles` (false), `only_if_absent` (false) | required |
+| `remove_effect` | Takes a potion effect away. | `effect` | required |
+| `ignite` | Sets on fire. | `seconds` ↑ | required |
+| `bonus_damage` | Deals extra damage to anyone but the holder. | `share` ↑ of the weapon's damage (only on `hit` and `kill`), `amount` ↑, or both | required |
+| `heal` | Restores health. | `share` ↑ of the weapon's damage (only on `hit` and `kill`), `amount` ↑, or both | required |
+| `knockback` | Throws back. | `strength` ↑, `lift` ↑ (0.3) | required |
+| `drain_food` | Uses up hunger. | `points` ↑ (1) | required |
+| `damage_item` | Costs the gear durability. | `points` ↑ (1) | required |
+| `particles` | Shows particles. | `particle`, such as `{ "type": "minecraft:crit" }` | required |
+| `play_sound` | Plays a sound. | `sound`, `volume` ↑ (1), `pitch` ↑ (1) | required |
+| `summon` | Spawns a mob. | `entity` | required |
+| `run_function` | Runs an `.mcfunction`, as and at the target. | `function` | required |
+| `execute` | Kills anyone but the holder who is below a share of their health. | `below` ↑ | `hit` |
+| `lightning` | Charges up, then strikes with lightning. | `seconds` (10) | `hit` |
+| `slam` | Slams into the ground. | | `hit` |
+| `block_experience` | Gives a player experience every few times it happens. | `blocks` (10), `experience` (3) | `block_break` |
+| `explode` | Explodes at the block, or at the target. | `power` (4) | `block_break` |
+| `find_loot` | Drops loot from a table. | `loot_table`, `blocks` (any) | `block_break` |
+| `teleport` | Teleports in the direction of their look. | `distance` ↑, `cost` ↑ (10) | `use` |
+| `throw_fireball` | Throws a fireball where the holder looks, or at the target. | `power` (1), `cost` (20, the same at every level) | `use` |
+| `bone_meal` | Grows a nearby plant. | `radius` (5), `blocks` (`#randomloot:naturalist_targets`), `seconds` ↑ (10) between tries with `hold` | `hold` |
+| `freeze_water` | Freezes water underfoot. | `radius` ↑ | `hold` |
+| `highlight_blocks` | Makes blocks glow through walls. | `blocks`, `except` | `hold` |
+| `pull_items` | Pulls in nearby items. | `radius` ↑ | `hold` |
+| `self_repair` | Repairs the gear. | `points` ↑ (1), `whispers` (false) | `hold` |
+
+`block_experience`, `teleport`, `bone_meal`, `freeze_water`, `highlight_blocks`, `pull_items` and `self_repair` happen to the holder unless you set a `target`, on every event.
+
+### Effects with their own event
+
+These change the hit, the block or the damage itself, so their event is fixed. They still take the [conditions](#conditions).
 
 | Type | What it does | Its fields |
 |---|---|---|
 | **On a hit** | | |
 | `combo` | Bonus damage for hits in quick succession. | `share` ↑, `seconds` (2) |
 | `crowd_bonus` | Bonus damage for each nearby mob of the same kind. | `per_mob` ↑, `max` ↑ (0.5), `radius` (10) |
-| `execute` | Kills mobs below a share of their health. | `below` ↑ |
 | `first_strike` | Bonus damage to targets at full health. | `share` ↑ |
 | `fluctuating_damage` | Bonus damage that keeps changing. | `max` (0.5), `seconds` (5) |
-| `lightning` | Charges up, then strikes with lightning. | `seconds` (10) |
 | `low_health_bonus` | Bonus damage as the holder's health drops. | `scale` ↑ |
-| `most_killed_bonus` | Bonus damage to the kind of mob the weapon has killed most. | `share` ↑ |
-| `owner_bonus` | Damage and mining speed for the gear's first owner. | `damage` ↑ (0), `speed` ↑ (0) |
-| `slam` | Slams the target into the ground. | |
+| `most_killed_bonus` | Bonus damage to the kind of mob the weapon has killed most. A kill only counts when the conditions hold. | `share` ↑ |
+| `owner_bonus` | Damage and mining speed for the gear's first owner. Conditions only affect the damage. | `damage` ↑ (0), `speed` ↑ (0) |
+| `wear_bonus` | Grows as durability drops. Conditions only affect the damage. | `damage` ↑ (0), `speed` ↑ (0) |
 | **When a block breaks** | | |
-| `block_experience` | Gives experience every few blocks. | `blocks` (10), `experience` (3) |
-| `explode` | Explodes where the block was. | `power` (4) |
 | `fell_tree` | Breaks connected blocks. | `blocks` (`#minecraft:logs`), `max` (64) |
-| `find_loot` | Has a chance to drop loot from a table. | `chance` ↑, `blocks`, `loot_table` |
-| `mine_area` | Mines a flat square while crouching. | `radius` (1, which is 3x3) |
-| `mine_vein` | Mines connected blocks of the same kind while crouching. | `reach` (5) |
+| `mine_area` | Mines a flat square. `when` is `crouching` if left out. | `radius` (1, which is 3x3) |
+| `mine_vein` | Mines connected blocks of the same kind. `when` is `crouching` if left out. | `reach` (5) |
 | `pull_drops` | Brings the drops to the player. | |
 | `smelt_drops` | Smelts the drops. | |
-| **On a right-click** | | |
-| `light_fire` | Lights a fire while crouching. | `cost` (2) |
-| `place_block` | Places a block while crouching. | `block`, `wall_block`, `cost` (1) |
-| `teleport` | Teleports where the player looks. | `distance` ↑, `cost` (10) |
-| `throw_fireball` | Throws a fireball. | `power` (1), `cost` (20) |
+| **On a right-click on a block** | | |
+| `light_fire` | Lights a fire. `when` is `crouching` if left out. | `cost` (2) |
+| `place_block` | Places a block. `when` is `crouching` if left out. | `block`, `wall_block`, `cost` (1) |
 | **While held or worn** | | |
-| `bone_meal` | Grows nearby plants. | `seconds` ↑, `radius` (5), `blocks` (`#randomloot:naturalist_targets`) |
 | `extend_effects` | Makes good potion effects last longer. | `multiplier` ↑ |
-| `freeze_water` | Freezes water underfoot. | `radius` ↑ |
-| `highlight_blocks` | Makes blocks glow through walls. | `blocks`, `except` |
-| `pull_items` | Pulls in nearby items. | `radius` ↑ |
-| `self_repair` | Has a chance each tick to repair the gear. | `chance` ↑, `whispers` (false) |
-| `well_fed` | Better with a full hunger bar. | `share` ↑ |
+| `well_fed` | Better with a full hunger bar. Also acts on a hit. | `share` ↑ |
 | **When the wearer is hurt** (armor) | | |
-| `reduce_damage` | Takes a share off the damage. | `share` ↑, `chance` ↑ (1), `damage_type` (a `#tag`), `sound` |
+| `reduce_damage` | Takes a share off the damage. | `share` ↑, `damage_type` (a `#tag`), `sound` |
 | `reflect_damage` | Sends a share back at the attacker. | `share` ↑ |
-| **Always** | | |
-| `stat_boost` | Raises mining speed. | `share` ↑ |
+| **Always** (no conditions) | | |
+| `stat_boost` | Raises mining speed, or armor's defense. | `share` ↑ |
 | `unbreaking` | Has a chance to spend no durability. | `chance` ↑ |
-| `wear_bonus` | Grows as durability drops. | `damage` ↑ (0), `speed` ↑ (0) |
 
 A share is a fraction: `0.25` is 25%. A `cost` is in durability points. `blocks` and `except` take one block id or `#tag`, or a list of them.
 

@@ -105,17 +105,13 @@ final class JsonFields {
 		return chance;
 	}
 
-	LevelValue chance(String key, float fallback) {
-		return has(key) ? chance(key) : level(key, fallback);
-	}
-
-	/** A number that is 0 and not for descriptions when it is left out, so that {@code {share}} finds one that is set. */
-	LevelValue optionalLevel(String key) {
+	/** A number that is not for descriptions when it is left out, so that {@code {share}} finds one that is set. */
+	LevelValue optionalLevel(String key, float fallback) {
 		if (has(key)) {
 			return level(key);
 		}
 		this.read.add(key);
-		return LevelValue.constant(0);
+		return LevelValue.constant(fallback);
 	}
 
 	float number(String key, float fallback) {

@@ -49,6 +49,16 @@ public abstract class TraitEffect {
 		return hook.isInstance(this);
 	}
 
+	/** Whether the definition's conditions let this effect answer {@code event} now. Rolls its chance. */
+	final boolean allows(TraitEvent event) {
+		return this.declaration.conditions().allow(event, this.trait.step());
+	}
+
+	/** Called once the effect has happened. */
+	final void startCooldown(TraitEvent event) {
+		this.declaration.conditions().ran(event, this.trait.step());
+	}
+
 	/** What {@code value} is at the trait's level. */
 	protected final float at(LevelValue value) {
 		return value.at(this.trait.step());

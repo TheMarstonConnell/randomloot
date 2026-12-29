@@ -17,7 +17,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.gameevent.GameEvent;
 
-public class LightFire extends CrouchUseEffect {
+public class LightFire extends PlacingEffect {
 
 	public LightFire(int cost) {
 		super(cost);

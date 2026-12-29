@@ -1,6 +1,8 @@
 package dev.marston.randomloot.loot.modifiers.effects;
 
 import dev.marston.randomloot.advancements.ModCriteria;
+import dev.marston.randomloot.loot.modifiers.TraitAction;
+import dev.marston.randomloot.loot.modifiers.TraitEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -18,14 +20,16 @@ public class Summon extends TraitAction {
 	}
 
 	@Override
-	protected void act(Event event, LivingEntity subject) {
-		Vec3 pos = event.broken() != null ? event.pos() : subject.position();
-		Entity summoned = this.entity.create(event.level(), null, BlockPos.containing(pos),
+	protected boolean act(TraitEvent event, LivingEntity subject) {
+		Vec3 pos = event.at(subject);
+		Entity summoned = this.entity.create(event.serverLevel(), null, BlockPos.containing(pos),
 				EntitySpawnReason.MOB_SUMMONED, false, false);
-		if (summoned != null) {
-			summoned.setPos(pos.x, pos.y, pos.z);
-			event.level().addFreshEntity(summoned);
-			ModCriteria.traitUsed(event.holder(), trait());
+		if (summoned == null) {
+			return false;
 		}
+		summoned.setPos(pos.x, pos.y, pos.z);
+		event.serverLevel().addFreshEntity(summoned);
+		ModCriteria.traitUsed(event.holder(), trait());
+		return true;
 	}
 }

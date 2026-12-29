@@ -1,12 +1,10 @@
 package dev.marston.randomloot.loot.modifiers.effects;
 
-import dev.marston.randomloot.loot.modifiers.BlockBreakModifier;
-import dev.marston.randomloot.loot.modifiers.LevelValue;
 import dev.marston.randomloot.loot.modifiers.Modifier;
 import dev.marston.randomloot.loot.modifiers.Stored;
-import dev.marston.randomloot.loot.modifiers.TraitEffect;
+import dev.marston.randomloot.loot.modifiers.TraitAction;
+import dev.marston.randomloot.loot.modifiers.TraitEvent;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -16,66 +14,60 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
-public class FindLoot extends TraitEffect implements BlockBreakModifier {
+public class FindLoot extends TraitAction {
 	private static final String TOTAL_FINDS = "totalFinds";
 
-	private final LevelValue chance;
+	@Nullable
 	private final BlockMatch blocks;
 	private final ResourceKey<LootTable> lootTable;
 	private final Stored<Integer> totalFinds = stored(TOTAL_FINDS, 0);
 
-	public FindLoot(LevelValue chance, BlockMatch blocks, ResourceKey<LootTable> lootTable) {
-		this.chance = chance;
+	/** @param blocks what the event's block has to be, or null for an event with any block or none */
+	public FindLoot(Trigger trigger, @Nullable BlockMatch blocks, ResourceKey<LootTable> lootTable) {
+		super(trigger);
 		this.blocks = blocks;
 		this.lootTable = lootTable;
 	}
 
-	private List<ItemStack> getDropsFromLootTable(ServerLevel serverLevel, BlockPos pos) {
+	private List<ItemStack> getDropsFromLootTable(ServerLevel serverLevel, Vec3 pos) {
 		LootTable table = serverLevel.getServer().reloadableRegistries().getLootTable(this.lootTable);
 
 		LootParams params = new LootParams.Builder(serverLevel)
-				.withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(pos))
+				.withParameter(LootContextParams.ORIGIN, pos)
 				.create(LootContextParamSets.EMPTY);
 
 		return table.getRandomItems(params);
 	}
 
 	@Override
-	public void startBreak(ItemStack itemstack, BlockState broken, BlockPos pos, LivingEntity entity) {
-		Level level = entity.level();
-
-		if (!this.blocks.matches(broken)) {
-			return;
+	protected boolean act(TraitEvent event, LivingEntity subject) {
+		if (this.blocks != null && (event.block() == null || !this.blocks.matches(event.block()))) {
+			return false;
 		}
 
-		if (level.getRandom().nextFloat() > at(this.chance)) {
-			return;
-		}
-
-		ServerLevel serverLevel = (ServerLevel) level;
-		List<ItemStack> drops = getDropsFromLootTable(serverLevel, pos);
-
+		ServerLevel level = event.serverLevel();
+		Vec3 pos = event.at(subject).add(0, 0.5, 0);
+		List<ItemStack> drops = getDropsFromLootTable(level, pos);
 		for (ItemStack drop : drops) {
 			if (!drop.isEmpty()) {
-				ItemEntity itemEntity = new ItemEntity(level,
-						pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, drop);
-				level.addFreshEntity(itemEntity);
+				level.addFreshEntity(new ItemEntity(level, pos.x, pos.y, pos.z, drop));
 			}
 		}
-
-		if (!drops.isEmpty()) {
-			level.playSound(null, pos, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.5f, 1.2f);
-			this.totalFinds.set(this.totalFinds.get() + 1);
+		if (drops.isEmpty()) {
+			return false;
 		}
+		level.playSound(null, pos.x, pos.y, pos.z, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.5f, 1.2f);
+		this.totalFinds.set(this.totalFinds.get() + 1);
+		return true;
 	}
 
 	@Override

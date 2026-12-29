@@ -39,7 +39,7 @@ public class MineArea extends TraitEffect implements BlockBreakModifier {
 
 	@Override
 	public void startBreak(ItemStack itemstack, BlockState broken, BlockPos pos, LivingEntity p) {
-		if (!(p instanceof ServerPlayer player) || !player.isCrouching()) {
+		if (!(p instanceof ServerPlayer player)) {
 			return;
 		}
 

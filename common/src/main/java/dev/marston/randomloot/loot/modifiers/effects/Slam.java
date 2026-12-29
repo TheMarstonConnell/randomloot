@@ -1,18 +1,21 @@
 package dev.marston.randomloot.loot.modifiers.effects;
 
-import dev.marston.randomloot.loot.modifiers.EntityHurtModifier;
-import dev.marston.randomloot.loot.modifiers.TraitEffect;
+import dev.marston.randomloot.loot.modifiers.TraitAction;
+import dev.marston.randomloot.loot.modifiers.TraitEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
-public class Slam extends TraitEffect implements EntityHurtModifier {
+public class Slam extends TraitAction {
+
+    public Slam(Trigger trigger) {
+        super(trigger);
+    }
 
     @Override
-    public void hurtEnemy(ItemStack itemstack, LivingEntity hurtee, LivingEntity hurter) {
-        Level level = hurtee.level();
+    protected boolean act(TraitEvent event, LivingEntity hurtee) {
+        Level level = event.level();
         Vec3 pos = hurtee.position();
         
         // Check if there's air 2 blocks below
@@ -25,5 +28,6 @@ public class Slam extends TraitEffect implements EntityHurtModifier {
         hurtee.teleportTo(pos.x, pos.y - slamDepth, pos.z);
         hurtee.setDeltaMovement(0, 0, 0);
         hurtee.syncVelocity = true;
+        return true;
     }
 }

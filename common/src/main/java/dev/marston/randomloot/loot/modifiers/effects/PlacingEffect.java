@@ -27,14 +27,14 @@ import net.minecraft.world.level.gameevent.GameEvent;
  * durability cost and its {@code DAMAGE} NBT field; subclasses implement
  * {@link #place(UseOnContext)}.
  */
-public abstract class CrouchUseEffect extends TraitEffect implements UseModifier {
+public abstract class PlacingEffect extends TraitEffect implements UseModifier {
 	protected static final String DAMAGE = "DAMAGE";
 
 	/** Durability a placement costs. Stored, so gear keeps the cost it was made with. */
 	protected final Stored<Integer> damage;
 
 	/** @param durabilityCost what a placement costs on freshly granted gear */
-	protected CrouchUseEffect(int durabilityCost) {
+	protected PlacingEffect(int durabilityCost) {
 		this.damage = shownAs("cost", stored(DAMAGE, durabilityCost));
 	}
 
@@ -76,10 +76,6 @@ public abstract class CrouchUseEffect extends TraitEffect implements UseModifier
 
 	@Override
 	public InteractionResult use(UseOnContext ctx) {
-		if (!ctx.getPlayer().isCrouching()) {
-			return InteractionResult.PASS; // Allow normal tool behaviors when not crouching
-		}
-
 		InteractionResult result = place(ctx);
 
 		if (result == InteractionResult.SUCCESS) {

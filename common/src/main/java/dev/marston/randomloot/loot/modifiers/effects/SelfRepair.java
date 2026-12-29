@@ -1,12 +1,12 @@
 package dev.marston.randomloot.loot.modifiers.effects;
 
 import dev.marston.randomloot.Config;
-import dev.marston.randomloot.loot.modifiers.HoldModifier;
 import dev.marston.randomloot.loot.modifiers.LevelValue;
-import dev.marston.randomloot.loot.modifiers.TraitEffect;
+import dev.marston.randomloot.loot.modifiers.TraitAction;
+import dev.marston.randomloot.loot.modifiers.TraitEvent;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -14,16 +14,19 @@ import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
 
-public class SelfRepair extends TraitEffect implements HoldModifier {
-	private final LevelValue chance;
+public class SelfRepair extends TraitAction {
+	private final LevelValue points;
 	private final boolean whispers;
 
 	/** @param whispers whether the holder is sometimes muttered at while the gear mends */
-	public SelfRepair(LevelValue chance, boolean whispers) {
-		this.chance = chance;
+	public SelfRepair(Trigger trigger, LevelValue points, boolean whispers) {
+		super(trigger);
+		this.points = points;
 		this.whispers = whispers;
 	}
 
+	/** The share of repairs that whisper. */
+	private static final float WHISPER_CHANCE = 0.2f;
 	/** Shared by every Living item, so wearing several doesn't multiply the whispers. */
 	private static final WhisperLimiter WHISPERS = new WhisperLimiter();
 
@@ -39,19 +42,19 @@ public class SelfRepair extends TraitEffect implements HoldModifier {
 			"mmm...");
 
 	@Override
-	public void hold(ItemStack stack, ServerLevel level, LivingEntity holder) {
-		float power = at(this.chance);
-		float f = level.getRandom().nextFloat();
-		if (f >= power || stack.getDamageValue() == 0) {
-			return;
+	protected boolean act(TraitEvent event, LivingEntity subject) {
+		ItemStack gear = event.gear();
+		if (gear.getDamageValue() == 0) {
+			return false;
 		}
+		gear.setDamageValue(gear.getDamageValue() - Math.round(at(this.points)));
 
-		stack.setDamageValue(stack.getDamageValue() - 1);
-
-		if (this.whispers && f < power / 5 && holder instanceof Player p
-				&& WHISPERS.tryWhisper(p.getUUID(), Util.getMillis(), Config.LIVING_WHISPERS_PER_MINUTE.get())) {
-			p.sendSystemMessage(Component.literal(Util.getRandom(WHISPER_LINES, level.getRandom()))
+		RandomSource random = event.level().getRandom();
+		if (this.whispers && random.nextFloat() < WHISPER_CHANCE && event.holder() instanceof Player player
+				&& WHISPERS.tryWhisper(player.getUUID(), Util.getMillis(), Config.LIVING_WHISPERS_PER_MINUTE.get())) {
+			player.sendSystemMessage(Component.literal(Util.getRandom(WHISPER_LINES, random))
 					.withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
 		}
+		return true;
 	}
 }

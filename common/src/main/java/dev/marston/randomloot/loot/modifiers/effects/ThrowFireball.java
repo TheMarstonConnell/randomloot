@@ -1,17 +1,15 @@
 package dev.marston.randomloot.loot.modifiers.effects;
 
 import dev.marston.randomloot.loot.modifiers.Stored;
-import dev.marston.randomloot.loot.modifiers.TraitDispatch;
-import dev.marston.randomloot.loot.modifiers.TraitEffect;
-import dev.marston.randomloot.loot.modifiers.UseModifier;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.player.Player;
+import dev.marston.randomloot.loot.modifiers.TraitAction;
+import dev.marston.randomloot.loot.modifiers.TraitEvent;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.hurtingprojectile.LargeFireball;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
-public class ThrowFireball extends TraitEffect implements UseModifier {
+public class ThrowFireball extends TraitAction {
+	/** How far in front of the holder it starts, in blocks. */
+	private static final double REACH = 2.5;
 	private static final String DAMAGE = "DAMAGE";
 
 	private final int power;
@@ -19,29 +17,27 @@ public class ThrowFireball extends TraitEffect implements UseModifier {
 	private final Stored<Integer> damage;
 
 	/** @param power the explosion's size, 1 for a ghast's */
-	public ThrowFireball(int power, int cost) {
+	public ThrowFireball(Trigger trigger, int power) {
+		super(trigger);
 		this.power = power;
-		this.damage = shownAs("cost", stored(DAMAGE, cost));
+		this.damage = shownAs("cost", stored(DAMAGE, Math.round(trigger.cost().at(0))));
 	}
 
+	/** Gear keeps paying what it was made with. */
 	@Override
-	public boolean use(Level level, Player player, InteractionHand hand) {
-		double d1 = 2.5D;
-		Vec3 vec3 = player.getLookAngle();
-
-		LargeFireball largefireball = new LargeFireball(level, player, vec3, this.power);
-
-		largefireball.setPos(player.getX() + vec3.x * d1, player.getY(0.5D) + 0.5D, player.getZ() + vec3.z * d1);
-
-		level.addFreshEntity(largefireball);
-
-		TraitDispatch.spendDurability(player.getItemInHand(hand), this.damage.get(), player, EquipmentSlot.MAINHAND);
-
-		return true;
+	protected int cost() {
+		return this.damage.get();
 	}
 
+	/** From the holder, where they look or at the subject. */
 	@Override
-	public boolean useAnywhere() {
+	protected boolean act(TraitEvent event, LivingEntity subject) {
+		LivingEntity holder = event.holder();
+		Vec3 aim = subject == holder ? holder.getLookAngle()
+				: subject.getBoundingBox().getCenter().subtract(holder.getEyePosition()).normalize();
+		LargeFireball fireball = new LargeFireball(event.level(), holder, aim, this.power);
+		fireball.setPos(holder.getX() + aim.x * REACH, holder.getY(0.5D) + 0.5D, holder.getZ() + aim.z * REACH);
+		event.level().addFreshEntity(fireball);
 		return true;
 	}
 }

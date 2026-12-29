@@ -1,7 +1,8 @@
 package dev.marston.randomloot.loot.modifiers.effects;
 
-import dev.marston.randomloot.loot.modifiers.HoldModifier;
-import dev.marston.randomloot.loot.modifiers.TraitEffect;
+import dev.marston.randomloot.loot.modifiers.TraitAction;
+import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
+import dev.marston.randomloot.loot.modifiers.TraitEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -9,7 +10,6 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Shulker;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -24,11 +24,12 @@ import java.util.Map;
  * by id or tag, not by display name: the name is translated with the integrated server's
  * language, so "contains ore" found nothing outside English and lit up Spore Blossoms in it.
  */
-public class HighlightBlocks extends TraitEffect implements HoldModifier {
+public class HighlightBlocks extends TraitAction {
 	private final BlockMatch blocks;
 	private final BlockMatch except;
 
-	public HighlightBlocks(BlockMatch blocks, BlockMatch except) {
+	public HighlightBlocks(Trigger trigger, BlockMatch blocks, BlockMatch except) {
+		super(trigger);
 		this.blocks = blocks;
 		this.except = except;
 	}
@@ -86,23 +87,27 @@ public class HighlightBlocks extends TraitEffect implements HoldModifier {
 	}
 
 	@Override
-	public void hold(ItemStack stack, ServerLevel level, LivingEntity holder) {
-		if (level.getGameTime() % SCAN_INTERVAL != 0) {
-			return;
+	protected boolean act(TraitEvent event, LivingEntity subject) {
+		ServerLevel level = event.serverLevel();
+		if (event.on() == On.HOLD && level.getGameTime() % SCAN_INTERVAL != 0) {
+			return false;
 		}
 
+		boolean found = false;
 		for (int i = -SCAN_RADIUS; i < SCAN_RADIUS; i++) {
 			for (int j = -SCAN_RADIUS; j < SCAN_RADIUS; j++) {
 				for (int k = -SCAN_RADIUS; k < SCAN_RADIUS; k++) {
-					BlockPos p = new BlockPos((int) (holder.getX() + i), (int) (holder.getY() + j),
-							(int) (holder.getZ() + k));
+					BlockPos p = new BlockPos((int) (subject.getX() + i), (int) (subject.getY() + j),
+							(int) (subject.getZ() + k));
 					if (isTarget(level.getBlockState(p))
 							&& level.getEntities(EntityTypes.SHULKER, new AABB(p), e -> true).isEmpty()) {
 						spawnMarker(level, p);
+						found = true;
 					}
 				}
 			}
 		}
+		return found;
 	}
 
 	private static void spawnMarker(Level level, BlockPos p) {

@@ -1,6 +1,8 @@
 package dev.marston.randomloot.loot.modifiers.effects;
 
 import dev.marston.randomloot.loot.modifiers.LevelValue;
+import dev.marston.randomloot.loot.modifiers.TraitAction;
+import dev.marston.randomloot.loot.modifiers.TraitEvent;
 import net.minecraft.core.Holder;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -28,10 +30,11 @@ public class ApplyEffect extends TraitAction {
 	}
 
 	@Override
-	protected void act(Event event, LivingEntity subject) {
-		if (!this.onlyIfAbsent || !subject.hasEffect(this.effect)) {
-			subject.addEffect(new MobEffectInstance(this.effect, Math.round(at(this.seconds) * 20),
-					Math.max(0, Math.round(at(this.amplifier))), this.ambient, this.particles));
+	protected boolean act(TraitEvent event, LivingEntity subject) {
+		if (this.onlyIfAbsent && subject.hasEffect(this.effect)) {
+			return false;
 		}
+		return subject.addEffect(new MobEffectInstance(this.effect, Math.round(at(this.seconds) * 20),
+				Math.max(0, Math.round(at(this.amplifier))), this.ambient, this.particles));
 	}
 }

@@ -15,7 +15,6 @@ import org.jetbrains.annotations.Nullable;
 /** Armor: takes a share off the damage its wearer is about to take. */
 public class ReduceDamage extends TraitEffect implements WearerHurtModifier {
 	private final LevelValue share;
-	private final LevelValue chance;
 	@Nullable
 	private final TagKey<DamageType> damageType;
 	@Nullable
@@ -25,10 +24,9 @@ public class ReduceDamage extends TraitEffect implements WearerHurtModifier {
 	 * @param damageType the kinds of damage it works on, or null for every kind
 	 * @param sound      played when it takes something off, or null
 	 */
-	public ReduceDamage(LevelValue share, LevelValue chance, @Nullable TagKey<DamageType> damageType,
+	public ReduceDamage(LevelValue share, @Nullable TagKey<DamageType> damageType,
 			@Nullable Holder<SoundEvent> sound) {
 		this.share = share;
-		this.chance = chance;
 		this.damageType = damageType;
 		this.sound = sound;
 	}
@@ -36,9 +34,6 @@ public class ReduceDamage extends TraitEffect implements WearerHurtModifier {
 	@Override
 	public float onWearerHurt(ItemStack stack, LivingEntity wearer, DamageSource source, float damage) {
 		if (this.damageType != null && !source.is(this.damageType)) {
-			return damage;
-		}
-		if (wearer.level().getRandom().nextFloat() > at(this.chance)) {
 			return damage;
 		}
 
