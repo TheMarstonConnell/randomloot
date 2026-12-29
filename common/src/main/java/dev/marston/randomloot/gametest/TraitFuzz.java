@@ -413,17 +413,13 @@ public final class TraitFuzz {
 				effect.on = this.on;
 				effect.json.addProperty("type", name);
 				effect.fill(type, this.inert);
-				if (one) {
+				if (one && !effects.isEmpty()) { // the first keeps its 1: not all of them can be 0
 					effect.maybe(() -> effect.whole("weight", 0, 3));
 				}
 				for (String number : effect.numbers) {
 					this.numbers.add(effects.size() + "." + number);
 				}
 				effects.add(effect.json);
-			}
-			if (one) {
-				// Not all of them can be 0.
-				effects.get(0).getAsJsonObject().addProperty("weight", 1);
 			}
 			this.json.add("effects", effects);
 		}

@@ -18,6 +18,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -151,5 +152,17 @@ class TraitFuzzTest {
 			}
 		}
 		assertTrue(refused > DEFINITIONS / 2, "most should be refused, not " + refused);
+	}
+
+	/** As many of the largest weights as a file can hold add up to more than an int. */
+	@Test
+	void hugeWeightsStillPickOne() {
+		int[] weights = new int[5000];
+		Arrays.fill(weights, 1_000_000);
+		RandomSource random = RandomSource.create(1);
+		for (int i = 0; i < 1000; i++) {
+			int picked = EffectGroup.pick(weights, random);
+			assertTrue(picked >= 0 && picked < weights.length, "picked " + picked);
+		}
 	}
 }

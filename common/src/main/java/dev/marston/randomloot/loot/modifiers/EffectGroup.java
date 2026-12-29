@@ -59,18 +59,25 @@ final class EffectGroup extends TraitAction {
 
 	@Nullable
 	private TraitAction pick(RandomSource random) {
-		int total = 0;
-		for (int weight : this.weights) {
+		int picked = pick(this.weights, random);
+		return picked < 0 ? null : this.actions.get(picked);
+	}
+
+	/** The index of one of the weights, each as likely as its share of them all, or -1 if all are 0. */
+	static int pick(int[] weights, RandomSource random) {
+		// A long: a file can hold enough large weights to overflow an int.
+		long total = 0;
+		for (int weight : weights) {
 			total += weight;
 		}
-		int roll = total == 0 ? 0 : random.nextInt(total);
-		for (int i = 0; i < this.weights.length; i++) {
-			roll -= this.weights[i];
+		long roll = (long) (random.nextDouble() * total);
+		for (int i = 0; i < weights.length; i++) {
+			roll -= weights[i];
 			if (roll < 0) {
-				return this.actions.get(i);
+				return i;
 			}
 		}
-		return null;
+		return -1;
 	}
 
 	@Override

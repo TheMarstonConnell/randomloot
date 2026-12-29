@@ -154,11 +154,16 @@ final class LiveValue implements LevelValue {
 	}
 
 	private record Counted(long time, int found) {
+		/** A time before the count is another world's. */
+		boolean expired(long now) {
+			return now < this.time || now >= this.time + COUNT_LASTS;
+		}
 	}
 
 	/** Ticks a count stands for held gear, which would otherwise search the world every tick. */
 	private static final int COUNT_LASTS = 10;
 	private static final Map<Count, Counted> COUNTS = new HashMap<>();
+	private static long lastSweep;
 
 	private static ToDoubleFunction<Moment> nearby(JsonFields f, Source kind, Class<? extends LivingEntity> type) {
 		int radius = f.whole("radius", 8, 1);
@@ -172,10 +177,11 @@ final class LiveValue implements LevelValue {
 			long time = m.event().level().getGameTime();
 			Count key = new Count(holder(m).getUUID(), kind, radius);
 			Counted counted = COUNTS.get(key);
-			if (counted == null || time < counted.time() || time >= counted.time() + COUNT_LASTS) {
+			if (counted == null || counted.expired(time)) {
 				counted = new Counted(time, count(m, type, radius));
-				if (COUNTS.size() > 1000) {
-					COUNTS.clear();
+				if (time < lastSweep || time >= lastSweep + COUNT_LASTS) {
+					COUNTS.values().removeIf(old -> old.expired(time));
+					lastSweep = time;
 				}
 				COUNTS.put(key, counted);
 			}
