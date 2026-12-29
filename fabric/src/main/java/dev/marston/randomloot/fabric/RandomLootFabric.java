@@ -70,7 +70,7 @@ public class RandomLootFabric implements ModInitializer {
 
         ServerLivingEntityEvents.AFTER_DEATH.register(GameHooks::kill);
 
-        ServerTickEvents.END_SERVER_TICK.register(server -> GameHooks.serverTick());
+        ServerTickEvents.END_SERVER_TICK.register(GameHooks::serverTick);
 
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> GameHooks.serverStopping());
 

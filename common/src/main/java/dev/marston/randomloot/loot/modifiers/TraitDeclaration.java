@@ -183,8 +183,13 @@ public final class TraitDeclaration {
 		}
 		List<EffectDeclaration> effects = new ArrayList<>();
 		for (JsonElement json : list) {
-			effects.add(TraitEffectTypes.read(fields.child(json, "effects[" + effects.size() + "]")));
+			effects.add(TraitEffectTypes.read(fields.effect(json, "effects[" + effects.size() + "]")));
 		}
+		fields.countersRead.forEach((counter, where) -> {
+			if (!fields.counted.contains(counter)) {
+				throw new JsonParseException(where + ": no count effect of this trait counts " + counter);
+			}
+		});
 		return List.copyOf(effects);
 	}
 
@@ -194,7 +199,7 @@ public final class TraitDeclaration {
 	 */
 	private Trait check() {
 		Trait trait = create();
-		Set<String> keys = new HashSet<>(Set.of(Modifier.NAME));
+		Set<String> keys = new HashSet<>(Set.of(Modifier.NAME, Counters.KEY));
 		if (this.levels) {
 			keys.add(this.storedLevels.key());
 			if (this.storedLevels.mirror() != null) {

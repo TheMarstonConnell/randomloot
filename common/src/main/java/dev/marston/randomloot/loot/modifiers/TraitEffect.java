@@ -32,6 +32,9 @@ public abstract class TraitEffect {
 
 	private Trait trait;
 	private EffectDeclaration declaration;
+	/** The event being answered, or null outside of one. */
+	@Nullable
+	private Moment moment;
 	/** Gear loads its traits anew for each event, so this is about the current one. */
 	private boolean acted;
 
@@ -55,7 +58,23 @@ public abstract class TraitEffect {
 
 	/** Whether the definition's conditions let this effect answer {@code event} now. Rolls its chance. */
 	final boolean allows(TraitEvent event) {
-		return this.declaration.conditions().allow(event, this.trait.step());
+		this.moment = new Moment(this.trait, event);
+		return wants(event.on()) && this.declaration.conditions().allow(this.moment);
+	}
+
+	/** Whether this effect happens on {@code on}. Several events can share a hook. */
+	boolean wants(TraitEvent.On on) {
+		return true;
+	}
+
+	/** The event being answered. */
+	final TraitEvent event() {
+		return this.moment.event();
+	}
+
+	/** The effects inside this one. */
+	List<? extends TraitEffect> children() {
+		return List.of();
 	}
 
 	/**
@@ -72,12 +91,12 @@ public abstract class TraitEffect {
 
 	/** Called once the effect has happened. */
 	final void startCooldown(TraitEvent event) {
-		this.declaration.conditions().ran(event, this.trait.step());
+		this.declaration.conditions().ran(new Moment(this.trait, event));
 	}
 
-	/** What {@code value} is at the trait's level. */
+	/** What {@code value} is at the trait's level, during the event being answered. */
 	protected final float at(LevelValue value) {
-		return value.at(this.trait.step());
+		return this.moment == null ? value.at(this.trait.step()) : value.at(this.moment);
 	}
 
 	/** Declares an int this effect keeps on gear under {@code key}, starting at {@code initial}. */

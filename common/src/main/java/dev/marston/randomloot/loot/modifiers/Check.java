@@ -1,0 +1,163 @@
+package dev.marston.randomloot.loot.modifiers;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParseException;
+import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
+import dev.marston.randomloot.loot.modifiers.effects.BlockMatch;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.function.ToDoubleFunction;
+import net.minecraft.util.ExtraCodecs.TagOrElementLocation;
+import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
+
+/** One entry of {@code when}: the name of a state, or an object that asks or combines more. */
+interface Check {
+
+	boolean holds(Moment moment);
+
+	/** Whether a client knows the answer. What it does not know, it takes to hold. */
+	default boolean knownToClient() {
+		return true;
+	}
+
+	/** The objects {@code when} takes, by the field that tells them apart. */
+	Set<String> KINDS = Set.of("not", "any_of", "all_of", "from", "chance", "target_type", "block_type", "requirements");
+
+	/** Reads {@code key}: one check, or a list that must all hold. */
+	static List<Check> readAll(JsonFields f, String key, Set<On> on) {
+		JsonElement json = f.require(key);
+		if (!(json instanceof JsonArray list)) {
+			return List.of(read(f, key, json, on));
+		}
+		if (list.isEmpty()) {
+			throw new JsonParseException(f.at(key) + " should not be empty");
+		}
+		List<Check> checks = new ArrayList<>();
+		for (JsonElement entry : list) {
+			checks.add(read(f, key + "[" + checks.size() + "]", entry, on));
+		}
+		return List.copyOf(checks);
+	}
+
+	private static Check read(JsonFields owner, String key, JsonElement json, Set<On> on) {
+		if (json.isJsonPrimitive() && json.getAsJsonPrimitive().isString()) {
+			return owner.option(key, Conditions.When.class, json.getAsString());
+		}
+		if (!json.isJsonObject()) {
+			throw new JsonParseException(owner.at(key) + " should be a state such as \"crouching\", or an object, not " + json);
+		}
+		JsonFields f = owner.child(json, key);
+		List<String> kinds = KINDS.stream().filter(f::has).sorted().toList();
+		if (kinds.size() != 1) {
+			throw new JsonParseException(owner.at(key) + " should have exactly one of " + KINDS.stream().sorted().toList());
+		}
+		Check check = read(f, kinds.getFirst(), on);
+		f.finish();
+		return check;
+	}
+
+	private static Check read(JsonFields f, String kind, Set<On> on) {
+		switch (kind) {
+		case "not" -> {
+			List<Check> checks = readAll(f, kind, on);
+			return combined(checks, m -> !all(checks, m));
+		}
+		case "all_of" -> {
+			List<Check> checks = readAll(f, kind, on);
+			return combined(checks, m -> all(checks, m));
+		}
+		case "any_of" -> {
+			List<Check> checks = readAll(f, kind, on);
+			return combined(checks, m -> {
+				for (Check check : checks) {
+					if (check.holds(m)) {
+						return true;
+					}
+				}
+				return false;
+			});
+		}
+		case "from" -> {
+			return compare(f);
+		}
+		case "chance" -> {
+			LevelValue chance = f.chance("chance");
+			return serverOnly(m -> m.event().level().getRandom().nextFloat() < chance.at(m));
+		}
+		case "target_type" -> {
+			TraitEffectTypes.needsTarget(f, "target_type", on);
+			List<TagOrElementLocation> types = f.decode("target_type", TraitEffectTypes.IDS_OR_TAGS);
+			return m -> m.event().other() != null && Conditions.isOneOf(types, m.event().other());
+		}
+		case "block_type" -> {
+			TraitEffectTypes.needsBlock(f, "block_type", on);
+			BlockMatch blocks = TraitEffectTypes.blocks(f, "block_type");
+			return m -> m.event().block() != null && blocks.matches(m.event().block());
+		}
+		default -> {
+			LootItemCondition requirements = f.serverOnly("requirements", TraitEffectTypes.REQUIREMENTS);
+			return serverOnly(m -> requirements == null || requirements.test(Conditions.contextOf(m.event())));
+		}
+		}
+	}
+
+	/** A number of the game against one or more bounds. */
+	private static Check compare(JsonFields f) {
+		ToDoubleFunction<Moment> source = LiveValue.source(f);
+		List<Check> bounds = new ArrayList<>();
+		if (f.has("at_least")) {
+			LevelValue bound = f.still("at_least", 0);
+			bounds.add(m -> value(source, m) >= bound.at(m));
+		}
+		if (f.has("at_most")) {
+			LevelValue bound = f.still("at_most", 0);
+			bounds.add(m -> value(source, m) <= bound.at(m));
+		}
+		if (f.has("above")) {
+			LevelValue bound = f.still("above", 0);
+			bounds.add(m -> value(source, m) > bound.at(m));
+		}
+		if (f.has("below")) {
+			LevelValue bound = f.still("below", 0);
+			bounds.add(m -> value(source, m) < bound.at(m));
+		}
+		if (bounds.isEmpty()) {
+			throw new JsonParseException(f.at("from") + " needs at_least, at_most, above or below next to it");
+		}
+		return serverOnly(m -> all(bounds, m));
+	}
+
+	/** As a float, like the bounds: 0.2 read from the game has to equal 0.2 in a file. */
+	private static float value(ToDoubleFunction<Moment> source, Moment moment) {
+		return (float) source.applyAsDouble(moment);
+	}
+
+	private static boolean all(List<Check> checks, Moment moment) {
+		for (Check check : checks) {
+			if (!check.holds(moment)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private static Check combined(List<Check> parts, Check whole) {
+		return parts.stream().allMatch(Check::knownToClient) ? whole : serverOnly(whole);
+	}
+
+	private static Check serverOnly(Check check) {
+		return new Check() {
+			@Override
+			public boolean holds(Moment moment) {
+				return check.holds(moment);
+			}
+
+			@Override
+			public boolean knownToClient() {
+				return false;
+			}
+		};
+	}
+}

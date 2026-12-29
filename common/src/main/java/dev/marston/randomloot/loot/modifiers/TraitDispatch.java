@@ -1,5 +1,6 @@
 package dev.marston.randomloot.loot.modifiers;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -9,7 +10,9 @@ import java.util.function.Function;
 import org.jetbrains.annotations.Nullable;
 
 import dev.marston.randomloot.loot.GearTags;
+import dev.marston.randomloot.loot.LootGearItem;
 import dev.marston.randomloot.loot.LootUtils;
+import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
 import dev.marston.randomloot.loot.modifiers.effects.OwnerBonus;
 import dev.marston.randomloot.loot.modifiers.effects.Unbreaking;
 import net.minecraft.core.BlockPos;
@@ -57,7 +60,7 @@ public final class TraitDispatch {
 		}
 
 		List<Modifier> traits = traitsOf(weapon);
-		TraitEvent event = TraitEvent.hit(weapon, target, attacker);
+		TraitEvent event = TraitEvent.hit(weapon, target, attacker, damageTaken(target));
 		List<Hook<EntityHurtModifier>> hooks = hooks(traits, EntityHurtModifier.class);
 		// Bonus damage is a hit too and overwrites the note a pre-hit effect took, so they all
 		// read theirs first. The sort is stable: the rest keep their order.
@@ -110,13 +113,10 @@ public final class TraitDispatch {
 			if (!hook.allowed(event)) {
 				continue;
 			}
-			if (ctx.getLevel().isClientSide() && hook.base() instanceof TraitAction action) {
+			if (ctx.getLevel().isClientSide() && hook.base() instanceof TraitAction) {
 				// The client swings and leaves the rest to the server: it cannot tell whether there
 				// is something to do.
-				if (action.happensOn(TraitEvent.On.USE_ON_BLOCK)) {
-					return InteractionResult.SUCCESS;
-				}
-				continue;
+				return InteractionResult.SUCCESS;
 			}
 			InteractionResult result = hook.call(event, onUse -> onUse.use(ctx));
 			if (result.consumesAction()) {
@@ -204,7 +204,7 @@ public final class TraitDispatch {
 			return damage;
 		}
 
-		TraitEvent event = TraitEvent.hurt(armor, wearer, source);
+		TraitEvent event = TraitEvent.hurt(armor, wearer, source, damage);
 		for (Hook<WearerHurtModifier> hook : hooks(traitsOf(armor), WearerHurtModifier.class)) {
 			if (!hook.allowed(event)) {
 				continue;
@@ -214,6 +214,40 @@ public final class TraitDispatch {
 			hook.ran(event);
 		}
 		return damage;
+	}
+
+	/** The last entity to take damage, and how much. Bonus damage from a hit overwrites it, so {@link #hit} reads it first. */
+	private static WeakReference<LivingEntity> lastDamaged = new WeakReference<>(null);
+	private static float lastDamage;
+
+	/** A living entity has taken {@code damage}, or blocked or dodged all of it. */
+	public static void afterDamage(LivingEntity victim, float damage) {
+		lastDamaged = new WeakReference<>(victim);
+		lastDamage = damage;
+	}
+
+	private static float damageTaken(LivingEntity target) {
+		return lastDamaged.refersTo(target) ? lastDamage : 0;
+	}
+
+	/** Something happened to the holder: every piece of gear they have in use hears of it. */
+	public static void holderEvent(LivingEntity holder, On on, @Nullable DamageSource source, float amount) {
+		if (holder.level().isClientSide()) {
+			return;
+		}
+		for (ItemStack gear : LootGearItem.inUse(holder)) {
+			holderEvent(gear, TraitEvent.holder(on, gear, holder, source, amount));
+		}
+	}
+
+	/** The same for one piece of gear. */
+	static void holderEvent(ItemStack gear, TraitEvent event) {
+		if (LootUtils.isRolling(gear)) {
+			return;
+		}
+		for (Hook<HolderModifier> hook : hooks(traitsOf(gear), HolderModifier.class)) {
+			hook.run(event, effect -> effect.onHolderEvent(event));
+		}
 	}
 
 	/** The combined multiplier the gear's stat traits apply to dig speed and defense. Either side. */

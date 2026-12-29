@@ -1,5 +1,11 @@
 package dev.marston.randomloot.platform;
 
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.core.component.DataComponents;
+import dev.marston.randomloot.loot.modifiers.HolderWatch;
+import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
+import dev.marston.randomloot.loot.modifiers.effects.AttributeBoost;
+import java.util.List;
 import java.util.EnumSet;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -212,13 +218,63 @@ public final class GameHooks {
 	}
 
 	/**
+	 * {@link GameHook#JUMP}: a living entity jumped off the ground.
+	 *
+	 * <p><b>Stage</b>: the end of {@code jumpFromGround}. <b>Side</b>: at least the server;
+	 * common ignores the client's. <b>Scope</b>: every living entity.
+	 *
+	 * <p>Pinned by {@code holder_events_reach_gear}.
+	 */
+	public static void jump(LivingEntity entity) {
+		delivered(GameHook.JUMP);
+		TraitDispatch.holderEvent(entity, On.JUMP, null, 0);
+	}
+
+	/**
+	 * {@link GameHook#EAT}: a living entity finished using an item.
+	 *
+	 * <p><b>Stage</b>: after the item's own effects, in {@code completeUsingItem}.
+	 * <b>Side</b>: at least the server. <b>Scope</b>: every item that is used up to its end;
+	 * common keeps the ones that are eaten or drunk.
+	 *
+	 * <p>Pinned by {@code holder_events_reach_gear}.
+	 *
+	 * @param used the item as it was before the use, which may have shrunk it to nothing
+	 */
+	public static void finishedUsing(LivingEntity entity, ItemStack used) {
+		delivered(GameHook.EAT);
+		if (used.has(DataComponents.CONSUMABLE)) {
+			TraitDispatch.holderEvent(entity, On.EAT, null, 0);
+		}
+	}
+
+	/**
+	 * {@link GameHook#SHIELD_BLOCK}: a shield is stopping some or all of a hit.
+	 *
+	 * <p><b>Stage</b>: inside {@code hurtServer}, once the blocked amount is known and before
+	 * the rest of the hit lands. <b>Side</b>: server. <b>Scope</b>: every living entity, for
+	 * every hit of which more than 0 is blocked.
+	 *
+	 * <p>Pinned by {@code holder_events_reach_gear}.
+	 */
+	public static void shieldBlock(LivingEntity blocker, DamageSource source, float blocked) {
+		delivered(GameHook.SHIELD_BLOCK);
+		TraitDispatch.holderEvent(blocker, On.SHIELD_BLOCK, source, blocked);
+	}
+
+	/**
 	 * {@link GameHook#SERVER_TICK}: a server tick ended.
 	 *
 	 * <p><b>Stage</b>: after the levels ticked. <b>Side</b>: server, on its thread.
 	 * <b>Scope</b>: once per tick.
 	 */
-	public static void serverTick() {
+	public static void serverTick(MinecraftServer server) {
 		delivered(GameHook.SERVER_TICK);
+		// A copy: an effect can make a player leave the list.
+		for (ServerPlayer player : List.copyOf(server.getPlayerList().getPlayers())) {
+			HolderWatch.tick(player);
+		}
+		AttributeBoost.onServerTick();
 		HighlightBlocks.onServerTick();
 	}
 
@@ -234,6 +290,8 @@ public final class GameHooks {
 	public static void serverStopping() {
 		delivered(GameHook.SERVER_STOPPING);
 		HighlightBlocks.onServerStopping();
+		AttributeBoost.onServerStopping();
+		HolderWatch.onServerStopping();
 	}
 
 	/**

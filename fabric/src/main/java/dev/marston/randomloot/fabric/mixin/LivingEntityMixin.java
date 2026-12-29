@@ -4,13 +4,17 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.marston.randomloot.fabric.DamageTakenCarrier;
 import dev.marston.randomloot.platform.GameHooks;
+import java.util.Optional;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
@@ -38,6 +42,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * past the point where a dying entity has died. Every path that gets as far as
  * actuallyHurt reaches that tail, and a hit a trait deals back to this entity from
  * inside DAMAGE_PRE has run its whole hurtServer before the amount is stored.
+ *
+ * <p><b>JUMP, EAT and SHIELD_BLOCK</b> stand in for LivingJumpEvent,
+ * LivingEntityUseItemEvent.Finish and LivingShieldBlockEvent.
  */
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityMixin implements DamageTakenCarrier {
@@ -65,5 +72,29 @@ public abstract class LivingEntityMixin implements DamageTakenCarrier {
         float taken = this.randomloot$damageTaken;
         this.randomloot$damageTaken = 0.0f;
         GameHooks.damagePost((LivingEntity) (Object) this, taken);
+    }
+
+    @Inject(method = "jumpFromGround", at = @At("TAIL"))
+    private void randomloot$afterJump(CallbackInfo ci) {
+        GameHooks.jump((LivingEntity) (Object) this);
+    }
+
+    @WrapOperation(method = "completeUsingItem", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/item/ItemStack;finishUsingItem(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/LivingEntity;)Lnet/minecraft/world/item/ItemStack;"))
+    private ItemStack randomloot$finishedUsing(ItemStack stack, Level level, LivingEntity entity,
+            Operation<ItemStack> original) {
+        ItemStack used = stack.copy();
+        ItemStack result = original.call(stack, level, entity);
+        GameHooks.finishedUsing(entity, used);
+        return result;
+    }
+
+    @Inject(method = "applyItemBlocking", at = @At("RETURN"))
+    private void randomloot$shieldBlock(ServerLevel level, DamageSource source, float damage,
+            CallbackInfoReturnable<Optional<Float>> cir) {
+        float blocked = cir.getReturnValue().orElse(0.0f);
+        if (blocked > 0.0f) {
+            GameHooks.shieldBlock((LivingEntity) (Object) this, source, blocked);
+        }
     }
 }

@@ -19,7 +19,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -33,10 +32,12 @@ import java.util.UUID;
 final class Conditions {
 
 	/** Something about the holder or the world that is cheap enough to ask every tick. */
-	enum When {
+	enum When implements Check {
 		ALWAYS, CROUCHING, STANDING, SPRINTING, AIRBORNE, ON_FIRE, IN_WATER, UNDERWATER, IN_RAIN, DAY, NIGHT;
 
-		private boolean holds(LivingEntity holder) {
+		@Override
+		public boolean holds(Moment moment) {
+			LivingEntity holder = moment.event().holder();
 			Level level = holder.level();
 			return switch (this) {
 			case ALWAYS -> true;
@@ -61,10 +62,10 @@ final class Conditions {
 			.optional(LootContextParams.DAMAGE_SOURCE).optional(LootContextParams.BLOCK_STATE).build();
 
 	/** For an effect that no event sets off. */
-	static final Conditions NONE = new Conditions(Set.of(), LevelValue.constant(1), LevelValue.constant(0),
-			LevelValue.constant(0), List.of(), null, null);
+	static final Conditions NONE = new Conditions(List.of(), LevelValue.constant(1), LevelValue.constant(0),
+			LevelValue.constant(0), List.of(), null, null, 1, "");
 
-	private final Set<When> when;
+	private final List<Check> when;
 	private final LevelValue chance;
 	private final LevelValue interval;
 	private final LevelValue cooldown;
@@ -73,6 +74,9 @@ final class Conditions {
 	private final BlockMatch blockType;
 	@Nullable
 	private final LootItemCondition requirements;
+	private final int every;
+	/** The counter {@link #every} uses. A dot keeps it apart from the ones a definition names. */
+	private final String everyCounter;
 
 	/** The game time each holder's cooldown ends. Server thread only. */
 	private final Map<UUID, Long> readyAt = new HashMap<>();
@@ -84,10 +88,12 @@ final class Conditions {
 	 * @param targetType   the kinds of entity the other one has to be; empty for any
 	 * @param blockType    what the broken or clicked block has to be, or null
 	 * @param requirements a vanilla loot condition, or null; never known on a client
+	 * @param every        only every so many times that all the rest holds
+	 * @param path         where the effect is in its trait
 	 */
-	Conditions(Set<When> when, LevelValue chance, LevelValue interval, LevelValue cooldown,
+	Conditions(List<Check> when, LevelValue chance, LevelValue interval, LevelValue cooldown,
 			List<TagOrElementLocation> targetType, @Nullable BlockMatch blockType,
-			@Nullable LootItemCondition requirements) {
+			@Nullable LootItemCondition requirements, int every, String path) {
 		this.when = when;
 		this.chance = chance;
 		this.interval = interval;
@@ -95,15 +101,19 @@ final class Conditions {
 		this.targetType = targetType;
 		this.blockType = blockType;
 		this.requirements = requirements;
+		this.every = every;
+		this.everyCounter = "every." + path;
 	}
 
 	/**
 	 * Whether the effect may answer {@code event}. A client, which predicts right-clicks on
 	 * blocks, cannot know the chance, cooldown and requirements, and assumes they hold.
 	 */
-	boolean allow(TraitEvent event, int step) {
-		for (When state : this.when) {
-			if (!state.holds(event.holder())) {
+	boolean allow(Moment moment) {
+		TraitEvent event = moment.event();
+		boolean client = event.level().isClientSide();
+		for (Check check : this.when) {
+			if ((!client || check.knownToClient()) && !check.holds(moment)) {
 				return false;
 			}
 		}
@@ -111,28 +121,39 @@ final class Conditions {
 				|| this.blockType != null && (event.block() == null || !this.blockType.matches(event.block()))) {
 			return false;
 		}
-		if (event.level().isClientSide()) {
+		if (client) {
 			return true;
 		}
 
 		long time = event.level().getGameTime();
 		// Paced off the game clock: state stored on held gear resets the block being mined.
-		if (event.on() == On.HOLD && time % Math.max(1, ticks(this.interval, step)) != 0) {
+		if (event.on() == On.HOLD && time % Math.max(1, ticks(this.interval, moment)) != 0) {
 			return false;
 		}
 		if (time < this.readyAt.getOrDefault(event.holder().getUUID(), 0L)) {
 			return false;
 		}
-		float chance = this.chance.at(step);
+		float chance = this.chance.at(moment);
 		if (chance < 1.0f && event.level().getRandom().nextFloat() >= chance) {
 			return false;
 		}
-		return this.requirements == null || this.requirements.test(contextOf(event));
+		if (this.requirements != null && !this.requirements.test(contextOf(event))) {
+			return false;
+		}
+		if (this.every <= 1) {
+			return true;
+		}
+		// Last, so that it counts the times everything else held.
+		String trait = moment.trait().tagName();
+		int count = Counters.get(event.gear(), trait, this.everyCounter, time) + 1;
+		Counters.set(event.gear(), trait, this.everyCounter, count >= this.every ? 0 : count, 0);
+		return count >= this.every;
 	}
 
 	/** Starts the holder's cooldown, if the effect has one. */
-	void ran(TraitEvent event, int step) {
-		int ticks = ticks(this.cooldown, step);
+	void ran(Moment moment) {
+		TraitEvent event = moment.event();
+		int ticks = ticks(this.cooldown, moment);
 		if (ticks > 0 && !event.level().isClientSide()) {
 			long time = event.level().getGameTime();
 			this.readyAt.values().removeIf(end -> end <= time);
@@ -140,8 +161,8 @@ final class Conditions {
 		}
 	}
 
-	private static int ticks(LevelValue seconds, int step) {
-		return Math.round(seconds.at(step) * 20);
+	private static int ticks(LevelValue seconds, Moment moment) {
+		return Math.round(seconds.at(moment) * 20);
 	}
 
 	/** Whether {@code entity} is one of {@code types}, which are ids and #tags. */
@@ -155,7 +176,7 @@ final class Conditions {
 		return false;
 	}
 
-	private static LootContext contextOf(TraitEvent event) {
+	static LootContext contextOf(TraitEvent event) {
 		LootParams params = new LootParams.Builder(event.serverLevel())
 				.withParameter(LootContextParams.THIS_ENTITY, event.holder())
 				.withParameter(LootContextParams.ORIGIN, event.pos())

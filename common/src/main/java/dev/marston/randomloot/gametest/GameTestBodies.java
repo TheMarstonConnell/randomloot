@@ -42,8 +42,8 @@ import dev.marston.randomloot.loot.TraitEligibility;
 import dev.marston.randomloot.loot.TraitGrant;
 import dev.marston.randomloot.loot.modifiers.ArmorDispatcher;
 import dev.marston.randomloot.loot.modifiers.BlockBreakModifier;
-import dev.marston.randomloot.loot.modifiers.EntityHurtModifier;
-import dev.marston.randomloot.loot.modifiers.HoldModifier;
+import dev.marston.randomloot.loot.modifiers.HolderWatch;
+import dev.marston.randomloot.loot.modifiers.effects.AttributeBoost;
 import dev.marston.randomloot.loot.modifiers.Modifier;
 import dev.marston.randomloot.loot.modifiers.ModifierConstants;
 import dev.marston.randomloot.loot.modifiers.ModifierRegistry;
@@ -2278,6 +2278,14 @@ public final class GameTestBodies {
 		player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STICK));
 		player.gameMode.useItem(player, level, player.getMainHandItem(), InteractionHand.MAIN_HAND);
 
+		// JUMP, EAT, SHIELD_BLOCK
+		player.jumpFromGround();
+		eatBread(player);
+		raiseShield(helper, player, 1.0f);
+		// Where it is not behind the shield.
+		attacker.setPos(player.position());
+		freshHit(helper, player, player.damageSources().playerAttack(attacker), 4.0f);
+
 		// CREATIVE_TAB
 		buildCreativeTab(helper, ModItems.CREATIVE_TAB);
 
@@ -2643,6 +2651,9 @@ public final class GameTestBodies {
 				helper.assertFalse(TraitDispatch.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND,
 						new BlockHitResult(Vec3.atCenterOf(floor), Direction.UP, floor, false))).consumesAction(), made);
 				float damage = TraitDispatch.wearerHurt(armor, player, player.damageSources().mobAttack(cow), 4.0f);
+				for (On on : List.of(On.JUMP, On.LAND, On.SNEAK, On.UNSNEAK, On.EAT, On.SHIELD_BLOCK)) {
+					TraitDispatch.holderEvent(player, on, player.damageSources().mobAttack(cow), 3.0f);
+				}
 
 				helper.assertTrue(damage == 4.0f, "damage became " + damage + ": " + made);
 				// The hit and the block cost a point each whatever the traits are.
@@ -2757,7 +2768,33 @@ public final class GameTestBodies {
 		case USE -> player.gameMode.useItem(player, level, player.getMainHandItem(), InteractionHand.MAIN_HAND);
 		case USE_ON_BLOCK -> player.gameMode.useItemOn(player, level, player.getMainHandItem(), InteractionHand.MAIN_HAND,
 				new BlockHitResult(Vec3.atCenterOf(block), Direction.UP, block, false));
+		case JUMP -> player.jumpFromGround();
+		case LAND -> fall(player, 5);
+		case SNEAK, UNSNEAK -> {
+			player.setPose(event == On.SNEAK ? Pose.STANDING : Pose.CROUCHING);
+			HolderWatch.tick(player);
+			player.setPose(event == On.SNEAK ? Pose.CROUCHING : Pose.STANDING);
+			HolderWatch.tick(player);
 		}
+		case EAT -> GameHooks.finishedUsing(player, new ItemStack(Items.BREAD));
+		case EQUIP -> {
+			player.setItemSlot(slot, ItemStack.EMPTY);
+			HolderWatch.tick(player);
+			player.setItemSlot(slot, gear);
+			HolderWatch.tick(player);
+		}
+		case SHIELD_BLOCK -> GameHooks.shieldBlock(player, player.damageSources().playerAttack(other), 3.0f);
+		}
+	}
+
+	/** Lets the player come down after falling this far. */
+	private static void fall(ServerPlayer player, float distance) {
+		player.setOnGround(false);
+		player.fallDistance = distance;
+		HolderWatch.tick(player);
+		player.fallDistance = 0;
+		player.setOnGround(true);
+		HolderWatch.tick(player);
 	}
 
 	private static void checkFuzzed(GameTestHelper helper, ItemStack gear, ServerPlayer player) {
@@ -2775,6 +2812,249 @@ public final class GameTestBodies {
 			helper.assertTrue(saved.equals(ModifierRegistry.loadModifier(trait.tagName(), saved).toNBT()),
 					"it does not load as it was saved: " + saved);
 		}
+	}
+
+	/** Eats a loaf from the off hand, bite by bite. */
+	private static void eatBread(ServerPlayer player) {
+		player.getFoodData().setFoodLevel(10);
+		player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.BREAD));
+		player.startUsingItem(InteractionHand.OFF_HAND);
+		for (int i = 0; i < 40 && player.isUsingItem(); i++) {
+			player.doTick();
+		}
+	}
+
+	private static int counter(ItemStack gear, String trait, String name) {
+		return storedTrait(gear, trait).getCompoundOrEmpty("counters").getIntOr(name, 0);
+	}
+
+	/** Numbers and conditions that follow health and the damage of the hit. */
+	public static void numbersFollowTheGame(GameTestHelper helper) {
+		withPack(helper, writePack("live/randomloot/trait/rage.json", """
+				{ "name": "Rage", "description": "Up to {amount_max}", "fits": ["#weapons"],
+				  "effects": [{ "type": "bonus_damage", "on": "hit",
+				                "amount": { "from": "missing_health", "times": 0.5, "max": 4 } }] }
+				""", "live/randomloot/trait/leech.json", """
+				{ "name": "Leech", "description": "x", "fits": ["#weapons"],
+				  "effects": [{ "type": "heal", "on": "hit", "target": "holder",
+				                "amount": { "from": "damage", "times": 0.5 },
+				                "when": { "any_of": [{ "from": "health_share", "below": 0.5 },
+				                                     { "not": { "from": "hunger", "at_least": 1 } }] } }] }
+				"""), () -> {
+			ItemStack rage = newTool(ToolType.SWORD, "live:rage");
+			helper.assertTrue(LootUtils.getModifiers(rage).getFirst().description().equals("Up to 4"), "description");
+			ServerPlayer player = survivalPlayerHolding(helper, rage);
+			LivingEntity cow = helper.spawn(EntityTypes.COW, new BlockPos(1, 2, 1));
+			for (float[] step : new float[][] { { 0, 0 }, { 6, 3 }, { 15, 4 } }) {
+				player.setHealth(player.getMaxHealth() - step[0]);
+				cow.setHealth(cow.getMaxHealth());
+				TraitDispatch.hit(rage, cow, player);
+				float dealt = cow.getMaxHealth() - cow.getHealth();
+				helper.assertTrue(dealt == step[1], "missing " + step[0] + " health should add " + step[1] + ", not " + dealt);
+			}
+
+			ItemStack leech = newTool(ToolType.SWORD, "live:leech");
+			player.setItemInHand(InteractionHand.MAIN_HAND, leech);
+			for (int health : new int[] { 15, 5 }) {
+				player.setHealth(health);
+				cow.setHealth(cow.getMaxHealth());
+				cow.damageCooldownTime = 0;
+				cow.hurtServer(helper.getLevel(), player.damageSources().playerAttack(player), 4);
+				TraitDispatch.hit(leech, cow, player);
+				helper.assertTrue(player.getHealth() == (health == 5 ? 7 : 15), "from " + health + " to " + player.getHealth());
+			}
+		});
+		helper.succeed();
+	}
+
+	/** Counting, running out, every so many times, and what survives a level. */
+	public static void countersStayOnGear(GameTestHelper helper) {
+		withPack(helper, writePack("count/randomloot/trait/tally.json", """
+				{ "name": "Tally", "description": "x", "fits": ["#weapons"], "levels": { "max": 3 },
+				  "effects": [{ "type": "count", "on": "hit", "counter": "hits", "max": 5, "tooltip": "{count} hits" },
+				              { "type": "count", "on": "hit", "counter": "streak", "expires_after": 2 },
+				              { "type": "count", "on": "hit", "counter": "thirds", "every": 3 },
+				              { "type": "bonus_damage", "on": "hit", "amount": 2,
+				                "when": { "from": "counter", "counter": "hits", "at_least": 3 } }] }
+				"""), () -> {
+			String tag = "count:tally";
+			ItemStack sword = newTool(ToolType.SWORD, tag);
+			ServerPlayer player = survivalPlayerHolding(helper, sword);
+			LivingEntity cow = helper.spawn(EntityTypes.COW, new BlockPos(1, 2, 1));
+			for (int hit = 1; hit <= 7; hit++) {
+				cow.setHealth(cow.getMaxHealth());
+				TraitDispatch.hit(sword, cow, player);
+				helper.assertTrue(counter(sword, tag, "hits") == Math.min(hit, 5), "hits: " + storedTrait(sword, tag));
+				helper.assertTrue(counter(sword, tag, "thirds") == hit / 3, "thirds: " + storedTrait(sword, tag));
+				helper.assertTrue(cow.getHealth() == cow.getMaxHealth() - (hit >= 3 ? 2 : 0),
+						"the third hit should already count: " + hit + " left " + cow.getHealth());
+			}
+
+			Modifier trait = LootUtils.getModifiers(sword).getFirst();
+			trait.levelUp();
+			LootUtils.updateModifier(sword, trait);
+			helper.assertTrue(counter(sword, tag, "hits") == 5, "a level should not reset it: " + storedTrait(sword, tag));
+			helper.assertTrue(trait.effects().getFirst().writeDetailsToLore(helper.getLevel()).getString().equals("5 hits"),
+					"tooltip");
+
+			GearTags.mutate(sword, Modifier.MODTAG, traits -> {
+				CompoundTag saved = traits.getCompoundOrEmpty(tag).copy();
+				CompoundTag counters = saved.getCompoundOrEmpty("counters").copy();
+				counters.putLong("streak.until", helper.getLevel().getGameTime());
+				saved.put("counters", counters);
+				traits.put(tag, saved);
+			});
+			helper.assertTrue(counter(sword, tag, "streak") == 7, "streak: " + storedTrait(sword, tag));
+			TraitDispatch.hit(sword, cow, player);
+			helper.assertTrue(counter(sword, tag, "streak") == 1, "it ran out: " + storedTrait(sword, tag));
+		});
+		helper.succeed();
+	}
+
+	/** An attribute lasts while the gear is in use and its condition holds, and no longer. */
+	public static void attributesLastWhileHeld(GameTestHelper helper) {
+		withPack(helper, writePack("attr/randomloot/trait/reach.json", """
+				{ "name": "Reach", "description": "x", "fits": ["#any"],
+				  "effects": [{ "type": "attribute", "attribute": "minecraft:block_interaction_range", "amount": 2,
+				                "when": "standing" }] }
+				"""), () -> {
+			ServerPlayer player = mockVulnerablePlayer(helper);
+			ItemStack tool = newTool(ToolType.PICKAXE, "attr:reach");
+			ItemStack chest = newArmor(ToolType.CHESTPLATE, "attr:reach");
+			double before = player.blockInteractionRange();
+			AttributeBoost.onServerTick();
+			TraitDispatch.tick(tool, helper.getLevel(), player);
+			TraitDispatch.tick(chest, helper.getLevel(), player);
+			helper.assertTrue(player.blockInteractionRange() == before + 4, "two pieces: " + player.blockInteractionRange());
+			AttributeBoost.onServerTick();
+			TraitDispatch.tick(tool, helper.getLevel(), player);
+			AttributeBoost.onServerTick();
+			helper.assertTrue(player.blockInteractionRange() == before + 2, "one put away: " + player.blockInteractionRange());
+			player.setPose(Pose.CROUCHING);
+			TraitDispatch.tick(tool, helper.getLevel(), player);
+			AttributeBoost.onServerTick();
+			helper.assertTrue(player.blockInteractionRange() == before, "crouching: " + player.blockInteractionRange());
+		});
+		helper.succeed();
+	}
+
+	/** A group rolls its chance once for all its effects, or does just one of them. */
+	public static void groupsShareAChance(GameTestHelper helper) {
+		withPack(helper, writePack("group/randomloot/trait/both.json", """
+				{ "name": "Both", "description": "{0.1.add}", "fits": ["#weapons"],
+				  "effects": [{ "type": "run_all", "on": "hit", "chance": 0.5, "cost": 2, "effects": [
+				    { "type": "count", "counter": "a" }, { "type": "count", "counter": "b", "add": 1 }] }] }
+				""", "group/randomloot/trait/either.json", """
+				{ "name": "Either", "description": "x", "fits": ["#weapons"],
+				  "effects": [{ "type": "pick_one", "on": "hit", "effects": [
+				    { "type": "count", "counter": "a" }, { "type": "count", "counter": "b", "weight": 3 },
+				    { "type": "count", "counter": "never", "weight": 0 }] }] }
+				"""), () -> {
+			ItemStack both = newTool(ToolType.SWORD, "group:both");
+			ServerPlayer player = survivalPlayerHolding(helper, both);
+			LivingEntity cow = helper.spawn(EntityTypes.COW, new BlockPos(1, 2, 1));
+			for (int i = 0; i < 40; i++) {
+				TraitDispatch.hit(both, cow, player);
+			}
+			int a = counter(both, "group:both", "a");
+			helper.assertTrue(a > 0 && a < 40 && a == counter(both, "group:both", "b"),
+					"the two should happen together, half the time: " + storedTrait(both, "group:both"));
+			helper.assertTrue(both.getDamageValue() == 40 + 2 * a, "each run costs 2: " + both.getDamageValue());
+
+			ItemStack either = newTool(ToolType.SWORD, "group:either");
+			player.setItemInHand(InteractionHand.MAIN_HAND, either);
+			for (int i = 0; i < 200; i++) {
+				TraitDispatch.hit(either, cow, player);
+			}
+			a = counter(either, "group:either", "a");
+			int b = counter(either, "group:either", "b");
+			helper.assertTrue(a + b == 200 && a > 20 && b > a && counter(either, "group:either", "never") == 0,
+					"one each time, by weight: " + storedTrait(either, "group:either"));
+		});
+		helper.succeed();
+	}
+
+	/** Shapes of blocks, by breaking one and by clicking one. */
+	public static void breakBlocksInShapes(GameTestHelper helper) {
+		withPack(helper, writePack("dig/randomloot/trait/tunnel.json", """
+				{ "name": "Tunnel", "description": "x", "fits": ["pickaxe"],
+				  "effects": [{ "type": "break_blocks", "shape": "line", "length": 3 }] }
+				""", "dig/randomloot/trait/click.json", """
+				{ "name": "Click", "description": "x", "fits": ["pickaxe"],
+				  "effects": [{ "type": "break_blocks", "shape": "vein", "on": "use_on_block", "reach": 9, "max": 3,
+				                "blocks": ["minecraft:stone", "minecraft:bedrock"] }] }
+				"""), () -> {
+			ItemStack tunnel = newTool(ToolType.PICKAXE, "dig:tunnel");
+			ServerPlayer player = survivalPlayerHolding(helper, tunnel);
+			player.setXRot(90);
+			BlockPos top = new BlockPos(1, 7, 1);
+			Runnable column = () -> {
+				for (int down = 0; down < 6; down++) {
+					helper.setBlock(top.below(down), down == 2 ? Blocks.BEDROCK : Blocks.STONE);
+				}
+			};
+			column.run();
+			TraitDispatch.blockBroken(tunnel, Blocks.STONE.defaultBlockState(), helper.absolutePos(top), player);
+			for (int down = 0; down < 6; down++) {
+				boolean gone = down == 1 || down == 3;
+				helper.assertTrue(helper.getBlockState(top.below(down)).isAir() == gone,
+						"three below, but not bedrock: " + down);
+			}
+			helper.assertTrue(tunnel.getDamageValue() == 3, "one for each block: " + tunnel.getDamageValue());
+
+			column.run();
+			ItemStack click = newTool(ToolType.PICKAXE, "dig:click");
+			player.setItemInHand(InteractionHand.MAIN_HAND, click);
+			BlockPos low = top.below(5);
+			useOnBlock(helper, player, low);
+			for (int down = 0; down < 6; down++) {
+				helper.assertTrue(helper.getBlockState(top.below(down)).isAir() == (down > 2),
+						"the clicked one and what connects to it, up to the bedrock: " + down);
+				helper.setBlock(top.below(down), Blocks.AIR);
+			}
+		});
+		helper.succeed();
+	}
+
+	/** Each thing a holder does reaches the gear they use, through the game's own doing where a loader has to tell. */
+	public static void holderEventsReachGear(GameTestHelper helper) {
+		String effects = Stream.of("jump", "land", "sneak", "unsneak", "eat", "equip", "shield_block")
+				.map(on -> "{ \"type\": \"count\", \"on\": \"" + on + "\", \"counter\": \"" + on + "\""
+						+ (on.equals("land") ? ", \"add\": { \"from\": \"fall_distance\" }" : "")
+						+ (on.equals("shield_block") ? ", \"add\": { \"from\": \"damage\" }" : "") + " }")
+				.collect(Collectors.joining(", "));
+		withPack(helper, writePack("do/randomloot/trait/diary.json",
+				"{ \"name\": \"Diary\", \"description\": \"x\", \"fits\": [\"#any\"], \"effects\": [" + effects + "] }"), () -> {
+			enablePvp(helper);
+			ServerPlayer player = mockVulnerablePlayer(helper);
+			ServerPlayer attacker = mockVulnerablePlayer(helper);
+			HolderWatch.tick(player);
+			ItemStack chest = newArmor(ToolType.CHESTPLATE, "do:diary");
+			ItemStack spare = newArmor(ToolType.CHESTPLATE, "do:diary");
+			player.setItemInHand(InteractionHand.MAIN_HAND, spare);
+			player.setItemSlot(EquipmentSlot.CHEST, chest);
+			HolderWatch.tick(player);
+			HolderWatch.tick(player);
+			fall(player, 5);
+			player.setPose(Pose.CROUCHING);
+			HolderWatch.tick(player);
+			player.setPose(Pose.STANDING);
+			HolderWatch.tick(player);
+			player.jumpFromGround();
+			eatBread(player);
+			raiseShield(helper, player, 1.0f);
+			attacker.setPos(player.position());
+			freshHit(helper, player, player.damageSources().playerAttack(attacker), 4.0f);
+			CompoundTag seen = storedTrait(chest, "do:diary").getCompoundOrEmpty("counters");
+			for (String on : List.of("jump", "sneak", "unsneak", "eat", "equip")) {
+				helper.assertTrue(seen.getIntOr(on, 0) == 1, on + " should have come once: " + seen);
+			}
+			helper.assertTrue(seen.getIntOr("land", 0) == 5 && seen.getIntOr("shield_block", 0) == 4,
+					"with how far and how much: " + seen);
+			helper.assertTrue(storedTrait(spare, "do:diary").getCompoundOrEmpty("counters").isEmpty(),
+					"a chestplate in the hand is not in use");
+		});
+		helper.succeed();
 	}
 
 	/** Conditions on a right-click, and one that replaces the crouch a vein needs by default. */
@@ -3043,12 +3323,11 @@ public final class GameTestBodies {
 		player.setPos(helper.absoluteVec(new Vec3(1.5, 2.0, 1.5)));
 
 		ServerLevel level = helper.getLevel();
-		HoldModifier detecting = effect("detecting", HoldModifier.class);
 		boolean[] scanning = { true };
 		// hold() only scans on every 20th game tick, so offer it every tick.
 		helper.onEachTick(() -> {
 			if (scanning[0]) {
-				detecting.hold(pick, level, player);
+				TraitDispatch.tick(pick, level, player);
 			}
 		});
 
@@ -3205,14 +3484,14 @@ public final class GameTestBodies {
 	 * used to be pure penalties.
 	 */
 	public static void statBoostTraitsBoostMelee(GameTestHelper helper) {
-		ItemStack sword = newTool(ToolType.SWORD);
-		LootUtils.setStats(sword, 4.0f);
-		ServerPlayer player = survivalPlayerHolding(helper, sword);
+		ServerPlayer player = survivalPlayerHolding(helper, newTool(ToolType.SWORD));
 
 		for (String trait : new String[] { "fragile", "munchies" }) {
 			LivingEntity zombie = helper.spawn(EntityTypes.ZOMBIE, new BlockPos(1, 2, 1));
 			float before = zombie.getHealth();
-			effect(trait, EntityHurtModifier.class).hurtEnemy(sword, zombie, player);
+			ItemStack sword = newTool(ToolType.SWORD, trait);
+			LootUtils.setStats(sword, 4.0f);
+			TraitDispatch.hit(sword, zombie, player);
 			helper.assertTrue(zombie.getHealth() < before, trait + " should add melee damage on a sword");
 		}
 

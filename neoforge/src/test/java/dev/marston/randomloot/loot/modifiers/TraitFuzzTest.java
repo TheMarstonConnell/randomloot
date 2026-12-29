@@ -89,7 +89,25 @@ class TraitFuzzTest {
 				{ "points", "'type': 'damage_item', 'on': 'hit', 'points': -1" },
 				{ "points", "'type': 'self_repair', 'points': [1, -1]" },
 				{ "amount", "'type': 'heal', 'on': 'hit', 'amount': -1" },
-				{ "on", "'type': 'block_experience', 'on': 'hold'" } }) {
+				{ "on", "'type': 'block_experience', 'on': 'hold'" },
+				{ "amount.from", "'type': 'heal', 'on': 'hit', 'amount': { 'from': 'nonsense' }" },
+				{ "amount.tims", "'type': 'heal', 'on': 'hit', 'amount': { 'from': 'health', 'tims': 2 }" },
+				{ "type", "'type': 'heal', 'on': 'jump', 'amount': { 'from': 'damage' }" },
+				{ "type", "'type': 'heal', 'on': 'hold', 'amount': 1, 'when': { 'from': 'target_health', 'below': 5 }" },
+				{ "type", "'type': 'stat_boost', 'share': { 'from': 'health' }" },
+				{ "speed", "'type': 'wear_bonus', 'speed': { 'from': 'health' }" },
+				{ "when", "'type': 'heal', 'on': 'hit', 'amount': 1, 'when': { 'not': 'day', 'chance': 1 }" },
+				{ "when.any_of[1]", "'type': 'heal', 'on': 'hit', 'amount': 1, 'when': { 'any_of': ['day', 'noon'] }" },
+				{ "when.from", "'type': 'heal', 'on': 'hit', 'amount': 1, 'when': { 'from': 'health' }" },
+				{ "when.counter", "'type': 'heal', 'on': 'hit', 'amount': 1, 'when': { 'from': 'counter', 'counter': 'x', 'above': 1 }" },
+				{ "every", "'type': 'heal', 'on': 'hold', 'amount': 1, 'every': 3" },
+				{ "interval", "'type': 'count', 'on': 'hold', 'counter': 'x'" },
+				{ "cooldown", "'type': 'attribute', 'attribute': 'minecraft:armor', 'amount': 1, 'cooldown': 3" },
+				{ "max", "'type': 'break_blocks', 'shape': 'vein', 'max': 5000" },
+				{ "type", "'type': 'break_blocks', 'shape': 'vein', 'on': 'hit'" },
+				{ "effects[0].type", "'type': 'run_all', 'on': 'hit', 'effects': [{ 'type': 'combo', 'share': 1 }]" },
+				{ "effects[0].on", "'type': 'run_all', 'on': 'hit', 'effects': [{ 'type': 'slam', 'on': 'hit' }]" },
+				{ "effects", "'type': 'pick_one', 'on': 'hit', 'effects': []" } }) {
 			JsonElement json = JsonParser.parseString(("{ 'name': 'X', 'description': 'x', 'fits': ['#any'],"
 					+ " 'levels': { 'max': 3 }, 'effects': [{ " + wrong[1] + " }] }").replace('\'', '"'));
 			String message = assertThrows(JsonParseException.class,
@@ -123,7 +141,9 @@ class TraitFuzzTest {
 				TraitDeclaration.read("fuzz:" + i, json, OPS, false);
 			} catch (JsonParseException e) {
 				refused++;
-				assertTrue(e.getMessage().contains("effects[" + index + "]"), e.getMessage() + "\n" + json);
+				// Without the effect that counts, it is the one that reads the counter that is wrong.
+				assertTrue(e.getMessage().contains("effects[" + index + "]") || e.getMessage().contains("no count effect"),
+						e.getMessage() + "\n" + json);
 			} catch (RuntimeException | StackOverflowError e) {
 				throw new AssertionError(field + " of effect " + index + " got past the checks\n" + json, e);
 			}

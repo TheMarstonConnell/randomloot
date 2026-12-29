@@ -3,6 +3,8 @@ package dev.marston.randomloot.gametest;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
+import com.google.gson.JsonElement;
 import dev.marston.randomloot.loot.modifiers.TraitAction.Target;
 import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
 import net.minecraft.util.RandomSource;
@@ -15,6 +17,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.function.Consumer;
 
 /**
@@ -39,12 +42,16 @@ public final class TraitFuzz {
 		ACTION_ON_HOLDER,
 		/** Its events are fixed, and it takes conditions. */
 		FIXED,
+		/** Several actions in one. */
+		GROUP,
+		/** On for as long as its {@code when} holds. */
+		LASTING,
 		/** No event sets it off. */
 		CONSTANT
 	}
 
 	private static final Set<On> ANY = EnumSet.allOf(On.class);
-	private static final Set<On> WITH_TARGET = EnumSet.of(On.HIT, On.KILL, On.HURT);
+	private static final Set<On> WITH_TARGET = EnumSet.of(On.HIT, On.KILL, On.HURT, On.SHIELD_BLOCK);
 	private static final Set<On> WITH_BLOCK = EnumSet.of(On.BLOCK_BREAK, On.USE_ON_BLOCK);
 	private static final List<String> BLOCKS = List.of("minecraft:stone", "minecraft:coal_ore", "minecraft:oak_log",
 			"#minecraft:logs", "#minecraft:mineable/pickaxe");
@@ -53,6 +60,15 @@ public final class TraitFuzz {
 	private static final List<String> SOUNDS = List.of("minecraft:block.anvil.land", "minecraft:entity.cow.ambient");
 	private static final List<String> STATES = List.of("always", "crouching", "standing", "sprinting", "airborne",
 			"on_fire", "in_water", "underwater", "in_rain", "day", "night");
+	private static final List<String> SOURCES = List.of("health", "max_health", "missing_health", "health_share", "hunger",
+			"armor", "experience_level", "height", "light", "fall_distance", "durability", "durability_used", "trait_level",
+			"random");
+	private static final List<String> TARGET_SOURCES = List.of("target_health", "target_max_health",
+			"target_missing_health", "target_health_share", "target_armor", "target_distance");
+	private static final List<String> NEARBY = List.of("nearby_monsters", "nearby_players", "nearby_entities");
+	private static final List<String> NEVER = List.of("[\"crouching\", \"standing\"]", "{ \"not\": \"always\" }",
+			"{ \"from\": \"health\", \"below\": -1 }",
+			"{ \"any_of\": [{ \"chance\": 0 }, { \"all_of\": [\"day\", \"night\"] }] }");
 	private static final List<String> REQUIREMENTS = List.of(
 			"{ \"type\": \"minecraft:random_chance\", \"chance\": 0.5 }",
 			"{ \"type\": \"minecraft:entity_properties\", \"entity\": \"target_entity\","
@@ -96,6 +112,15 @@ public final class TraitFuzz {
 		action("highlight_blocks", e -> e.blocks("blocks").maybe(() -> e.blocks("except")));
 		action("pull_items", e -> e.level("radius", 0, 4));
 		action("self_repair", e -> e.maybe(() -> e.level("points", 0, 20)).flag("whispers"));
+
+		TYPES.put("count", new Type(ANY, Kind.ACTION_ON_HOLDER, Set.of(), Effect::count));
+		TYPES.put("break_blocks", new Type(WITH_BLOCK, Kind.ACTION_ON_HOLDER, Set.of(), Effect::shape));
+		TYPES.put("run_all", new Type(ANY, Kind.GROUP, Set.of(), e -> e.group(false)));
+		TYPES.put("pick_one", new Type(ANY, Kind.GROUP, Set.of(), e -> e.group(true)));
+		TYPES.put("attribute", new Type(EnumSet.of(On.HOLD), Kind.LASTING, Set.of(), e -> e
+				.pick("attribute", "minecraft:max_health", "minecraft:movement_speed", "minecraft:attack_damage", "minecraft:armor")
+				.level("amount", 0, 4)
+				.maybe(() -> e.pick("operation", "add_value", "add_multiplied_base", "add_multiplied_total"))));
 
 		fixed("combo", Set.of(On.HIT), Set.of("charged", "points"),
 				e -> e.level("share", 0, 2).maybe(() -> e.whole("seconds", 1, 3)));
@@ -178,6 +203,7 @@ public final class TraitFuzz {
 		JsonArray effects = new JsonArray();
 		StringBuilder description = new StringBuilder("Fuzz.");
 		Set<String> kept = new HashSet<>();
+		Set<String> counted = new TreeSet<>();
 		List<String> names = List.copyOf(TYPES.keySet());
 		int count = 1 + random.nextInt(4);
 		while (effects.size() < count) {
@@ -187,7 +213,7 @@ public final class TraitFuzz {
 				continue;
 			}
 			kept.addAll(type.keeps());
-			Effect effect = new Effect(random);
+			Effect effect = new Effect(random, kept, counted);
 			effect.json.addProperty("type", name);
 			effect.fill(type, inert);
 			for (String number : effect.numbers) {
@@ -207,16 +233,32 @@ public final class TraitFuzz {
 		/** The fields a description can show. */
 		private final Set<String> numbers = new HashSet<>();
 		private Set<On> on = Set.of();
+		/** What the trait stores already, and the counters it has, shared by its effects. */
+		private final Set<String> kept;
+		private final Set<String> counted;
+		private boolean inGroup;
+		private boolean inert;
+		private boolean lasting;
 
-		private Effect(RandomSource random) {
+		private Effect(RandomSource random, Set<String> kept, Set<String> counted) {
 			this.random = random;
+			this.kept = kept;
+			this.counted = counted;
 		}
 
 		private void fill(Type type, boolean inert) {
-			this.on = type.events();
-			if (type.kind() != Kind.FIXED && type.kind() != Kind.CONSTANT) {
-				pickEvents();
-				pickTarget(type.kind());
+			this.inert = inert;
+			this.lasting = type.kind() == Kind.LASTING;
+			if (!this.inGroup) {
+				this.on = type.events();
+			}
+			if (EnumSet.of(Kind.ACTION, Kind.ACTION_ON_OTHERS, Kind.ACTION_ON_HOLDER, Kind.GROUP).contains(type.kind())) {
+				if (!this.inGroup) {
+					pickEvents();
+				}
+				if (type.kind() != Kind.GROUP) {
+					pickTarget(type.kind());
+				}
 				maybe(() -> level("cost", 0, 4));
 			}
 			type.fields().accept(this);
@@ -258,13 +300,19 @@ public final class TraitFuzz {
 
 		private void conditions(boolean inert) {
 			if (inert) {
-				json("when", "[\"crouching\", \"standing\"]");
+				json("when", NEVER.get(this.random.nextInt(NEVER.size())));
 			} else if (this.random.nextInt(3) == 0) {
-				pick("when", STATES);
+				this.json.add("when", when(2));
+			}
+			rarely(() -> json("requirements", REQUIREMENTS.get(this.random.nextInt(REQUIREMENTS.size()))));
+			if (this.lasting) {
+				return;
 			}
 			rarely(() -> level("chance", 0, 1));
 			rarely(() -> level("cooldown", 0, 1));
-			if (this.on.contains(On.HOLD)) {
+			if (!this.on.contains(On.HOLD)) {
+				rarely(() -> whole("every", 1, 3));
+			} else if (!this.json.has("interval")) {
 				rarely(() -> level("interval", 0, 0.5f));
 			}
 			if (WITH_TARGET.containsAll(this.on)) {
@@ -273,7 +321,107 @@ public final class TraitFuzz {
 			if (WITH_BLOCK.containsAll(this.on)) {
 				rarely(() -> blocks("block_type"));
 			}
-			rarely(() -> json("requirements", REQUIREMENTS.get(this.random.nextInt(REQUIREMENTS.size()))));
+		}
+
+		/** Something {@code when} takes, up to {@code depth} levels deep. */
+		private JsonElement when(int depth) {
+			JsonObject made = new JsonObject();
+			switch (this.random.nextInt(depth == 0 ? 4 : 7)) {
+			case 0, 1 -> {
+				return new JsonPrimitive(STATES.get(this.random.nextInt(STATES.size())));
+			}
+			case 2 -> made.addProperty("chance", between(0, 1));
+			case 3 -> {
+				source(made);
+				made.addProperty(List.of("at_least", "at_most", "above", "below").get(this.random.nextInt(4)), between(0, 20));
+			}
+			case 4 -> made.add("not", when(depth - 1));
+			default -> {
+				JsonArray parts = new JsonArray();
+				for (int i = this.random.nextInt(3); i >= 0; i--) {
+					parts.add(when(depth - 1));
+				}
+				made.add(this.random.nextBoolean() ? "any_of" : "all_of", parts);
+			}
+			}
+			return made;
+		}
+
+		/** Something in the game that a number can follow, during any of the effect's events. */
+		private void source(JsonObject into) {
+			List<String> sources = new ArrayList<>(SOURCES);
+			sources.addAll(NEARBY);
+			if (WITH_TARGET.containsAll(this.on)) {
+				sources.addAll(TARGET_SOURCES);
+			}
+			if (EnumSet.of(On.HIT, On.HURT, On.SHIELD_BLOCK).containsAll(this.on)) {
+				sources.add("damage");
+			}
+			if (!this.counted.isEmpty()) {
+				sources.add("counter");
+			}
+			String source = sources.get(this.random.nextInt(sources.size()));
+			into.addProperty("from", source);
+			if (source.equals("counter")) {
+				into.addProperty("counter", List.copyOf(this.counted).get(this.random.nextInt(this.counted.size())));
+			} else if (NEARBY.contains(source)) {
+				into.addProperty("radius", 1 + this.random.nextInt(8));
+			}
+		}
+
+		private void count() {
+			String name = List.of("a", "b", "c").get(this.random.nextInt(3));
+			this.json.addProperty("counter", name);
+			if (this.random.nextInt(4) == 0) {
+				level("set", 0, 5);
+			} else {
+				maybe(() -> level("add", -2, 4));
+			}
+			maybe(() -> level("max", 0, 9)).maybe(() -> level("expires_after", 0, 2));
+			maybe(() -> pick("tooltip", "{count} counted"));
+			if (this.on.contains(On.HOLD)) {
+				number("interval", 0.5f, 1);
+			}
+			this.counted.add(name);
+		}
+
+		private void shape() {
+			String shape = List.of("vein", "tree", "area", "line").get(this.random.nextInt(4));
+			this.json.addProperty("shape", shape);
+			switch (shape) {
+			case "area" -> maybe(() -> level("radius", 0, 2)).maybe(() -> level("depth", 0, 3));
+			case "line" -> maybe(() -> level("length", 0, 4));
+			default -> maybe(() -> level("reach", 0, 4));
+			}
+			maybe(() -> blocks("blocks")).maybe(() -> blocks("except")).maybe(() -> whole("max", 1, 12));
+		}
+
+		private void group(boolean one) {
+			JsonArray effects = new JsonArray();
+			List<String> names = List.copyOf(TYPES.keySet());
+			int count = 1 + this.random.nextInt(3);
+			while (effects.size() < count) {
+				String name = names.get(this.random.nextInt(names.size()));
+				Type type = TYPES.get(name);
+				if (!Set.of(Kind.ACTION, Kind.ACTION_ON_HOLDER, Kind.ACTION_ON_OTHERS).contains(type.kind())
+						|| !type.events().containsAll(this.on) || type.keeps().stream().anyMatch(this.kept::contains)) {
+					continue;
+				}
+				this.kept.addAll(type.keeps());
+				Effect effect = new Effect(this.random, this.kept, this.counted);
+				effect.inGroup = true;
+				effect.on = this.on;
+				effect.json.addProperty("type", name);
+				effect.fill(type, this.inert);
+				if (one) {
+					effect.maybe(() -> effect.whole("weight", 0, 3));
+				}
+				for (String number : effect.numbers) {
+					this.numbers.add(effects.size() + "." + number);
+				}
+				effects.add(effect.json);
+			}
+			this.json.add("effects", effects);
 		}
 
 		private Effect maybe(Runnable field) {
@@ -300,6 +448,18 @@ public final class TraitFuzz {
 
 		/** A number in any of the three ways to write one that grows with the level. */
 		private Effect level(String key, float min, float max) {
+			if (!this.on.isEmpty() && !key.equals("speed")
+					&& !(key.equals("cost") && this.json.get("type").getAsString().equals("throw_fireball")) && this.random.nextInt(4) == 0) {
+				JsonObject live = new JsonObject();
+				source(live);
+				live.addProperty("times", between(-1, 2));
+				live.addProperty("min", min);
+				live.addProperty("max", max);
+				this.json.add(key, live);
+				this.numbers.remove(key);
+				this.numbers.add(key + "_max");
+				return this;
+			}
 			switch (this.random.nextInt(3)) {
 			case 0 -> this.json.addProperty(key, between(min, max));
 			case 1 -> {
@@ -318,17 +478,20 @@ public final class TraitFuzz {
 				this.json.add(key, growing);
 			}
 			}
+			this.numbers.remove(key + "_max");
 			this.numbers.add(key);
 			return this;
 		}
 
 		private Effect number(String key, float min, float max) {
+			this.numbers.remove(key + "_max");
 			this.json.addProperty(key, between(min, max));
 			this.numbers.add(key);
 			return this;
 		}
 
 		private Effect whole(String key, int min, int max) {
+			this.numbers.remove(key + "_max");
 			this.json.addProperty(key, min + this.random.nextInt(max - min + 1));
 			this.numbers.add(key);
 			return this;

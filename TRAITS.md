@@ -104,6 +104,41 @@ Wherever a table below marks a field with ↑, you can write:
 - `{ "base": 5, "per_level": 2 }`: 5, 7, 9, …
 - `[5, 8, 20]`: one value for each level, the last one repeating
 
+### Numbers that follow the game
+
+A field marked ↑ can also follow something in the game while it is played. This adds a point of damage for every 2 missing hearts, up to 5:
+
+```json
+"amount": { "from": "missing_health", "times": 0.25, "max": 5 }
+```
+
+| Field | What it is |
+|---|---|
+| `from` | What to follow, from the table below. |
+| `times` ↑ | What to multiply it by. Default 1. |
+| `plus` ↑ | What to add after that. Default 0. |
+| `min` ↑, `max` ↑ | The least and the most it can become. |
+
+These four take only the three forms above, not another `from`.
+
+| `from` | What it follows |
+|---|---|
+| `health`, `max_health`, `missing_health` | The holder's health, in half hearts. |
+| `health_share` | The holder's health from 0 to 1. |
+| `hunger` | The holder's food, from 0 to 20. |
+| `armor`, `experience_level` | The holder's armor points or levels. |
+| `height`, `light` | The height the holder is at, or the light there (0 to 15). |
+| `fall_distance` | How far the holder is falling, or with `land`, how far they fell. |
+| `durability`, `durability_used` | The points the gear has left, or the share it has used, from 0 to 1. |
+| `trait_level` | The trait's level, counting from 1. |
+| `random` | A new number from 0 to 1 each time. |
+| `nearby_monsters`, `nearby_players`, `nearby_entities` | How many are within `radius` (8, at most 64) of the holder, who does not count. |
+| `counter` | One of the trait's [counters](#counters), named by `counter`. |
+| `damage` | With `hit`, `hurt` and `shield_block`: the damage dealt, about to be taken, or blocked. |
+| `target_health`, `target_max_health`, `target_missing_health`, `target_health_share`, `target_armor`, `target_distance` | The same for the other entity, or how far away it is. With `hit`, `kill`, `hurt` and `shield_block`. |
+
+A number stops at 0 where a negative one makes no sense, a chance stays from 0 to 1, and a radius or distance stops at 64 blocks. `stat_boost`, `unbreaking`, every `speed` and the `cost` of `throw_fireball` cannot follow the game.
+
 ### Placeholders
 
 `{seconds}` in a description shows the number from the trait's effects, at the gear's level. With several effects, the first one that sets the field is used; `{1.seconds}` asks the second effect, counting from 0.
@@ -115,6 +150,8 @@ Wherever a table below marks a field with ↑, you can write:
 | `{chance:percent.1}` | `0.5`, a percentage with one decimal |
 | `{distance:.1}` | `8.0`, always one decimal |
 | `{tier:roman}` | `II` |
+| `{amount_max}` | the `max` of an `amount` that follows the game; also `_times`, `_plus` and `_min` |
+| `{0.1.seconds}` | the field of the second effect inside a [group](#groups) that comes first |
 
 `apply_effect` and `remove_effect` also offer `{effect}`, the potion effect's name, and `apply_effect` offers `{tier}`, its strength starting at 1.
 
@@ -162,6 +199,12 @@ This one strikes everyone near the wearer with lightning when they are hurt at n
 | `use_on_block` | Right-click on a block. |
 | `hold` | Every tick while held or worn. Set `interval` for anything heavy. |
 | `hurt` | The wearer is about to take damage (armor only). |
+| `shield_block` | The holder's shield stops damage. |
+| `jump` | The holder jumps. |
+| `land` | The holder touches the ground again, after any fall damage. |
+| `sneak`, `unsneak` | The holder starts or stops sneaking. |
+| `eat` | The holder finishes eating or drinking. |
+| `equip` | The holder takes the gear in hand or puts it on. Not on joining the world. |
 
 `on` can be a list. Gear answers a right-click once, so two traits that use right-clicks never share gear. A block's own right-click, such as opening a chest, comes first.
 
@@ -169,22 +212,23 @@ This one strikes everyone near the wearer with lightning when they are hurt at n
 
 | Field | What it is |
 |---|---|
-| `target` | `holder`, `target` (whoever was hit or killed, or hurt the wearer), `nearby_monsters`, `nearby_players` or `nearby_entities`. The nearby ones never include the holder. The default is `target` for hits and kills, and otherwise `holder`. |
+| `target` | `holder`, `target` (whoever was hit or killed, hurt the wearer or struck the shield), `nearby_monsters`, `nearby_players` or `nearby_entities`. The nearby ones never include the holder. The default is `target` for hits and kills, and otherwise `holder`. |
 | `radius` ↑ | How far a nearby target reaches, in blocks. An effect with a `radius` of its own uses the same number for both. |
 | `nearby_type` | Entity ids or `#tags`: only nearby entities of these kinds. |
 | `cost` ↑ | Durability the gear pays each time the effect does something. Default 0. |
 
 ### Conditions
 
-Every effect takes these, except `stat_boost` and `unbreaking`. All of them have to hold.
+Every effect takes these, except `stat_boost` and `unbreaking`. `attribute` takes only `when` and `requirements`. All of them have to hold.
 
 | Field | What it is |
 |---|---|
 | `chance` ↑ | From 0 to 1. Default 1. |
 | `cooldown` ↑ | Seconds before the effect can happen again for the same player, on any of their gear. It starts when the effect does something (for `pull_drops` and `smelt_drops`, with every block broken, so add a `block_type`), and a restart or `/reload` clears it. |
 | `interval` ↑ | With `hold`: seconds between runs. |
-| `when` | One of these, or a list that must all hold: `always`, `crouching`, `standing` (not crouching), `sprinting`, `airborne`, `on_fire`, `in_water`, `underwater`, `in_rain`, `day`, `night`. |
-| `target_type` | With `hit`, `kill` and `hurt`: only when the other entity is one of these ids or `#tags`. |
+| `every` | Only every so many times that all the other conditions hold: `10` is every 10th hit. Counted on the gear. Not with `hold`. |
+| `when` | A state, a [question](#asking-more-with-when), or a list that must all hold. The states are `always`, `crouching`, `standing` (not crouching), `sprinting`, `airborne`, `on_fire`, `in_water`, `underwater`, `in_rain`, `day`, `night`. |
+| `target_type` | With `hit`, `kill`, `hurt` and `shield_block`: only when the other entity is one of these ids or `#tags`. |
 | `block_type` | With `block_break` and `use_on_block`: only for these block ids or `#tags`. |
 | `requirements` | Any vanilla [loot condition](https://minecraft.wiki/w/Predicate). `this` is the holder and `target_entity` is the other entity. |
 
@@ -196,6 +240,28 @@ Every effect takes these, except `stat_boost` and `unbreaking`. All of them have
   "entity": "target_entity",
   "predicate": { "minecraft:entity_type": "#minecraft:skeletons" }
 }
+```
+
+#### Asking more with `when`
+
+Wherever `when` takes a state, it also takes an object with one of these:
+
+| Write | Holds when |
+|---|---|
+| `{ "from": "hunger", "at_least": 10 }` | A [number of the game](#numbers-that-follow-the-game) is in bounds. The bounds are `at_least`, `at_most`, `above` and `below`, one or more of them, and can grow with the level. |
+| `{ "not": … }` | What is inside does not hold. |
+| `{ "any_of": [ … ] }` | At least one of the list holds. |
+| `{ "all_of": [ … ] }` | All of the list hold. |
+| `{ "chance": 0.5 }` | A roll succeeds. |
+| `{ "target_type": … }`, `{ "block_type": … }`, `{ "requirements": … }` | The condition of that name holds. |
+
+This one needs the holder to be sneaking or below half health, and not in water:
+
+```json
+"when": [
+  { "any_of": ["crouching", { "from": "health_share", "below": 0.5 }] },
+  { "not": "in_water" }
+]
 ```
 
 An effect never sets itself off again. If armor hurts an attacker whose armor does the same, each strikes once.
@@ -216,10 +282,14 @@ An effect never sets itself off again. If armor hurts an attacker whose armor do
 | `play_sound` | Plays a sound. | `sound`, `volume` ↑ (1), `pitch` ↑ (1) | required |
 | `summon` | Spawns a mob. | `entity` | required |
 | `run_function` | Runs an `.mcfunction`, as and at the target. | `function` | required |
+| `count` | Changes a [counter](#counters). Always happens to the `holder`. | `counter`, `add` ↑ (1) or `set` ↑, `max` ↑, `expires_after` ↑ (never), `tooltip` | required |
+| `run_all` | Does all of the [effects inside it](#groups). Has no `target`. | `effects` | required |
+| `pick_one` | Does one of the [effects inside it](#groups). Has no `target`. | `effects` | required |
 | `execute` | Kills anyone but the holder who is below a share of their health. | `below` ↑ | `hit` |
 | `lightning` | Charges up, then strikes with lightning. | `seconds` (10) | `hit` |
 | `slam` | Slams into the ground. | | `hit` |
 | `block_experience` | Gives a player experience every few times it happens. Not with `hold`. | `blocks` (10), `experience` (3) | `block_break` |
+| `break_blocks` | Breaks more blocks in a [shape](#shapes-of-blocks). Only with `block_break` and `use_on_block`, and always by the `holder`. | `shape`, its size, `blocks`, `except`, `max` (64) | `block_break` |
 | `explode` | Explodes at the block, or at the target. | `power` (4) | `block_break` |
 | `find_loot` | Drops loot from a table. | `loot_table`, `blocks` (any) | `block_break` |
 | `teleport` | Teleports in the direction of their look. | `distance` ↑, `cost` ↑ (10) | `use` |
@@ -231,6 +301,53 @@ An effect never sets itself off again. If armor hurts an attacker whose armor do
 | `self_repair` | Repairs the gear. | `points` ↑ (1), `whispers` (false) | `hold` |
 
 `block_experience`, `teleport`, `bone_meal`, `freeze_water`, `highlight_blocks`, `pull_items` and `self_repair` happen to the holder unless you set a `target`, on every event.
+
+#### Counters
+
+A counter is a whole number that a trait remembers on the gear. `count` changes it, and the trait's other effects read it with `"from": "counter"`. It never goes below 0 or above `max`. With `expires_after`, it goes back to 0 that many seconds after the last count. `tooltip` adds a line to the gear, where `{count}` is the number.
+
+This trait builds up a charge by sneaking, up to 5, and spends it on the next hit:
+
+```json
+"effects": [
+  { "type": "count", "on": "hold", "when": "crouching", "interval": 1,
+    "counter": "charge", "max": 5, "tooltip": "Charge: {count}" },
+  { "type": "bonus_damage", "on": "hit", "amount": { "from": "counter", "counter": "charge", "times": 2 } },
+  { "type": "count", "on": "hit", "counter": "charge", "set": 0 }
+]
+```
+
+Effects run in the order they are listed, so the hit deals its damage before the charge is reset. With `hold`, `count` needs an `interval` of at least 0.5 seconds. Each count interrupts the block the player is mining, so add a condition such as `crouching`.
+
+#### Groups
+
+`run_all` does all its effects behind one set of conditions, so they share one roll of the chance. `pick_one` does one of them at random; give each a `weight` (default 1) to make some more likely.
+
+```json
+{
+  "type": "pick_one",
+  "on": "hit",
+  "chance": 0.2,
+  "effects": [
+    { "type": "ignite", "seconds": 4, "weight": 3 },
+    { "type": "lightning" },
+    { "type": "heal", "target": "holder", "amount": 2 }
+  ]
+}
+```
+
+The effects inside take no `on` of their own, but do take a `target`, a `cost` and conditions. An effect that `pick_one` picks does nothing if its own conditions do not hold. Groups can hold groups and every other effect of the table above.
+
+#### Shapes of blocks
+
+| `shape` | What it breaks | Its size |
+|---|---|---|
+| `vein` | Connected blocks, of the same kind unless you set `blocks`. | `reach` ↑ (5), in steps |
+| `tree` | Connected blocks, up and sideways only. `blocks` is `#minecraft:logs` if left out. | `reach` ↑ (32), in steps |
+| `area` | A square in front of the player. | `radius` ↑ (1, which is 3x3, at most 16) and `depth` ↑ (1) in layers |
+| `line` | Straight ahead, past the first block. | `length` ↑ (5) |
+
+Without `blocks`, `area` and `line` take whatever the tool is right for. `max` is the most blocks at once, up to 4096. Each block costs a point of durability, and blocks that cannot be broken, such as bedrock, stay. With `use_on_block`, the clicked block breaks too. Unlike `mine_area` and `mine_vein`, there is no need to crouch unless you say so with `when`.
 
 ### Effects with their own event
 
@@ -257,6 +374,7 @@ These change the hit, the block or the damage itself, so their event is fixed. T
 | `light_fire` | Lights a fire. `when` is `crouching` if left out. | `cost` (2) |
 | `place_block` | Places a block. `when` is `crouching` if left out. | `block`, `wall_block`, `cost` (1) |
 | **While held or worn** | | |
+| `attribute` | Changes an attribute of the holder, such as reach or speed. | `attribute`, `amount` ↑, `operation` (`add_value`) |
 | `extend_effects` | Makes good potion effects last longer. | `multiplier` ↑ |
 | `well_fed` | Better with a full hunger bar. Also acts on a hit. | `share` ↑ |
 | **When the wearer is hurt** (armor) | | |
@@ -265,6 +383,8 @@ These change the hit, the block or the damage itself, so their event is fixed. T
 | **Always** (no conditions) | | |
 | `stat_boost` | Raises mining speed, or armor's defense. | `share` ↑ |
 | `unbreaking` | Has a chance to spend no durability. | `chance` ↑ |
+
+`attribute` takes the id of any attribute, also one another mod adds, such as `minecraft:block_interaction_range`, `minecraft:step_height` or `minecraft:max_health`. `operation` is `add_value`, `add_multiplied_base` or `add_multiplied_total`, as in vanilla. It lasts while the gear is in use and its `when` and `requirements` hold, so it takes no `chance`, `interval`, `cooldown` or `every`. Worn pieces add up.
 
 A share is a fraction: `0.25` is 25%. A `cost` is in durability points. `blocks` and `except` take one block id or `#tag`, or a list of them.
 

@@ -12,7 +12,9 @@ import net.minecraft.util.ExtraCodecs;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -37,6 +39,21 @@ final class JsonFields {
 	/** How many levels the trait has above its first, once that is known. */
 	int steps;
 	private final Set<String> read = new LinkedHashSet<>();
+	private int depth;
+
+	/** How deep a definition's objects may nest. */
+	private static final int MAX_DEPTH = 16;
+	/** The farthest a number that follows the game may reach, in blocks. */
+	static final int MAX_REACH = 64;
+
+	/** What the effect's numbers and conditions follow. Shared with the objects inside the effect. */
+	Set<LiveValue.Source> live = EnumSet.noneOf(LiveValue.Source.class);
+	/** The trait's counters: the ones an effect counts, and where each one is read. */
+	Set<String> counted = new HashSet<>();
+	Map<String, String> countersRead = new HashMap<>();
+	/** The events of the group this effect is in, or null. */
+	@Nullable
+	Set<TraitEvent.On> group;
 
 	/** What a description may refer to: numbers by level, and words such as an effect's name. */
 	final Map<String, LevelValue> numbers = new HashMap<>();
@@ -55,7 +72,26 @@ final class JsonFields {
 	JsonFields child(JsonElement json, String name) {
 		JsonFields child = new JsonFields(json, this.ops, at(name), this.client);
 		child.steps = this.steps;
+		child.live = this.live;
+		child.counted = this.counted;
+		child.countersRead = this.countersRead;
+		child.depth = this.depth + 1;
+		if (child.depth > MAX_DEPTH) {
+			throw new JsonParseException(at(name) + " is nested too deeply");
+		}
 		return child;
+	}
+
+	/** The object of an effect, which answers for its own numbers. */
+	JsonFields effect(JsonElement json, String name) {
+		JsonFields effect = child(json, name);
+		effect.live = EnumSet.noneOf(LiveValue.Source.class);
+		return effect;
+	}
+
+	/** Where the effect is in its trait: {@code 0} for the first, {@code 0_1} for the second of a group. */
+	String path() {
+		return this.where.replaceAll("\\D+", " ").trim().replace(' ', '_');
 	}
 
 	String at(String key) {
@@ -76,9 +112,45 @@ final class JsonFields {
 	}
 
 	LevelValue level(String key) {
+		if (isLive(key)) {
+			JsonFields fields = child(require(key), key);
+			LevelValue value = LiveValue.read(fields);
+			fields.finish();
+			// A description cannot show a number that keeps changing, but can show {amount_max}.
+			fields.numbers.forEach((part, number) -> this.numbers.put(key + "_" + part, number));
+			return value;
+		}
 		LevelValue value = LevelValue.parse(require(key), at(key));
 		this.numbers.put(key, value);
 		return value;
+	}
+
+	/** Whether the number at {@code key} follows something in the game. */
+	boolean isLive(String key) {
+		return this.json.get(key) instanceof JsonObject object && object.has("from");
+	}
+
+	/** A number that depends on the level alone, for where nothing else is known. */
+	LevelValue still(String key, float fallback) {
+		if (isLive(key)) {
+			throw new JsonParseException(at(key) + " cannot follow something in the game here");
+		}
+		return level(key, fallback);
+	}
+
+	/** A number of blocks. One that follows the game is kept from reaching too far. */
+	LevelValue reach(String key) {
+		LevelValue value = level(key);
+		return value.isLive() ? value.within(-MAX_REACH, MAX_REACH) : value;
+	}
+
+	/** The name of a counter. */
+	String counter(String key) {
+		String name = string(key);
+		if (!name.matches("[a-z0-9_]+")) {
+			throw new JsonParseException(at(key) + " should be made of a-z, 0-9 and _, not " + name);
+		}
+		return name;
 	}
 
 	LevelValue level(String key, float fallback) {
@@ -94,6 +166,9 @@ final class JsonFields {
 	/** A number from 0 to 1 at every level the trait has. */
 	LevelValue chance(String key) {
 		LevelValue chance = level(key);
+		if (chance.isLive()) {
+			return chance.within(0, 1);
+		}
 		for (int step = 0; step <= this.steps; step++) {
 			float value = chance.at(step);
 			// A little over 1 is what base + step * per_level can make of a sum of exactly 1.
@@ -114,8 +189,11 @@ final class JsonFields {
 		return LevelValue.constant(fallback);
 	}
 
-	/** Refuses {@code value}, read from {@code key}, if it is below 0 at any level the trait has. */
+	/** Refuses {@code value}, read from {@code key}, if it is below 0 at any level the trait has. One that follows the game stops at 0. */
 	LevelValue notNegative(String key, LevelValue value) {
+		if (value.isLive()) {
+			return value.within(0, Float.MAX_VALUE);
+		}
 		for (int step = 0; step <= this.steps; step++) {
 			if (!(value.at(step) >= 0)) {
 				throw new JsonParseException(at(key) + " should be at least 0, not " + value.at(step));
@@ -158,7 +236,7 @@ final class JsonFields {
 		return decode(key, ExtraCodecs.compactListCodec(Codec.STRING)).stream().map(name -> option(key, type, name)).toList();
 	}
 
-	private <E extends Enum<E>> E option(String key, Class<E> type, String name) {
+	<E extends Enum<E>> E option(String key, Class<E> type, String name) {
 		for (E option : type.getEnumConstants()) {
 			if (option.name().equalsIgnoreCase(name)) {
 				return option;

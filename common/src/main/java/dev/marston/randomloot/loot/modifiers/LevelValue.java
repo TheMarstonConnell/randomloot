@@ -5,7 +5,8 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 
 /**
- * A number in a trait definition that may grow with the trait's level. Steps count from
+ * A number in a trait definition that may grow with the trait's level, or follow
+ * something in the game ({@link LiveValue}). Steps count from
  * the level a fresh grant starts at, so step 0 is what a player first gets whatever the
  * definition's minimum level is. Written one of three ways:
  *
@@ -19,6 +20,37 @@ import com.google.gson.JsonParseException;
 public interface LevelValue {
 
 	float at(int step);
+
+	/** The value for one event, which a {@link LiveValue} needs to know. */
+	default float at(Moment moment) {
+		return at(moment.trait().step());
+	}
+
+	/** Whether the value depends on more than the level, so that {@link #at(int)} cannot tell it. */
+	default boolean isLive() {
+		return false;
+	}
+
+	/** This value kept between two others. */
+	default LevelValue within(float min, float max) {
+		LevelValue value = this;
+		return new LevelValue() {
+			@Override
+			public float at(int step) {
+				return Math.clamp(value.at(step), min, max);
+			}
+
+			@Override
+			public float at(Moment moment) {
+				return Math.clamp(value.at(moment), min, max);
+			}
+
+			@Override
+			public boolean isLive() {
+				return value.isLive();
+			}
+		};
+	}
 
 	static LevelValue constant(float value) {
 		return step -> value;

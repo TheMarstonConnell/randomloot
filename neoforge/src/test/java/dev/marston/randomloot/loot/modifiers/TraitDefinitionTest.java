@@ -1,5 +1,6 @@
 package dev.marston.randomloot.loot.modifiers;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import dev.marston.randomloot.loot.GearRoll;
@@ -229,7 +230,7 @@ class TraitDefinitionTest {
 		assertProblem("levels.max should be at most", FROSTBITE.replace("\"max\": 3", "\"max\": 2147483647"));
 		assertProblem("effects[0].interval only works for hold", FROSTBITE.replace("\"on\":", "\"interval\": 1, \"on\":"));
 		assertProblem("effects[0].block_type only works for", FROSTBITE.replace("\"on\":", "\"block_type\": \"stone\", \"on\":"));
-		assertProblem("effects[0].when should be one of", FROSTBITE.replace("\"on\":", "\"when\": [\"day\", \"noon\"], \"on\":"));
+		assertProblem("effects[0].when[1] should be one of", FROSTBITE.replace("\"on\":", "\"when\": [\"day\", \"noon\"], \"on\":"));
 		assertProblem("effects[0].nearby_type", FROSTBITE.replace("\"on\":", "\"nearby_type\": \"cow\", \"on\":"));
 		// Nothing sets these off, so there is nothing to put a condition on.
 		assertProblem("effects[0].cooldown is not a known field", """
@@ -340,5 +341,30 @@ class TraitDefinitionTest {
 		for (String type : TraitEffectTypes.names()) {
 			assertTrue(guide.contains("| `" + type + "` |"), "TRAITS.md has no row for " + type);
 		}
+	}
+
+	/** Every example of an effect, a list of them or a {@code when} in the guide has to load. */
+	@Test
+	void theGuidesExamplesLoad() throws IOException {
+		String guide = Files.readString(repo().resolve("TRAITS.md"));
+		int loaded = 0;
+		for (String part : guide.substring(guide.indexOf("## Effects")).split("```json\n")) {
+			String example = part.contains("```") ? part.substring(0, part.indexOf("```")).strip() : "";
+			String effects;
+			if (example.startsWith("\"effects\"")) {
+				effects = example;
+			} else if (example.startsWith("\"when\"") || example.startsWith("\"requirements\"")) {
+				effects = "\"effects\": [{ \"type\": \"slam\", " + example + " }]";
+			} else if (example.startsWith("{")) {
+				effects = "\"effects\": [" + example + "]";
+			} else {
+				continue;
+			}
+			JsonElement json = JsonParser.parseString("{ \"name\": \"X\", \"description\": \"x\", \"fits\": [\"#any\"], " + effects + " }");
+			// As a client, which skips requirements: they can name tags, and a unit test has none.
+			TraitDeclaration.read("guide:x", json, RegistryOps.create(JsonOps.INSTANCE, REGISTRIES), true);
+			loaded++;
+		}
+		assertTrue(loaded >= 5, "only found " + loaded);
 	}
 }

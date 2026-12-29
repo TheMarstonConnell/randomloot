@@ -66,6 +66,7 @@ public final class ArmorDispatcher {
 
 	/** Post-damage hook: armor earns XP by soaking hits, mirroring tools earning XP per block/swing. */
 	public static void onLivingDamagePost(LivingEntity wearer, float inflictedDamage) {
+		TraitDispatch.afterDamage(wearer, inflictedDamage);
 		if (inflictedDamage <= 0.0f) {
 			return;
 		}

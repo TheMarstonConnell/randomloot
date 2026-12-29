@@ -23,6 +23,10 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEvent;
+import net.neoforged.neoforge.event.entity.living.LivingShieldBlockEvent;
 import java.util.Map;
 
 /**
@@ -100,8 +104,26 @@ public final class NeoForgeEvents {
     }
 
     @SubscribeEvent
+    public static void onJump(LivingEvent.LivingJumpEvent event) {
+        GameHooks.jump(event.getEntity());
+    }
+
+    @SubscribeEvent
+    public static void onFinishUsing(LivingEntityUseItemEvent.Finish event) {
+        GameHooks.finishedUsing(event.getEntity(), event.getItem());
+    }
+
+    /** Last, to see what other mods made of the block. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onShieldBlock(LivingShieldBlockEvent event) {
+        if (event.getBlocked() && event.getBlockedDamage() > 0.0f) {
+            GameHooks.shieldBlock(event.getEntity(), event.getDamageSource(), event.getBlockedDamage());
+        }
+    }
+
+    @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
-        GameHooks.serverTick();
+        GameHooks.serverTick(event.getServer());
     }
 
     @SubscribeEvent

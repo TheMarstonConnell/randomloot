@@ -33,6 +33,8 @@ public final class Trait implements Modifier {
 	/** What gear shows the trait as. Stored, so gear keeps a name the definition has since changed. */
 	private String name;
 	private int level;
+	/** The trait's {@link Counters}, as they were when it was loaded. */
+	private CompoundTag counters = new CompoundTag();
 
 	Trait(TraitDeclaration declaration) {
 		this.declaration = declaration;
@@ -159,6 +161,9 @@ public final class Trait implements Modifier {
 				field.save(tag);
 			}
 		}
+		if (!this.counters.isEmpty()) {
+			tag.put(Counters.KEY, this.counters.copy());
+		}
 		return tag;
 	}
 
@@ -191,6 +196,12 @@ public final class Trait implements Modifier {
 				field.load(tag);
 			}
 		}
+		this.counters = tag.getCompoundOrEmpty(Counters.KEY).copy();
+	}
+
+	/** For a tooltip: what one of the trait's counters is at. */
+	int counter(String name, long time) {
+		return Counters.get(this.counters, name, time);
 	}
 
 	private String forged(String forger) {

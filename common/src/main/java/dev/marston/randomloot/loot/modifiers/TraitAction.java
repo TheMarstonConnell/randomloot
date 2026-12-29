@@ -26,13 +26,13 @@ import java.util.Set;
  * subclass only says what it does to one entity.
  */
 public abstract class TraitAction extends TraitEffect implements EntityHurtModifier, EntityKillModifier,
-		BlockBreakModifier, HoldModifier, WearerHurtModifier, UseModifier {
+		BlockBreakModifier, HoldModifier, WearerHurtModifier, UseModifier, HolderModifier {
 
 	/** Whom an action happens to. */
 	public enum Target {
 		/** Whoever holds or wears the gear. */
 		HOLDER,
-		/** The entity that was hit or killed, or that hurt the wearer. */
+		/** The entity that was hit or killed, or that hurt the wearer or struck their shield. */
 		TARGET,
 		/** Every hostile mob within {@code radius} of the holder. */
 		NEARBY_MONSTERS,
@@ -56,14 +56,14 @@ public abstract class TraitAction extends TraitEffect implements EntityHurtModif
 	public record Trigger(Set<On> on, Target target, LevelValue radius, List<TagOrElementLocation> nearbyType,
 			LevelValue cost) {
 
-		static final Set<On> WITH_TARGET = Set.of(On.HIT, On.KILL, On.HURT);
+		static final Set<On> WITH_TARGET = Set.of(On.HIT, On.KILL, On.HURT, On.SHIELD_BLOCK);
 
 		public Trigger {
 			if (on.isEmpty()) {
 				throw new JsonParseException("it should name at least one event");
 			}
 			if (target == Target.TARGET && !WITH_TARGET.containsAll(on)) {
-				throw new JsonParseException("only hit, kill and hurt have a target");
+				throw new JsonParseException("only hit, kill, hurt and shield_block have a target");
 			}
 		}
 	}
@@ -93,8 +93,8 @@ public abstract class TraitAction extends TraitEffect implements EntityHurtModif
 	protected void ran(TraitEvent event) {
 	}
 
-	/** Whether the definition names {@code on}. */
-	final boolean happensOn(On on) {
+	@Override
+	final boolean wants(On on) {
 		return this.trigger.on().contains(on);
 	}
 
@@ -115,69 +115,79 @@ public abstract class TraitAction extends TraitEffect implements EntityHurtModif
 
 	@Override
 	public final void hurtEnemy(ItemStack weapon, LivingEntity target, LivingEntity attacker) {
-		run(TraitEvent.hit(weapon, target, attacker));
+		run(event());
 	}
 
 	@Override
 	public final void onKill(ItemStack weapon, LivingEntity victim, LivingEntity killer) {
-		run(TraitEvent.kill(weapon, victim, killer));
+		run(event());
 	}
 
 	@Override
 	public final void startBreak(ItemStack tool, BlockState broken, BlockPos pos, LivingEntity breaker) {
-		run(TraitEvent.blockBreak(tool, broken, pos, breaker));
+		run(event());
 	}
 
 	@Override
 	public final void hold(ItemStack gear, ServerLevel level, LivingEntity holder) {
-		run(TraitEvent.hold(gear, holder));
+		run(event());
 	}
 
 	@Override
 	public final float onWearerHurt(ItemStack armor, LivingEntity wearer, DamageSource source, float damage) {
-		run(TraitEvent.hurt(armor, wearer, source));
+		run(event());
 		return damage;
 	}
 
 	@Override
 	public final boolean useAnywhere() {
-		return happensOn(On.USE);
+		return wants(On.USE);
 	}
 
 	@Override
 	public final boolean use(Level level, Player player, InteractionHand hand) {
-		return run(TraitEvent.use(player.getItemInHand(hand), player));
+		return run(event());
 	}
 
 	@Override
 	public final InteractionResult use(UseOnContext ctx) {
-		return happensOn(On.USE_ON_BLOCK) && run(TraitEvent.useOnBlock(ctx)) ? InteractionResult.SUCCESS
+		return wants(On.USE_ON_BLOCK) && run(event()) ? InteractionResult.SUCCESS
 				: InteractionResult.PASS;
 	}
 
-	/** Runs the action, and pays and starts the cooldown if it did something. */
+	@Override
+	public final void onHolderEvent(TraitEvent event) {
+		run(event);
+	}
+
+	/** Answers {@code event}, unless this happens inside another action's answer to one of its kind. */
 	private boolean run(TraitEvent event) {
 		if (!ANSWERING.add(event.on())) {
 			return false;
 		}
 		try {
-			if (!ready(event)) {
-				return false;
-			}
-			boolean acted = false;
-			for (LivingEntity subject : subjects(event)) {
-				acted |= act(event, subject);
-			}
-			if (acted) {
-				ran(event);
-				TraitDispatch.spendDurability(event.gear(), cost(), event.holder(),
-						event.holder().getEquipmentSlotForItem(event.gear()));
-				startCooldown(event);
-			}
-			return acted;
+			return perform(event);
 		} finally {
 			ANSWERING.remove(event.on());
 		}
+	}
+
+	/** Runs the action, and pays and starts the cooldown if it did something. */
+	final boolean perform(TraitEvent event) {
+		if (!ready(event)) {
+			return false;
+		}
+		boolean acted = false;
+		for (LivingEntity subject : subjects(event)) {
+			acted |= act(event, subject);
+		}
+		if (acted) {
+			ran(event);
+			TraitDispatch.spendDurability(event.gear(), cost(), event.holder(),
+					event.holder().getEquipmentSlotForItem(event.gear()));
+			startCooldown(event);
+		}
+		return acted;
 	}
 
 	private List<? extends LivingEntity> subjects(TraitEvent event) {

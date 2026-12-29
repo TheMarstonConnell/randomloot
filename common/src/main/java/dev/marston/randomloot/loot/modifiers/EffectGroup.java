@@ -1,0 +1,93 @@
+package dev.marston.randomloot.loot.modifiers;
+
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.Level;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Several actions behind one set of conditions, and so behind one roll of its chance. Each
+ * keeps its own target, cost and conditions; the group says what they happen on.
+ */
+final class EffectGroup extends TraitAction {
+
+	private final List<EffectDeclaration> declarations;
+	private final List<TraitAction> actions = new ArrayList<>();
+	private final int @Nullable [] weights;
+
+	/** @param weights how likely each action is to be the one that happens, or null for all of them to */
+	EffectGroup(Trigger trigger, List<EffectDeclaration> declarations, int @Nullable [] weights) {
+		super(trigger);
+		this.declarations = declarations;
+		this.weights = weights;
+		for (EffectDeclaration declaration : declarations) {
+			TraitAction action = (TraitAction) declaration.factory().get();
+			this.actions.add(action);
+			// Saving and loading a trait looks no deeper than its own effects.
+			this.stored.addAll(action.stored);
+		}
+	}
+
+	@Override
+	void bind(Trait trait, EffectDeclaration declaration) {
+		super.bind(trait, declaration);
+		for (int i = 0; i < this.actions.size(); i++) {
+			this.actions.get(i).bind(trait, this.declarations.get(i));
+		}
+	}
+
+	@Override
+	List<? extends TraitEffect> children() {
+		return this.actions;
+	}
+
+	@Override
+	protected boolean act(TraitEvent event, LivingEntity subject) {
+		if (this.weights != null) {
+			TraitAction picked = pick(event.level().getRandom());
+			return picked != null && picked.allows(event) && picked.perform(event);
+		}
+		boolean acted = false;
+		for (TraitAction action : this.actions) {
+			acted |= action.allows(event) && action.perform(event);
+		}
+		return acted;
+	}
+
+	@Nullable
+	private TraitAction pick(RandomSource random) {
+		int total = 0;
+		for (int weight : this.weights) {
+			total += weight;
+		}
+		int roll = total == 0 ? 0 : random.nextInt(total);
+		for (int i = 0; i < this.weights.length; i++) {
+			roll -= this.weights[i];
+			if (roll < 0) {
+				return this.actions.get(i);
+			}
+		}
+		return null;
+	}
+
+	@Override
+	protected void granted(RandomSource random) {
+		this.actions.forEach(action -> action.granted(random));
+	}
+
+	@Override
+	@Nullable
+	public Component writeDetailsToLore(@Nullable Level level) {
+		Component lines = null;
+		for (TraitAction action : this.actions) {
+			Component line = action.writeDetailsToLore(level);
+			if (line != null) {
+				lines = lines == null ? line : Component.empty().append(lines).append(", ").append(line);
+			}
+		}
+		return lines;
+	}
+}

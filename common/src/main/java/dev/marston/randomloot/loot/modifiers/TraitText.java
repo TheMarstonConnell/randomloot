@@ -14,6 +14,8 @@ import java.util.regex.Pattern;
  * <pre>
  * {seconds}           the field of the first effect that has one: 4, 2.5
  * {1.seconds}         the same field of the second effect (they count from 0)
+ * {1.0.seconds}       of the first effect inside the second, which is a group
+ * {amount_max}        a part of a number that follows something in the game
  * {share:percent}     0.25 as 25; {share:percent.1} as 25.0
  * {tier:roman}        2 as II
  * {distance:.1}       always one decimal: 8.0
@@ -22,7 +24,7 @@ import java.util.regex.Pattern;
 final class TraitText {
 
 	private static final Pattern PLACEHOLDER = Pattern
-			.compile("\\{(?:(\\d+)\\.)?([a-z_]+)(?::(percent(?:\\.\\d)?|roman|\\.\\d))?}");
+			.compile("\\{(?:(\\d+(?:\\.\\d+)*)\\.)?([a-z_]+)(?::(percent(?:\\.\\d)?|roman|\\.\\d))?}");
 
 	private TraitText() {
 	}
@@ -41,13 +43,21 @@ final class TraitText {
 	}
 
 	@Nullable
-	private static Object find(@Nullable String index, String name, List<TraitEffect> effects) {
+	private static Object find(@Nullable String index, String name, List<? extends TraitEffect> effects) {
 		if (index != null) {
-			int i = Integer.parseInt(index);
-			return i < effects.size() ? effects.get(i).described(name) : null;
+			String[] path = index.split("\\.", 2);
+			// Longer than any list is.
+			int i = path[0].length() > 6 ? Integer.MAX_VALUE : Integer.parseInt(path[0]);
+			if (i >= effects.size()) {
+				return null;
+			}
+			return path.length == 1 ? effects.get(i).described(name) : find(path[1], name, effects.get(i).children());
 		}
 		for (TraitEffect effect : effects) {
 			Object value = effect.described(name);
+			if (value == null) {
+				value = find(null, name, effect.children());
+			}
 			if (value != null) {
 				return value;
 			}
