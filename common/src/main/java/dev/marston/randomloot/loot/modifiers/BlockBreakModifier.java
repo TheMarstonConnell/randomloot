@@ -38,18 +38,21 @@ public interface BlockBreakModifier {
 	 * breakBlockAsPlayer checks harvestability and carries the block entity along (so a
 	 * shulker box keeps its contents); only real breaks cost durability.
 	 */
-	static void breakAlso(ItemStack tool, Iterable<BlockPos> positions, ServerPlayer player,
+	static boolean breakAlso(ItemStack tool, Iterable<BlockPos> positions, ServerPlayer player,
 			Predicate<BlockState> breakable) {
 		Level level = player.level();
+		boolean broke = false;
 		for (BlockPos p : positions) {
 			BlockState s = level.getBlockState(p);
 			if (breakable.test(s) && LootUtils.breakBlockAsPlayer(tool, p, player, level, s)) {
+				broke = true;
 				TraitDispatch.spendDurability(tool, 1, player, EquipmentSlot.MAINHAND);
 				if (tool.isEmpty()) {
-					return;
+					break;
 				}
 			}
 		}
+		return broke;
 	}
 
 	/**

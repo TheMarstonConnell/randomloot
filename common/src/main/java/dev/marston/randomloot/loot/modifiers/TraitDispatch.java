@@ -211,7 +211,7 @@ public final class TraitDispatch {
 			}
 			float incoming = damage;
 			damage = hook.call(event, onHurt -> onHurt.onWearerHurt(armor, wearer, source, incoming));
-			hook.happened(event);
+			hook.ran(event);
 		}
 		return damage;
 	}
@@ -319,6 +319,13 @@ public final class TraitDispatch {
 			}
 		}
 
+		/** Starts the cooldown if the hook that just ran did something. */
+		void ran(TraitEvent event) {
+			if (this.base.hasActed()) {
+				happened(event);
+			}
+		}
+
 		void run(TraitEvent event, Consumer<H> action) {
 			if (!allowed(event)) {
 				return;
@@ -327,7 +334,7 @@ public final class TraitDispatch {
 				action.accept(effect);
 				return null;
 			});
-			happened(event);
+			ran(event);
 		}
 
 		/**

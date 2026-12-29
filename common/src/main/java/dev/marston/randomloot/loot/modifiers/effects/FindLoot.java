@@ -4,6 +4,7 @@ import dev.marston.randomloot.loot.modifiers.Modifier;
 import dev.marston.randomloot.loot.modifiers.Stored;
 import dev.marston.randomloot.loot.modifiers.TraitAction;
 import dev.marston.randomloot.loot.modifiers.TraitEvent;
+import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
@@ -67,7 +68,10 @@ public class FindLoot extends TraitAction {
 			return false;
 		}
 		level.playSound(null, pos.x, pos.y, pos.z, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.5f, 1.2f);
-		this.totalFinds.set(this.totalFinds.get() + 1);
+		// Not while held: writing to held gear resets the block its holder is mining.
+		if (event.on() != On.HOLD) {
+			this.totalFinds.set(this.totalFinds.get() + 1);
+		}
 		return true;
 	}
 

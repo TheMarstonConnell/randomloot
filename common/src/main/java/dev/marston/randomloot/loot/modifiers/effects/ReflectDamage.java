@@ -20,6 +20,7 @@ public class ReflectDamage extends TraitEffect implements WearerHurtModifier {
 	@Override
 	public float onWearerHurt(ItemStack stack, LivingEntity wearer, DamageSource source, float damage) {
 		if (source.getEntity() instanceof LivingEntity attacker && attacker != wearer) {
+			acted();
 			attacker.hurt(wearer.damageSources().thorns(wearer), damage * at(this.share));
 		}
 

@@ -30,6 +30,8 @@ public abstract class TraitEffect {
 
 	private Trait trait;
 	private EffectDeclaration declaration;
+	/** Gear loads its traits anew for each event, so this is about the current one. */
+	private boolean acted;
 
 	final List<Stored<?>> stored = new ArrayList<>();
 	private Map<String, Stored<? extends Number>> shown = Map.of();
@@ -52,6 +54,18 @@ public abstract class TraitEffect {
 	/** Whether the definition's conditions let this effect answer {@code event} now. Rolls its chance. */
 	final boolean allows(TraitEvent event) {
 		return this.declaration.conditions().allow(event, this.trait.step());
+	}
+
+	/**
+	 * An effect with an event of its own calls this when it does something. That starts its
+	 * cooldown; an event it had no use for does not.
+	 */
+	protected final void acted() {
+		this.acted = true;
+	}
+
+	final boolean hasActed() {
+		return this.acted;
 	}
 
 	/** Called once the effect has happened. */
@@ -137,10 +151,11 @@ public abstract class TraitEffect {
 	 * attacker (player vs. mob) so kill credit, knockback and death messages stay correct.
 	 * Non-positive amounts are ignored (a negative {@code hurt} would heal the target).
 	 */
-	public static void dealBonusDamage(LivingEntity hurtee, LivingEntity hurter, float amount) {
+	protected final void dealBonusDamage(LivingEntity hurtee, LivingEntity hurter, float amount) {
 		if (amount <= 0.0f) {
 			return;
 		}
+		acted();
 		hurtee.damageCooldownTime = 0;
 		if (hurter instanceof Player player) {
 			hurtee.hurt(hurter.damageSources().playerAttack(player), amount);

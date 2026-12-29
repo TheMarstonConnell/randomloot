@@ -95,12 +95,12 @@ public final class TraitEffectTypes {
 		action("bonus_damage", (f, trigger) -> {
 			requireOther(f, trigger);
 			LevelValue share = shareOrAmount(f, trigger);
-			LevelValue amount = f.optionalLevel("amount", 0);
+			LevelValue amount = f.notNegative("amount", f.optionalLevel("amount", 0));
 			return () -> new BonusDamage(trigger, share, amount);
 		});
 		action("heal", (f, trigger) -> {
 			LevelValue share = shareOrAmount(f, trigger);
-			LevelValue amount = f.optionalLevel("amount", 0);
+			LevelValue amount = f.notNegative("amount", f.optionalLevel("amount", 0));
 			return () -> new Heal(trigger, share, amount);
 		});
 		action("knockback", (f, trigger) -> {
@@ -109,14 +109,14 @@ public final class TraitEffectTypes {
 			return () -> new Knockback(trigger, strength, lift);
 		});
 		action("drain_food", (f, trigger) -> {
-			LevelValue points = f.level("points", 1);
+			LevelValue points = f.notNegative("points", f.level("points", 1));
 			return () -> new DrainFood(trigger, points);
 		});
 		action("damage_item", null, Target.HOLDER, 0, (f, trigger) -> {
 			if (trigger.target() != Target.HOLDER) {
 				throw new JsonParseException(f.at("target") + " should be holder, whose own gear pays");
 			}
-			LevelValue points = f.level("points", 1);
+			LevelValue points = f.notNegative("points", f.level("points", 1));
 			LevelValue chance = f.numbers.getOrDefault("chance", LevelValue.constant(1));
 			f.numbers.put("rate", step -> 1 + chance.at(step) * points.at(step));
 			return () -> new DamageItem(trigger, points);
@@ -265,7 +265,7 @@ public final class TraitEffectTypes {
 			return () -> new PullItems(trigger, radius);
 		});
 		action("self_repair", On.HOLD, Target.HOLDER, 0, (f, trigger) -> {
-			LevelValue points = f.level("points", 1);
+			LevelValue points = f.notNegative("points", f.level("points", 1));
 			boolean whispers = f.flag("whispers", false);
 			return () -> new SelfRepair(trigger, points, whispers);
 		});
@@ -373,13 +373,10 @@ public final class TraitEffectTypes {
 		if (!nearby && f.has("nearby_type")) {
 			throw new JsonParseException(f.at("nearby_type") + " only means something with one of the nearby targets");
 		}
-		LevelValue radius = nearby ? f.level("radius") : LevelValue.constant(0);
+		LevelValue radius = nearby ? f.notNegative("radius", f.level("radius")) : LevelValue.constant(0);
 		List<TagOrElementLocation> nearbyType = nearby ? f.decode("nearby_type", IDS_OR_TAGS, List.of()) : List.of();
-		LevelValue cost = f.amount("cost", defaultCost);
-		if (defaultCost != 0) {
-			// A cost the type sets is for descriptions too.
-			f.numbers.putIfAbsent("cost", cost);
-		}
+		LevelValue cost = f.notNegative("cost",
+				defaultCost == 0 ? f.optionalLevel("cost", 0) : f.level("cost", defaultCost));
 		try {
 			return new Trigger(on, target, radius, nearbyType, cost);
 		} catch (JsonParseException e) {
@@ -398,7 +395,7 @@ public final class TraitEffectTypes {
 		only(f, "interval", on.contains(On.HOLD), "hold");
 		only(f, "target_type", Trigger.WITH_TARGET.containsAll(on), "hit, kill and hurt");
 		only(f, "block_type", Set.of(On.BLOCK_BREAK, On.USE_ON_BLOCK).containsAll(on), "block_break and use_on_block");
-		return new Conditions(when, chance(f), f.amount("interval", 0), f.amount("cooldown", 0),
+		return new Conditions(when, chance(f), f.notNegative("interval", f.optionalLevel("interval", 0)), f.notNegative("cooldown", f.optionalLevel("cooldown", 0)),
 				f.decode("target_type", IDS_OR_TAGS, List.of()), f.has("block_type") ? blocks(f, "block_type") : null,
 				f.serverOnly("requirements", REQUIREMENTS));
 	}
@@ -447,7 +444,7 @@ public final class TraitEffectTypes {
 		if (f.has("share") && !Set.of(On.HIT, On.KILL).containsAll(trigger.on())) {
 			throw new JsonParseException(f.at("share") + " is of the damage a weapon deals, so it needs on: hit or kill");
 		}
-		return f.optionalLevel("share", 0);
+		return f.notNegative("share", f.optionalLevel("share", 0));
 	}
 
 	/** For something nobody would do to themselves. */

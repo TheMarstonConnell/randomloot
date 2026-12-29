@@ -76,6 +76,8 @@ public class FellTree extends TraitEffect implements BlockBreakModifier {
 		}
 		logsToBreak.remove(pos);
 
-		BlockBreakModifier.breakAlso(itemstack, logsToBreak, player, this.logs::matches);
+		if (BlockBreakModifier.breakAlso(itemstack, logsToBreak, player, this.logs::matches)) {
+			acted();
+		}
 	}
 }

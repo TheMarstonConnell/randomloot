@@ -114,9 +114,8 @@ final class JsonFields {
 		return LevelValue.constant(fallback);
 	}
 
-	/** Like {@link #optionalLevel}, for a number that cannot be below 0 at any level the trait has. */
-	LevelValue amount(String key, float fallback) {
-		LevelValue value = optionalLevel(key, fallback);
+	/** Refuses {@code value}, read from {@code key}, if it is below 0 at any level the trait has. */
+	LevelValue notNegative(String key, LevelValue value) {
 		for (int step = 0; step <= this.steps; step++) {
 			if (!(value.at(step) >= 0)) {
 				throw new JsonParseException(at(key) + " should be at least 0, not " + value.at(step));

@@ -119,6 +119,7 @@ public final class GameTestTable {
 			row("retaliation_ends", GameTestBodies::retaliationEnds),
 			row("effects_take_any_event", GameTestBodies::effectsTakeAnyEvent),
 			row("conditions_decide", GameTestBodies::conditionsDecide),
+			row("cooldown_starts_when_something_happens", GameTestBodies::cooldownStartsWhenSomethingHappens),
 			row("prospector_finds", GameTestBodies::prospectorFinds),
 			row("trait_fuzz", GameTestBodies::traitFuzz),
 			row("trait_fuzz_conditions_hold_back", GameTestBodies::traitFuzzConditionsHoldBack),

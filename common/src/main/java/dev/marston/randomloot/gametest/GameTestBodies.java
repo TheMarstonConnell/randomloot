@@ -2484,6 +2484,56 @@ public final class GameTestBodies {
 		helper.succeed();
 	}
 
+	/** An event an effect has no use for does not start its cooldown. */
+	public static void cooldownStartsWhenSomethingHappens(GameTestHelper helper) {
+		withPack(helper, writePack("cool/randomloot/trait/ward.json", """
+				{ "name": "Ward", "description": "x", "fits": ["#armor"],
+				  "effects": [{ "type": "reduce_damage", "share": 0.5, "damage_type": "#minecraft:is_fire",
+				                "cooldown": 60 }] }
+				""", "cool/randomloot/trait/fell.json", """
+				{ "name": "Fell", "description": "x", "fits": ["axe"],
+				  "effects": [{ "type": "fell_tree", "max": 8, "when": "always", "cooldown": 60 }] }
+				""", "cool/randomloot/trait/strike.json", """
+				{ "name": "Strike", "description": "x", "fits": ["sword"],
+				  "effects": [{ "type": "first_strike", "share": 0.5, "cooldown": 60 }] }
+				"""), () -> {
+			ServerPlayer player = mockVulnerablePlayer(helper);
+			ItemStack ward = newArmor(ToolType.CHESTPLATE, "cool:ward");
+			var fire = player.damageSources().inFire();
+			helper.assertTrue(TraitDispatch.wearerHurt(ward, player, player.damageSources().fall(), 4.0f) == 4.0f,
+					"a fall is not fire");
+			helper.assertTrue(TraitDispatch.wearerHurt(ward, player, fire, 4.0f) == 2.0f,
+					"the fall should not have started the cooldown");
+			helper.assertTrue(TraitDispatch.wearerHurt(ward, player, fire, 4.0f) == 4.0f, "the fire should have");
+
+			ItemStack fell = newTool(ToolType.AXE, "cool:fell");
+			player.setItemInHand(InteractionHand.MAIN_HAND, fell);
+			BlockPos log = new BlockPos(1, 1, 1);
+			for (int run = 0; run < 2; run++) {
+				helper.setBlock(log.above(), Blocks.OAK_LOG);
+				TraitDispatch.blockBroken(fell, Blocks.STONE.defaultBlockState(), helper.absolutePos(log), player);
+				TraitDispatch.blockBroken(fell, Blocks.OAK_LOG.defaultBlockState(), helper.absolutePos(log), player);
+				helper.assertTrue(helper.getBlockState(log.above()).isAir() == (run == 0),
+						"only the first tree should fall, not the stone before it start the cooldown: " + run);
+			}
+			helper.setBlock(log.above(), Blocks.AIR);
+
+			ItemStack strike = newTool(ToolType.SWORD, "cool:strike");
+			LivingEntity cow = helper.spawn(EntityTypes.COW, log);
+			cow.setHealth(cow.getMaxHealth() - 1);
+			TraitDispatch.beforeDamage(cow);
+			TraitDispatch.hit(strike, cow, player);
+			helper.assertTrue(cow.getHealth() == cow.getMaxHealth() - 1, "a hurt cow gets no first strike");
+			for (int hit = 0; hit < 2; hit++) {
+				cow.setHealth(cow.getMaxHealth());
+				TraitDispatch.beforeDamage(cow);
+				TraitDispatch.hit(strike, cow, player);
+				helper.assertTrue(cow.getHealth() < cow.getMaxHealth() == (hit == 0), "only the first should land: " + hit);
+			}
+		});
+		helper.succeed();
+	}
+
 	/** A find used to throw while the block was being broken, so breaking stone with Prospector crashed the server. */
 	public static void prospectorFinds(GameTestHelper helper) {
 		ItemStack pickaxe = newTool(ToolType.PICKAXE, "prospector");

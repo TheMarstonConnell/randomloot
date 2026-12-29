@@ -43,6 +43,7 @@ public class WellFed extends TraitEffect implements EntityHurtModifier, HoldModi
     @Override
     public void hold(ItemStack stack, ServerLevel level, LivingEntity holder) {
         if (holder instanceof Player player) {
+            acted();
             player.addEffect(new MobEffectInstance(isWellFed(player) ? MobEffects.HASTE : MobEffects.MINING_FATIGUE, 2, 0, true, false));
         }
     }

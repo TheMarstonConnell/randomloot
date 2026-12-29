@@ -86,6 +86,9 @@ class TraitFuzzTest {
 				{ "cost", "'type': 'heal', 'on': 'hit', 'amount': 1, 'cost': { 'base': 1, 'per_level': -1 }" },
 				{ "cooldown", "'type': 'heal', 'on': 'hit', 'amount': 1, 'cooldown': -1" },
 				{ "interval", "'type': 'heal', 'on': 'hold', 'amount': 1, 'interval': -1" },
+				{ "points", "'type': 'damage_item', 'on': 'hit', 'points': -1" },
+				{ "points", "'type': 'self_repair', 'points': [1, -1]" },
+				{ "amount", "'type': 'heal', 'on': 'hit', 'amount': -1" },
 				{ "on", "'type': 'block_experience', 'on': 'hold'" } }) {
 			JsonElement json = JsonParser.parseString(("{ 'name': 'X', 'description': 'x', 'fits': ['#any'],"
 					+ " 'levels': { 'max': 3 }, 'effects': [{ " + wrong[1] + " }] }").replace('\'', '"'));

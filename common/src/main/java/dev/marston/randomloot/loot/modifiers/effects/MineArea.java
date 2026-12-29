@@ -43,7 +43,9 @@ public class MineArea extends TraitEffect implements BlockBreakModifier {
 			return;
 		}
 
-		BlockBreakModifier.breakAlso(itemstack, positionsAround(pos, player), player, itemstack::isCorrectToolForDrops);
+		if (BlockBreakModifier.breakAlso(itemstack, positionsAround(pos, player), player, itemstack::isCorrectToolForDrops)) {
+			acted();
+		}
 	}
 
 }

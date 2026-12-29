@@ -37,6 +37,7 @@ public class ReduceDamage extends TraitEffect implements WearerHurtModifier {
 			return damage;
 		}
 
+		acted();
 		if (this.sound != null) {
 			wearer.level().playSound(null, wearer.getX(), wearer.getY(), wearer.getZ(), this.sound,
 					wearer.getSoundSource(), 1.0f, 1.0f);

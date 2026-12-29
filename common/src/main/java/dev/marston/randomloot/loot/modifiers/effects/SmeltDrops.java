@@ -16,6 +16,7 @@ public class SmeltDrops extends TraitEffect implements BlockBreakModifier {
 	public void startBreak(ItemStack itemstack, BlockState broken, BlockPos pos, LivingEntity player) {
 		ServerLevel level = (ServerLevel) player.level();
 
+		acted();
 		BlockBreakModifier.forDropsAfter(50, level, pos, i -> {
 			if (i.getAge() > 10) {
 				return;

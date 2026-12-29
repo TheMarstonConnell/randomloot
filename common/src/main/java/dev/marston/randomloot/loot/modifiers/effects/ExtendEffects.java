@@ -56,6 +56,7 @@ public class ExtendEffects extends TraitEffect implements HoldModifier {
 
 			if (level.getRandom().nextFloat() < refundChance) {
 				// Re-add one tick longer; vanilla extends the duration when the amplifier matches.
+				acted();
 				holder.addEffect(new MobEffectInstance(effect, duration + 1, active.getAmplifier(),
 						active.isAmbient(), active.isVisible(), active.showIcon()));
 			}

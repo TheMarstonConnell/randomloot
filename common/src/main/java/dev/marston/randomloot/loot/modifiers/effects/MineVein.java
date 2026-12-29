@@ -70,7 +70,9 @@ public class MineVein extends TraitEffect implements BlockBreakModifier {
 		Set<BlockPos> toBreak = new HashSet<BlockPos>();
 		checkAndBreak(pos, player.level(), 0, broken.getBlock(), toBreak, new HashSet<BlockPos>());
 
-		BlockBreakModifier.breakAlso(itemstack, toBreak, player, s -> true);
+		if (BlockBreakModifier.breakAlso(itemstack, toBreak, player, s -> true)) {
+			acted();
+		}
 	}
 
 }

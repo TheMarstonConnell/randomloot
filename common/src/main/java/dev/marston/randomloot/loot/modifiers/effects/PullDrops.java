@@ -11,6 +11,7 @@ import net.minecraft.world.level.block.state.BlockState;
 public class PullDrops extends TraitEffect implements BlockBreakModifier {
 	@Override
 	public void startBreak(ItemStack itemstack, BlockState broken, BlockPos pos, LivingEntity player) {
+		acted();
 		BlockBreakModifier.forDropsAfter(100, (ServerLevel) player.level(), pos, item -> item.setPos(player.position()));
 	}
 
