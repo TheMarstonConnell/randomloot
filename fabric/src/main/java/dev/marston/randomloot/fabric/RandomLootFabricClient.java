@@ -30,7 +30,8 @@ public class RandomLootFabricClient implements ClientModInitializer {
         // SERVER_TOGGLES and CLIENT_CONNECTION of the loader hook contract.
         ClientPlayNetworking.registerGlobalReceiver(ServerTraitToggles.TYPE,
                 (toggles, context) -> GameHooks.serverToggles(toggles));
-        ClientPlayConnectionEvents.JOIN.register((listener, sender, client) -> GameHooks.clientConnection());
-        ClientPlayConnectionEvents.DISCONNECT.register((listener, client) -> GameHooks.clientConnection());
+        ClientPlayConnectionEvents.JOIN.register(
+                (listener, sender, client) -> GameHooks.clientConnection(!client.hasSingleplayerServer()));
+        ClientPlayConnectionEvents.DISCONNECT.register((listener, client) -> GameHooks.clientConnection(false));
     }
 }

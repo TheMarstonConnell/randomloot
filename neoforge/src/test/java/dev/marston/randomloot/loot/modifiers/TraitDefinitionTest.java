@@ -20,6 +20,7 @@ import net.minecraft.server.packs.repository.PackSource;
 import net.minecraft.server.packs.resources.MultiPackResourceManager;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.util.RandomSource;
+import dev.marston.randomloot.platform.GameHooks;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -312,6 +313,17 @@ class TraitDefinitionTest {
 		TraitLoader.receive(TraitSync.STREAM_CODEC.decode(wire), REGISTRIES);
 		assertEquals(server, shown());
 		assertEquals(0, ModifierRegistry.getModifier("critical").weight());
+	}
+
+	@Test
+	void aServersTraitsAreForgottenOnJoiningAnother() throws IOException {
+		file("ice", "ice/randomloot/trait/frostbite.json", FROSTBITE);
+		load("ice");
+
+		GameHooks.clientConnection(false);
+		assertNotNull(ModifierRegistry.getModifier("ice:frostbite"), "leaving, or a world of one's own, changes nothing");
+		GameHooks.clientConnection(true);
+		assertNull(ModifierRegistry.getModifier("ice:frostbite"));
 	}
 
 	@Test
