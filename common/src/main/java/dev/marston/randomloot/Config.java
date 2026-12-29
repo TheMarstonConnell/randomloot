@@ -5,11 +5,14 @@ import dev.marston.randomloot.loot.modifiers.ModifierRegistry;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The mod's config settings. A setting is declared once, as a {@link Setting} constant
@@ -81,6 +84,13 @@ public final class Config
     /** The per-trait toggles by trait tag name, in the registry's own iteration order (the order the file lists them). */
     private static final Map<String, Setting<Boolean>> TRAIT_TOGGLES = declareTraitToggles();
 
+    /**
+     * On a client connected to a server, the tag names of the traits that server switches
+     * off; null everywhere else. See {@link dev.marston.randomloot.network.TraitToggleSync}.
+     */
+    @Nullable
+    private static volatile Set<String> disabledByServer;
+
     /** The spec both loaders register. Built from every setting declared above it. */
     public static final ModConfigSpec SPEC = buildSpec();
 
@@ -113,10 +123,33 @@ public final class Config
         return DECLARED.stream().filter(setting -> setting.group() == group).toList();
     }
 
-    /** Whether a trait is switched on. A tag name with no trait behind it counts as on. */
+    /**
+     * Whether a trait is switched on: by the server's config on a client connected to one,
+     * by this side's own everywhere else. A tag name with no trait behind it counts as on.
+     */
     public static boolean traitEnabled(String tagName) {
+        Set<String> serverDisabled = disabledByServer;
+        if (serverDisabled != null) {
+            return !serverDisabled.contains(tagName);
+        }
         Setting<Boolean> toggle = TRAIT_TOGGLES.get(tagName);
         return toggle == null || toggle.get();
+    }
+
+    /** The traits this side's own config switches off, whatever a server says. */
+    public static List<String> disabledTraits() {
+        return TRAIT_TOGGLES.entrySet().stream().filter(toggle -> !toggle.getValue().get())
+                .map(Map.Entry::getKey).toList();
+    }
+
+    /** Makes {@link #traitEnabled} answer for a server that switches off these traits. The settings and the config file keep their own values. */
+    public static void useServerToggles(Collection<String> disabled) {
+        disabledByServer = Set.copyOf(disabled);
+    }
+
+    /** Makes {@link #traitEnabled} answer from this side's own config again. */
+    public static void dropServerToggles() {
+        disabledByServer = null;
     }
 
     /** The on/off setting of a registered trait, e.g. to {@linkplain Setting#substitute substitute} it in a test. */

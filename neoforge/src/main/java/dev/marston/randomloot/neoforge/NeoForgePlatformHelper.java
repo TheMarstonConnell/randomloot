@@ -5,11 +5,14 @@ import dev.marston.randomloot.loot.LootItem;
 import dev.marston.randomloot.platform.ToolAction;
 import dev.marston.randomloot.platform.services.IPlatformHelper;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.common.ItemAbility;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.IdentityHashMap;
@@ -36,6 +39,13 @@ public class NeoForgePlatformHelper implements IPlatformHelper {
     @Override
     public Level tooltipLevel(Item.TooltipContext ctx) {
         return ctx.level();
+    }
+
+    @Override
+    public void sendToClient(ServerPlayer player, CustomPacketPayload payload) {
+        if (player.connection.hasChannel(payload)) {
+            PacketDistributor.sendToPlayer(player, payload);
+        }
     }
 
     // 26.3 removed the AXE_STRIP/AXE_SCRAPE/AXE_WAX_OFF/SHOVEL_FLATTEN constants from

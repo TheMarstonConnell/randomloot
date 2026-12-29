@@ -103,8 +103,8 @@ public final class TraitEligibility {
 	}
 
 	/**
-	 * The {@link Verdict#DISABLED} part of the rule alone: whether this side's config has
-	 * the trait on. On a client that is the client's own file, not the server's.
+	 * The {@link Verdict#DISABLED} part of the rule alone: whether the trait is
+	 * switched on, by the server's config on a client connected to one.
 	 */
 	public static boolean enabled(String traitTag) {
 		return Config.traitEnabled(traitTag);

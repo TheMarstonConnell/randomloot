@@ -47,7 +47,7 @@ public record TraitRecipeExample(ItemStack template, ItemStack base, ItemStack a
 			// Forced, because the gate would refuse a biome trait: example gear is from nowhere.
 			ItemStack traited = TraitGrant.force(plain.copy(), trait).gear();
 
-			if (recipe.canAdd()) {
+			if (TraitEligibility.enabled(recipe.trait)) {
 				adding.add(example(recipe, ModItems.MOD_ADD.get(), plain, traited));
 			}
 			removing.add(example(recipe, ModItems.MOD_SUB.get(), traited, plain));

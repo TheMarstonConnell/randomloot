@@ -2,11 +2,15 @@ package dev.marston.randomloot.neoforge;
 
 import dev.marston.randomloot.RandomLoot;
 import dev.marston.randomloot.loot.LootUtils;
+import dev.marston.randomloot.network.ServerTraitToggles;
+import dev.marston.randomloot.platform.GameHooks;
 import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.resources.Identifier;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
 @EventBusSubscriber(modid = RandomLoot.MODID, value = Dist.CLIENT)
@@ -21,5 +25,20 @@ public final class NeoForgeClientEvents {
         event.register(ClientRegistries.RANGE_SELECT_ITEM_MODEL_PROPERTY_TYPE,
                 Identifier.fromNamespaceAndPath(RandomLoot.MODID, "cosmetic"),
                 () -> LootUtils.TextureProperty.MAP_CODEC);
+    }
+
+    @SubscribeEvent
+    public static void registerPayloadHandlers(RegisterClientPayloadHandlersEvent event) {
+        event.register(ServerTraitToggles.TYPE, (toggles, context) -> GameHooks.serverToggles(toggles));
+    }
+
+    @SubscribeEvent
+    public static void onLoggingIn(ClientPlayerNetworkEvent.LoggingIn event) {
+        GameHooks.clientConnection();
+    }
+
+    @SubscribeEvent
+    public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+        GameHooks.clientConnection();
     }
 }

@@ -2,7 +2,11 @@ package dev.marston.randomloot.fabric;
 
 import dev.marston.randomloot.RandomLoot;
 import dev.marston.randomloot.loot.LootUtils;
+import dev.marston.randomloot.network.ServerTraitToggles;
+import dev.marston.randomloot.platform.GameHooks;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.core.registries.BuiltInClientRegistries;
 import net.minecraft.core.Registry;
 import net.minecraft.resources.Identifier;
@@ -19,5 +23,11 @@ public class RandomLootFabricClient implements ClientModInitializer {
                 BuiltInClientRegistries.RANGE_SELECT_ITEM_MODEL_PROPERTY_TYPE,
                 Identifier.fromNamespaceAndPath(RandomLoot.MODID, "cosmetic"),
                 LootUtils.TextureProperty.MAP_CODEC);
+
+        // SERVER_TOGGLES and CLIENT_CONNECTION of the loader hook contract.
+        ClientPlayNetworking.registerGlobalReceiver(ServerTraitToggles.TYPE,
+                (toggles, context) -> GameHooks.serverToggles(toggles));
+        ClientPlayConnectionEvents.JOIN.register((listener, sender, client) -> GameHooks.clientConnection());
+        ClientPlayConnectionEvents.DISCONNECT.register((listener, client) -> GameHooks.clientConnection());
     }
 }
