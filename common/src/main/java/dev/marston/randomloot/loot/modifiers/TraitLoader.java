@@ -189,6 +189,14 @@ public final class TraitLoader extends SimplePreparableReloadListener<Map<String
 	}
 
 	/**
+	 * Puts the mod's own traits back in play on a client that joins another server. That one
+	 * may not send any, and must not be shown with those of the last.
+	 */
+	public static void forgetServer() {
+		ModifierRegistry.replace(ModifierRegistry.builtIn().values());
+	}
+
+	/**
 	 * Puts a server's traits in play on a client, which needs them for tooltips, dig speed
 	 * and to predict what a right-click places. Not to be called in the server's own
 	 * process, where the full definitions are already in play.

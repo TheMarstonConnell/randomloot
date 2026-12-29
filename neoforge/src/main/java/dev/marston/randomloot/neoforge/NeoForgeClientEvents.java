@@ -38,11 +38,11 @@ public final class NeoForgeClientEvents {
 
     @SubscribeEvent
     public static void onLoggingIn(ClientPlayerNetworkEvent.LoggingIn event) {
-        GameHooks.clientConnection();
+        GameHooks.clientConnection(!Minecraft.getInstance().hasSingleplayerServer());
     }
 
     @SubscribeEvent
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
-        GameHooks.clientConnection();
+        GameHooks.clientConnection(false);
     }
 }

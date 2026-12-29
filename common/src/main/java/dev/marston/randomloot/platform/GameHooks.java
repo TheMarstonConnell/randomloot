@@ -541,9 +541,15 @@ public final class GameHooks {
 	 * <b>Scope</b>: every server, an integrated one included.
 	 *
 	 * <p>Client only, so no gametest can see it.
+	 *
+	 * @param remote whether the client is entering a server that it does not run itself. One
+	 *               it runs shares its traits with the client, so they must stay as they are.
 	 */
-	public static void clientConnection() {
+	public static void clientConnection(boolean remote) {
 		delivered(GameHook.CLIENT_CONNECTION);
 		TraitToggleSync.onClientConnectionChange();
+		if (remote) {
+			TraitLoader.forgetServer();
+		}
 	}
 }
