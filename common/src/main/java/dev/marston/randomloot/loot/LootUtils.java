@@ -516,10 +516,10 @@ public class LootUtils {
 	/** How many texture variants exist for the given type. */
 	public static int textureCount(ToolType type) {
 		return switch (type) {
-		case PICKAXE -> 27;
-		case AXE -> 23;
-		case SHOVEL -> 17;
-		case SWORD -> 58;
+		case PICKAXE -> 28;
+		case AXE -> 24;
+		case SHOVEL -> 18;
+		case SWORD -> 59;
 		case HELMET, CHESTPLATE, LEGGINGS, BOOTS -> ARMOR_SET_COUNT;
 		default -> 0;
 		};
