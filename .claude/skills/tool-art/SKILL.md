@@ -41,7 +41,7 @@ Every rule here comes from a sprite that was sent back. Get them right before sh
 
 - **Pickaxe:** two matching arms that meet at the handle. No drooping ends.
 - **Axe:** the head sits at the **top** of the handle, never at its middle, with a long bare handle below. After any change to the head, check this again.
-- **Shovel:** the head is centered on the handle's line, and the handle **ends in a flared grip** like `shovel10`. On thick handles the grip widens about one pixel each side into a blunt end like `shovel17`, with no hooks or points.
+- **Shovel:** the head is centered on the handle's line, and the handle **ends in a flared grip** like `shovel10`. On thick handles the grip widens about one pixel each side into a blunt end like `shovel17`, with no hooks or points. `shovel18` is the one exception: it is an eighth note, and the user picked its flag as the grip.
 - **Sword:** both guard arms are the same length and thickness. Outline the guard as well as the blade. The grip is long and thick enough to see, not squeezed between guard and pommel.
 
 ## Color and texture
@@ -50,6 +50,7 @@ Every rule here comes from a sprite that was sent back. Get them right before sh
 - **Keep the outline when you recolor**, and give one to any part of the base that lacks it (`sword6`'s guard has none).
 - **Light comes from the top left.**
 - **Texture is subtle:** two or three close shades. No loud stripes or noise.
+- **Patterns run straight.** Piano keys drawn across a diagonal blade came back as "confusing". Run them along the blade, or keep them square to the pixel grid as on `axe24`.
 - **Things obey gravity.** Snow rests on upper surfaces, with at most one small drip. It does not cling to sides or undersides.
 
 ## Changing a sprite

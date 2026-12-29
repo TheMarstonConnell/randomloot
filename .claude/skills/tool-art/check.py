@@ -80,7 +80,10 @@ def check(name):
                 odd = lopsided(head, axis)
                 if len(odd) > 5:
                     bad.append(f"{LOOK} head does not mirror across the handle at {odd}")
-                shaft = max(map(abs, across(-3) + across(-4)))
+                # Only what touches the handle's line: a note's flag beside the shaft is not the shaft.
+                beside, shaft = set(map(abs, across(-3) + across(-4))), 0
+                while shaft + 1 in beside:
+                    shaft += 1
                 grip = max(map(abs, sum((across(u) for u in range(-15, -8)), [])))
                 if grip <= shaft:
                     bad.append("handle has no flared grip at the bottom")
