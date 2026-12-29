@@ -112,12 +112,10 @@ public final class NeoForgeEvents {
         GameHooks.commands(event.getDispatcher());
     }
 
-    /** Not PlayerLoggedInEvent, which comes after the recipes. The event has no player when it is fired for /reload. */
+    /** Not PlayerLoggedInEvent, which comes after the recipes. Its player is null for /reload. */
     @SubscribeEvent
     public static void onDatapackSync(OnDatapackSyncEvent event) {
-        if (event.getPlayer() != null) {
-            GameHooks.playerJoin(event.getPlayer());
-        }
+        GameHooks.playerJoin(event.getPlayer());
     }
 
     // Mod-bus events below: @EventBusSubscriber auto-routes by event type in 26.x.

@@ -38,6 +38,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.storage.loot.LootContext;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The loader hook contract: one method per {@link GameHook}, and the only thing in common
@@ -395,11 +396,15 @@ public final class GameHooks {
 	 *
 	 * <p><b>Stage</b>: after the login packet and before the recipes are sent, so a client
 	 * that draws recipes as they arrive already knows the toggles. <b>Side</b>: server, on its thread. <b>Scope</b>: every player who joins, not one who
-	 * respawns or changes dimension.
+	 * respawns or changes dimension. NeoForge's event also fires for {@code /reload}, with
+	 * no player; a null one is not a join and is ignored.
 	 */
-	public static void playerJoin(ServerPlayer player) {
+	public static void playerJoin(@Nullable ServerPlayer player) {
+		if (player == null) {
+			return;
+		}
 		delivered(GameHook.PLAYER_JOIN);
-		TraitToggleSync.onPlayerJoin(player);
+		TraitToggleSync.sendTo(player);
 	}
 
 	/**

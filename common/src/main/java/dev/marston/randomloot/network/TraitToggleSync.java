@@ -37,7 +37,7 @@ public final class TraitToggleSync {
 
 	public static void onServerTick(MinecraftServer server) {
 		if (takeChange()) {
-			server.getPlayerList().getPlayers().forEach(TraitToggleSync::onPlayerJoin);
+			server.getPlayerList().getPlayers().forEach(TraitToggleSync::sendTo);
 		}
 	}
 
@@ -50,16 +50,11 @@ public final class TraitToggleSync {
 		return true;
 	}
 
-	/** Sends a player this server's toggles. */
-	public static void onPlayerJoin(ServerPlayer player) {
+	/** Sends a player this server's toggles, unless they host it. */
+	public static void sendTo(ServerPlayer player) {
 		if (!player.level().getServer().isSingleplayerOwner(player.nameAndId())) {
-			Services.PLATFORM.sendToClient(player, serverToggles());
+			Services.PLATFORM.sendToClient(player, new ServerTraitToggles(Config.disabledTraits()));
 		}
-	}
-
-	/** This side's own toggles, as a server sends them. */
-	public static ServerTraitToggles serverToggles() {
-		return new ServerTraitToggles(Config.disabledTraits());
 	}
 
 	/** Client: the server's toggles arrived. */

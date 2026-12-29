@@ -59,7 +59,7 @@ class TraitToggleSyncTest {
 	void thePayloadSurvivesTheWire() {
 		try (Config.Substitution thorny = Config.traitToggle("thorny").substitute(false);
 				Config.Substitution veiny = Config.traitToggle("veiny").substitute(false)) {
-			ServerTraitToggles sent = TraitToggleSync.serverToggles();
+			ServerTraitToggles sent = new ServerTraitToggles(Config.disabledTraits());
 			assertEquals(2, sent.disabled().size());
 
 			FriendlyByteBuf wire = new FriendlyByteBuf(Unpooled.buffer());

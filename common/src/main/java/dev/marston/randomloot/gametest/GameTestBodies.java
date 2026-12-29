@@ -1614,18 +1614,19 @@ public final class GameTestBodies {
 
 	/**
 	 * A client connected to a server goes by that server's trait toggles, in the gear's
-	 * traits and in its tooltip, whichever of the two has the trait off; and by its own
+	 * traits, its tooltip and what recipe viewers list, whichever of the two has the trait off; and by its own
 	 * again once it leaves. The server's toggles take the trip through a packet buffer.
 	 *
 	 * <p>Both sides are played by this one JVM, a side at a time, inside one tick.
 	 */
 	public static void clientFollowsServerToggles(GameTestHelper helper) {
 		ItemStack armor = newArmor(ToolType.CHESTPLATE, "thorny");
+		TraitAdditionRecipe thorny = traitRecipe(helper, "thorny");
 
 		for (boolean onServer : new boolean[] { true, false }) {
 			ServerTraitToggles sent;
 			try (Config.Substitution server = Config.traitToggle("thorny").substitute(onServer)) {
-				sent = TraitToggleSync.serverToggles();
+				sent = new ServerTraitToggles(Config.disabledTraits());
 			}
 			FriendlyByteBuf wire = new FriendlyByteBuf(Unpooled.buffer());
 			ServerTraitToggles.CODEC.encode(wire, sent);
@@ -1634,6 +1635,8 @@ public final class GameTestBodies {
 				assertShowsThorny(helper, armor, !onServer, "before joining");
 				TraitToggleSync.onReceived(ServerTraitToggles.CODEC.decode(wire));
 				assertShowsThorny(helper, armor, onServer, "connected to a server with the trait " + (onServer ? "on" : "off"));
+				helper.assertTrue(TraitRecipeExample.of(thorny).stream().anyMatch(TraitRecipeExample::adds) == onServer,
+						"recipe viewers should list adding a trait exactly when the server has it on");
 				TraitToggleSync.onClientConnectionChange();
 				assertShowsThorny(helper, armor, !onServer, "after leaving");
 			} finally {
@@ -1978,18 +1981,6 @@ public final class GameTestBodies {
 					.anyMatch(TraitRecipeExample::adds), "a disabled trait should not show as addable");
 		}
 
-		// A client's own config must not decide what it shows of the server's recipes.
-		TraitAdditionRecipe critical = traitRecipe(helper, "critical");
-		for (boolean onServer : new boolean[] { true, false }) {
-			try (Config.Substitution client = Config.traitToggle("critical").substitute(!onServer)) {
-				TraitToggleSync.onReceived(new ServerTraitToggles(onServer ? List.of() : List.of("critical")));
-				helper.assertTrue(TraitRecipeExample.of(critical).stream().anyMatch(TraitRecipeExample::adds) == onServer,
-						"a trait " + (onServer ? "on" : "off") + " on the server and not on the client should "
-								+ (onServer ? "" : "not ") + "show as addable");
-			} finally {
-				Config.dropServerToggles();
-			}
-		}
 		helper.succeed();
 	}
 
