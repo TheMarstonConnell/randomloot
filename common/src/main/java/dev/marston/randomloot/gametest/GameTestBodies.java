@@ -2497,6 +2497,9 @@ public final class GameTestBodies {
 				""", "cool/randomloot/trait/strike.json", """
 				{ "name": "Strike", "description": "x", "fits": ["sword"],
 				  "effects": [{ "type": "first_strike", "share": 0.5, "cooldown": 60 }] }
+				""", "cool/randomloot/trait/dud.json", """
+				{ "name": "Dud", "description": "x", "fits": ["sword"],
+				  "effects": [{ "type": "bonus_damage", "on": "hit", "amount": 0, "cost": 5 }] }
 				"""), () -> {
 			ServerPlayer player = mockVulnerablePlayer(helper);
 			ItemStack ward = newArmor(ToolType.CHESTPLATE, "cool:ward");
@@ -2531,6 +2534,10 @@ public final class GameTestBodies {
 				TraitDispatch.hit(strike, cow, player);
 				helper.assertTrue(cow.getHealth() < cow.getMaxHealth() == (hit == 0), "only the first should land: " + hit);
 			}
+
+			ItemStack dud = newTool(ToolType.SWORD, "cool:dud");
+			TraitDispatch.hit(dud, cow, player);
+			helper.assertTrue(dud.getDamageValue() == 1, "no damage should cost nothing: " + dud.getDamageValue());
 		});
 		helper.succeed();
 	}

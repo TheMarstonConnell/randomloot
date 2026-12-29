@@ -181,7 +181,7 @@ Every effect takes these, except `stat_boost` and `unbreaking`. All of them have
 | Field | What it is |
 |---|---|
 | `chance` ↑ | From 0 to 1. Default 1. |
-| `cooldown` ↑ | Seconds before the effect can happen again for the same player, on any of their gear. It starts when the effect does something, and a restart or `/reload` clears it. |
+| `cooldown` ↑ | Seconds before the effect can happen again for the same player, on any of their gear. It starts when the effect does something (for `pull_drops` and `smelt_drops`, with every block broken, so add a `block_type`), and a restart or `/reload` clears it. |
 | `interval` ↑ | With `hold`: seconds between runs. |
 | `when` | One of these, or a list that must all hold: `always`, `crouching`, `standing` (not crouching), `sprinting`, `airborne`, `on_fire`, `in_water`, `underwater`, `in_rain`, `day`, `night`. |
 | `target_type` | With `hit`, `kill` and `hurt`: only when the other entity is one of these ids or `#tags`. |

@@ -149,11 +149,12 @@ public abstract class TraitEffect {
 	 * during i-frames if it exceeds {@code lastHurt}, so any smaller bonus is silently
 	 * swallowed unless the i-frames are reset first. The damage source mirrors the
 	 * attacker (player vs. mob) so kill credit, knockback and death messages stay correct.
-	 * Non-positive amounts are ignored (a negative {@code hurt} would heal the target).
+	 * Non-positive amounts are ignored (a negative {@code hurt} would heal the target), and
+	 * the result is false.
 	 */
-	protected final void dealBonusDamage(LivingEntity hurtee, LivingEntity hurter, float amount) {
+	protected final boolean dealBonusDamage(LivingEntity hurtee, LivingEntity hurter, float amount) {
 		if (amount <= 0.0f) {
-			return;
+			return false;
 		}
 		acted();
 		hurtee.damageCooldownTime = 0;
@@ -162,5 +163,6 @@ public abstract class TraitEffect {
 		} else {
 			hurtee.hurt(hurter.damageSources().mobAttack(hurter), amount);
 		}
+		return true;
 	}
 }
