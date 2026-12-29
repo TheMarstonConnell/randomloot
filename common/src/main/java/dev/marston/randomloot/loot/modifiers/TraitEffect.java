@@ -2,6 +2,8 @@ package dev.marston.randomloot.loot.modifiers;
 
 import dev.marston.randomloot.loot.LootItem;
 import dev.marston.randomloot.loot.LootUtils;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.RandomSource;
@@ -150,19 +152,20 @@ public abstract class TraitEffect {
 	 * swallowed unless the i-frames are reset first. The damage source mirrors the
 	 * attacker (player vs. mob) so kill credit, knockback and death messages stay correct.
 	 * Non-positive amounts are ignored (a negative {@code hurt} would heal the target), and
-	 * the result is false.
+	 * the result is whether the target was hurt.
 	 */
 	protected final boolean dealBonusDamage(LivingEntity hurtee, LivingEntity hurter, float amount) {
-		if (amount <= 0.0f) {
+		if (amount <= 0.0f || !(hurtee.level() instanceof ServerLevel level)) {
 			return false;
 		}
-		acted();
 		hurtee.damageCooldownTime = 0;
-		if (hurter instanceof Player player) {
-			hurtee.hurt(hurter.damageSources().playerAttack(player), amount);
-		} else {
-			hurtee.hurt(hurter.damageSources().mobAttack(hurter), amount);
+		DamageSource source = hurter instanceof Player player ? hurter.damageSources().playerAttack(player)
+				: hurter.damageSources().mobAttack(hurter);
+		// False for somebody who cannot be hurt, or is already dead.
+		boolean hurt = hurtee.hurtServer(level, source, amount);
+		if (hurt) {
+			acted();
 		}
-		return true;
+		return hurt;
 	}
 }

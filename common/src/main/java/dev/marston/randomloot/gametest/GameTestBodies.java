@@ -2500,6 +2500,9 @@ public final class GameTestBodies {
 				""", "cool/randomloot/trait/dud.json", """
 				{ "name": "Dud", "description": "x", "fits": ["sword"],
 				  "effects": [{ "type": "bonus_damage", "on": "hit", "amount": 0, "cost": 5 }] }
+				""", "cool/randomloot/trait/late.json", """
+				{ "name": "Late", "description": "x", "fits": ["sword"],
+				  "effects": [{ "type": "bonus_damage", "on": "kill", "amount": 4, "cost": 5 }] }
 				"""), () -> {
 			ServerPlayer player = mockVulnerablePlayer(helper);
 			ItemStack ward = newArmor(ToolType.CHESTPLATE, "cool:ward");
@@ -2538,6 +2541,11 @@ public final class GameTestBodies {
 			ItemStack dud = newTool(ToolType.SWORD, "cool:dud");
 			TraitDispatch.hit(dud, cow, player);
 			helper.assertTrue(dud.getDamageValue() == 1, "no damage should cost nothing: " + dud.getDamageValue());
+
+			ItemStack late = newTool(ToolType.SWORD, "cool:late");
+			cow.kill(helper.getLevel());
+			TraitDispatch.kill(late, cow, player);
+			helper.assertTrue(late.getDamageValue() == 0, "nor should hurting the dead: " + late.getDamageValue());
 		});
 		helper.succeed();
 	}
