@@ -24,6 +24,7 @@ import net.minecraft.util.ExtraCodecs.TagOrElementLocation;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.Validatable;
@@ -65,6 +66,12 @@ public final class TraitEffectTypes {
 		Supplier<? extends TraitEffect> read(JsonFields fields, Trigger trigger);
 	}
 
+	/** The same for a type that works on some events, given the ones the definition chose. */
+	@FunctionalInterface
+	private interface ChoosingReader {
+		Supplier<? extends TraitEffect> read(JsonFields fields, Set<On> on);
+	}
+
 	/** Reads a type's own fields and what it happens on. */
 	@FunctionalInterface
 	private interface Type {
@@ -89,6 +96,8 @@ public final class TraitEffectTypes {
 	/** The most blocks one {@code break_blocks} may break at once. */
 	private static final int MAX_BLOCKS = 4096;
 	private static final Set<On> WITH_BLOCK = Set.of(On.BLOCK_BREAK, On.USE_ON_BLOCK);
+	private static final Set<On> WITH_DROPS = Set.of(On.BLOCK_BREAK, On.KILL);
+	private static final Codec<Item> ITEM = BuiltInRegistries.ITEM.byNameCodec();
 	private static final int MAX_WEIGHT = 1_000_000;
 	/** The least time between counts while held, in seconds: a write to held gear resets the block being mined. */
 	private static final float MIN_COUNT_INTERVAL = 0.5f;
@@ -185,6 +194,47 @@ public final class TraitEffectTypes {
 		});
 		group("run_all", false);
 		group("pick_one", true);
+
+		// ---- the hit and the drops themselves ----
+		choosing("change_damage", Set.of(On.HIT, On.HURT), (f, on) -> {
+			if (!f.has("multiply") && !f.has("add") && !f.has("max")) {
+				throw new JsonParseException(f.at("multiply") + ", " + f.at("add") + " or " + f.at("max") + " is missing");
+			}
+			LevelValue multiply = f.notNegative("multiply", f.optionalLevel("multiply", 1));
+			LevelValue add = f.optionalLevel("add", 0);
+			LevelValue max = f.notNegative("max", f.optionalLevel("max", Float.MAX_VALUE));
+			only(f, "damage_type", on.equals(Set.of(On.HURT)), "hurt");
+			TagKey<DamageType> damageType = f.decode("damage_type", TagKey.hashedCodec(Registries.DAMAGE_TYPE), null);
+			return () -> new ChangeDamage(on, multiply, add, max, damageType);
+		});
+		choosing("multiply_drops", WITH_DROPS, (f, on) -> {
+			LevelValue times = f.notNegative("times", f.level("times"));
+			ItemMatch items = f.has("items") ? items(f, "items") : null;
+			ItemMatch except = items(f, "except");
+			return () -> new MultiplyDrops(on, times, items, except);
+		});
+		choosing("replace_drops", WITH_DROPS, (f, on) -> {
+			boolean smelted = f.flag("smelted", false);
+			if (smelted == f.has("with")) {
+				throw new JsonParseException(f.at("with") + " or " + f.at("smelted") + " is needed, and not both");
+			}
+			Item with = f.decode("with", ITEM, null);
+			ItemMatch items = f.has("items") ? items(f, "items") : null;
+			ItemMatch except = items(f, "except");
+			return () -> new ReplaceDrops(on, with, items, except);
+		});
+		choosing("add_drops", WITH_DROPS, (f, on) -> {
+			if (f.has("item") == f.has("loot_table")) {
+				throw new JsonParseException(f.at("item") + " or " + f.at("loot_table") + " is needed, and not both");
+			}
+			if (f.has("loot_table")) {
+				ResourceKey<LootTable> table = f.key("loot_table", Registries.LOOT_TABLE);
+				return () -> new AddDrops(on, null, LevelValue.constant(0), table);
+			}
+			Item item = f.decode("item", ITEM);
+			LevelValue count = f.notNegative("count", f.level("count", 1));
+			return () -> new AddDrops(on, item, count, null);
+		});
 
 		// ---- on a hit ----
 		type("combo", Set.of(On.HIT), f -> {
@@ -429,6 +479,18 @@ public final class TraitEffectTypes {
 		TYPES.put(name, f -> declare(f, on, reader.read(f), conditions(f, on, when)));
 	}
 
+	/** A type for which the definition has to say which of {@code allowed} it happens on. */
+	private static void choosing(String name, Set<On> allowed, ChoosingReader reader) {
+		TYPES.put(name, f -> {
+			Set<On> on = events(f, null);
+			if (!allowed.containsAll(on)) {
+				throw new JsonParseException(f.at("on") + " should be "
+						+ allowed.stream().map(event -> event.name().toLowerCase(Locale.ROOT)).sorted().toList() + " or one of them");
+			}
+			return declare(f, on, reader.read(f, on), conditions(f, on, When.ALWAYS));
+		});
+	}
+
 	/** A type for which the definition has to say what it happens on. */
 	private static void action(String name, ActionReader reader) {
 		action(name, null, null, 0, reader);
@@ -601,6 +663,16 @@ public final class TraitEffectTypes {
 		List<TagOrElementLocation> entries = f.decode(key, IDS_OR_TAGS, fallback);
 		try {
 			return new BlockMatch(entries);
+		} catch (JsonParseException e) {
+			throw new JsonParseException(f.at(key) + ": " + e.getMessage());
+		}
+	}
+
+	/** A field of item ids and tags, which matches nothing when it is left out. */
+	private static ItemMatch items(JsonFields f, String key) {
+		List<TagOrElementLocation> entries = f.decode(key, IDS_OR_TAGS, List.of());
+		try {
+			return new ItemMatch(entries);
 		} catch (JsonParseException e) {
 			throw new JsonParseException(f.at(key) + ": " + e.getMessage());
 		}

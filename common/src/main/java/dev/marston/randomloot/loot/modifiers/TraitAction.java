@@ -94,7 +94,7 @@ public abstract class TraitAction extends TraitEffect implements EntityHurtModif
 	}
 
 	@Override
-	final boolean wants(On on) {
+	protected final boolean wants(On on) {
 		return this.trigger.on().contains(on);
 	}
 

@@ -23,7 +23,7 @@ interface Check {
 	}
 
 	/** The objects {@code when} takes, by the field that tells them apart. */
-	Set<String> KINDS = Set.of("not", "any_of", "all_of", "from", "chance", "target_type", "block_type", "requirements");
+	Set<String> KINDS = Set.of("not", "any_of", "all_of", "from", "chance", "target_type", "block_type", "requirements", "has_trait");
 
 	/** Reads {@code key}: one check, or a list that must all hold. */
 	static List<Check> readAll(JsonFields f, String key, Set<On> on) {
@@ -85,6 +85,10 @@ interface Check {
 		case "chance" -> {
 			LevelValue chance = f.chance("chance");
 			return serverOnly(m -> m.event().level().getRandom().nextFloat() < chance.at(m));
+		}
+		case "has_trait" -> {
+			String trait = f.trait("has_trait");
+			return m -> TraitSets.has(m.event().gear(), trait);
 		}
 		case "target_type" -> {
 			TraitEffectTypes.needsTarget(f, "target_type", on);

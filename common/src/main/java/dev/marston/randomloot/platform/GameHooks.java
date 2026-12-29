@@ -42,6 +42,11 @@ import net.minecraft.world.inventory.SmithingMenu;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.Nullable;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.item.ItemInstance;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.storage.loot.LootContext;
 
@@ -175,6 +180,39 @@ public final class GameHooks {
 	public static float armorHurt(LivingEntity wearer, ItemStack stack, EquipmentSlot slot, float durabilityDamage) {
 		delivered(GameHook.ARMOR_HURT);
 		return ArmorDispatcher.onArmorHurt(wearer, stack, slot, durabilityDamage);
+	}
+
+	/**
+	 * {@link GameHook#BLOCK_DROPS}: a block that was broken is about to drop its loot.
+	 * Returns the items to drop instead.
+	 *
+	 * <p><b>Stage</b>: once the block's loot table has been rolled, before any of it is in
+	 * the world. <b>Side</b>: server. <b>Scope</b>: every block that somebody broke through
+	 * {@code Block.dropResources}, the extra ones of an area trait included. No loader has
+	 * an event at this stage for both kinds of drops, so both shims are the same mixin.
+	 *
+	 * <p>Pinned by {@code drops_change}.
+	 */
+	public static List<ItemStack> blockDrops(BlockState broken, BlockPos pos, @Nullable Entity breaker, ItemInstance tool,
+			List<ItemStack> drops) {
+		delivered(GameHook.BLOCK_DROPS);
+		return breaker instanceof LivingEntity living ? TraitDispatch.blockDrops(broken, pos, living, tool, drops) : drops;
+	}
+
+	/**
+	 * {@link GameHook#ENTITY_DROPS}: an entity that died is about to drop its loot. Returns
+	 * the items to drop instead.
+	 *
+	 * <p><b>Stage</b>: once its loot table has been rolled, before any of it is in the
+	 * world. <b>Side</b>: server. <b>Scope</b>: the loot table alone. What the entity wore
+	 * or carried, a player's inventory above all, must not be handed over: a trait that
+	 * multiplies drops would copy it.
+	 *
+	 * <p>Pinned by {@code drops_change}.
+	 */
+	public static List<ItemStack> entityDrops(LivingEntity victim, DamageSource source, List<ItemStack> drops) {
+		delivered(GameHook.ENTITY_DROPS);
+		return TraitDispatch.killDrops(victim, source, drops);
 	}
 
 	/**

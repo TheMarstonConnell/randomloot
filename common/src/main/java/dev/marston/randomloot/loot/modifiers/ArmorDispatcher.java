@@ -46,7 +46,7 @@ public final class ArmorDispatcher {
 		return worn == null ? List.of() : worn;
 	}
 
-	/** Pre-damage hook: wearer-hurt traits may reduce (or alter) the damage. Returns the new damage. */
+	/** Pre-damage hook: the attacker's weapon and then wearer-hurt traits may alter the damage. Returns the new damage. */
 	public static float onLivingDamagePre(LivingEntity wearer, DamageSource source, float damage) {
 		// This is the one place both loaders call before damage lands on any living
 		// entity, so traits that read pre-hit state take their note from here - for
@@ -57,6 +57,7 @@ public final class ArmorDispatcher {
 			return damage;
 		}
 
+		damage = TraitDispatch.hitDamage(wearer, source, damage);
 		for (ItemStack stack : wornLootArmor(wearer)) {
 			damage = TraitDispatch.wearerHurt(stack, wearer, source, damage);
 		}

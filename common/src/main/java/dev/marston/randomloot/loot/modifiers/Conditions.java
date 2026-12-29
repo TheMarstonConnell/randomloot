@@ -33,7 +33,9 @@ final class Conditions {
 
 	/** Something about the holder or the world that is cheap enough to ask every tick. */
 	enum When implements Check {
-		ALWAYS, CROUCHING, STANDING, SPRINTING, AIRBORNE, ON_FIRE, IN_WATER, UNDERWATER, IN_RAIN, DAY, NIGHT;
+		ALWAYS, CROUCHING, STANDING, SPRINTING, AIRBORNE, ON_FIRE, IN_WATER, UNDERWATER, IN_RAIN, DAY, NIGHT,
+		/** The first piece in use with this trait, so that a bonus for a whole set comes once. */
+		FIRST_OF_SET;
 
 		@Override
 		public boolean holds(Moment moment) {
@@ -51,6 +53,7 @@ final class Conditions {
 			case IN_RAIN -> level.isRainingAt(holder.blockPosition());
 			case DAY -> level.isBrightOutside();
 			case NIGHT -> level.isDarkOutside();
+			case FIRST_OF_SET -> TraitSets.isFirst(moment);
 			};
 		}
 	}

@@ -30,6 +30,9 @@ import java.util.Map;
  */
 public abstract class TraitEffect {
 
+	/** Set while bonus damage lands, which looks like one more hit with the weapon. Server thread only. */
+	private static boolean dealingBonus;
+
 	private Trait trait;
 	private EffectDeclaration declaration;
 	/** The event being answered, or null outside of one. */
@@ -44,6 +47,10 @@ public abstract class TraitEffect {
 	void bind(Trait trait, EffectDeclaration declaration) {
 		this.trait = trait;
 		this.declaration = declaration;
+	}
+
+	static boolean isDealingBonus() {
+		return dealingBonus;
 	}
 
 	/** The trait this effect belongs to. */
@@ -63,7 +70,7 @@ public abstract class TraitEffect {
 	}
 
 	/** Whether this effect happens on {@code on}. Several events can share a hook. */
-	boolean wants(TraitEvent.On on) {
+	protected boolean wants(TraitEvent.On on) {
 		return true;
 	}
 
@@ -181,7 +188,14 @@ public abstract class TraitEffect {
 		DamageSource source = hurter instanceof Player player ? hurter.damageSources().playerAttack(player)
 				: hurter.damageSources().mobAttack(hurter);
 		// False for somebody who cannot be hurt, or is already dead.
-		boolean hurt = hurtee.hurtServer(level, source, amount);
+		boolean outer = dealingBonus;
+		dealingBonus = true;
+		boolean hurt;
+		try {
+			hurt = hurtee.hurtServer(level, source, amount);
+		} finally {
+			dealingBonus = outer;
+		}
 		if (hurt) {
 			acted();
 		}

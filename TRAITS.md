@@ -130,7 +130,9 @@ These four take only the three forms above, not another `from`.
 | `height`, `light` | The height the holder is at, or the light there (0 to 15). |
 | `fall_distance` | How far the holder is falling, or with `land`, how far they fell. |
 | `durability`, `durability_used` | The points the gear has left, or the share it has used, from 0 to 1. |
-| `trait_level` | The trait's level, counting from 1. |
+| `trait_level` | The trait's level, counting from 1. With `trait`, the level of another trait on the same gear, or 0 without it. |
+| `trait_pieces` | How many pieces the holder has in use, held and worn, with this trait, or with the one named by `trait`. |
+| `trait_levels` | The levels of that trait on all those pieces, added up. |
 | `random` | A new number from 0 to 1 each time. |
 | `nearby_monsters`, `nearby_players`, `nearby_entities` | How many are within `radius` (8, at most 64) of the holder, who does not count. |
 | `counter` | One of the trait's [counters](#counters), named by `counter`. |
@@ -227,7 +229,7 @@ Every effect takes these, except `stat_boost` and `unbreaking`. `attribute` take
 | `cooldown` ↑ | Seconds before the effect can happen again for the same player, on any of their gear. It starts when the effect does something (for `pull_drops` and `smelt_drops`, with every block broken, so add a `block_type`), and a restart or `/reload` clears it. |
 | `interval` ↑ | With `hold`: seconds between runs. |
 | `every` | Only every so many times that all the other conditions hold: `10` is every 10th hit. Counted on the gear. Not with `hold`. |
-| `when` | A state, a [question](#asking-more-with-when), or a list that must all hold. The states are `always`, `crouching`, `standing` (not crouching), `sprinting`, `airborne`, `on_fire`, `in_water`, `underwater`, `in_rain`, `day`, `night`. |
+| `when` | A state, a [question](#asking-more-with-when), or a list that must all hold. The states are `always`, `crouching`, `standing` (not crouching), `sprinting`, `airborne`, `on_fire`, `in_water`, `underwater`, `in_rain`, `day`, `night` and [`first_of_set`](#sets-of-gear). |
 | `target_type` | With `hit`, `kill`, `hurt` and `shield_block`: only when the other entity is one of these ids or `#tags`. |
 | `block_type` | With `block_break` and `use_on_block`: only for these block ids or `#tags`. |
 | `requirements` | Any vanilla [loot condition](https://minecraft.wiki/w/Predicate). `this` is the holder and `target_entity` is the other entity. |
@@ -253,6 +255,7 @@ Wherever `when` takes a state, it also takes an object with one of these:
 | `{ "any_of": [ … ] }` | At least one of the list holds. |
 | `{ "all_of": [ … ] }` | All of the list hold. |
 | `{ "chance": 0.5 }` | A roll succeeds. |
+| `{ "has_trait": "veiny" }` | The same piece of gear also has that trait. |
 | `{ "target_type": … }`, `{ "block_type": … }`, `{ "requirements": … }` | The condition of that name holds. |
 
 This one needs the holder to be sneaking or below half health, and not in water:
@@ -263,6 +266,23 @@ This one needs the holder to be sneaking or below half health, and not in water:
   { "not": "in_water" }
 ]
 ```
+
+#### Sets of gear
+
+`trait_pieces` counts the gear in use with a trait, which makes a bonus for a set. Every piece with the trait answers an event such as `jump` or `hurt`, so three pieces would give the bonus three times. `first_of_set` lets only one of them do it:
+
+```json
+{
+  "type": "apply_effect",
+  "on": "hold",
+  "interval": 1,
+  "when": ["first_of_set", { "from": "trait_pieces", "at_least": 3 }],
+  "effect": "minecraft:resistance",
+  "seconds": 2
+}
+```
+
+Traits that are switched off do not count. If a trait asks about one that no pack has, the server log says so.
 
 An effect never sets itself off again. If armor hurts an attacker whose armor does the same, each strikes once.
 
@@ -348,6 +368,36 @@ The effects inside take no `on` of their own, but do take a `target`, a `cost` a
 | `line` | Straight ahead, past the first block. | `length` ↑ (5) |
 
 Without `blocks`, `area` and `line` take whatever the tool is right for. `max` is the most blocks at once, up to 4096. Each block costs a point of durability, and blocks that cannot be broken, such as bedrock, stay. With `use_on_block`, the clicked block breaks too. Unlike `mine_area` and `mine_vein`, there is no need to crouch unless you say so with `when`.
+
+### Changing the hit and the drops
+
+These change the damage or the drops themselves. They need an `on`, take the [conditions](#conditions), and cannot be in a group.
+
+| Type | `on` | What it does | Its fields |
+|---|---|---|---|
+| `change_damage` | `hit`, `hurt` | Changes the damage of the hit: times `multiply`, plus `add`, and then no more than `max`. | `multiply` ↑ (1), `add` ↑ (0), `max` ↑, and with only `hurt`, `damage_type` (a `#tag`) |
+| `multiply_drops` | `block_break`, `kill` | Drops more, less, or with 0 nothing. A part is a chance: `1.5` of one item is one or two. | `times` ↑, `items`, `except` |
+| `replace_drops` | `block_break`, `kill` | Drops another item in place of each one: `with`, or with `"smelted": true` what it smelts into. | `with` or `smelted`, `items`, `except` |
+| `add_drops` | `block_break`, `kill` | Drops something more. | `item` and `count` ↑ (1), or `loot_table` |
+
+`items` and `except` take an item id or `#tag`, or a list of them. This one gives a chance of double drops from ores, which grows with the level:
+
+```json
+{
+  "type": "multiply_drops",
+  "on": "block_break",
+  "block_type": "#c:ores",
+  "chance": { "base": 0.1, "per_level": 0.1 },
+  "times": 2,
+  "except": "#c:ores"
+}
+```
+
+- **Damage** is what is left after armor and enchantments. With `hit` it only covers melee hits with the gear, each mob of a sweep on its own, and not the bonus damage of other effects. With `hurt`, `/kill` and the void always get through.
+- **Order:** drops go through the effects one after another, so an item that one adds is changed by the next.
+- **Placed blocks count too.** Multiplying a block that drops itself lets players copy it, which is why the example leaves out the ore that Silk Touch drops.
+- **Left alone:** items with data of their own, such as a full shulker box or an enchanted bow, and whatever a mob or player wore or carried.
+- **Limit:** one drop becomes at most 64 stacks.
 
 ### Effects with their own event
 

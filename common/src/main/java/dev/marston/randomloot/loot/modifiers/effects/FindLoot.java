@@ -39,8 +39,9 @@ public class FindLoot extends TraitAction {
 		this.lootTable = lootTable;
 	}
 
-	private List<ItemStack> getDropsFromLootTable(ServerLevel serverLevel, Vec3 pos, LivingEntity holder) {
-		LootTable table = serverLevel.getServer().reloadableRegistries().getLootTable(this.lootTable);
+	/** What a loot table gives {@code holder} at {@code pos}. Nothing for one that does not exist. */
+	static List<ItemStack> roll(ServerLevel serverLevel, ResourceKey<LootTable> key, Vec3 pos, LivingEntity holder) {
+		LootTable table = serverLevel.getServer().reloadableRegistries().getLootTable(key);
 
 		LootParams params = new LootParams.Builder(serverLevel)
 				.withParameter(LootContextParams.ORIGIN, pos)
@@ -58,7 +59,7 @@ public class FindLoot extends TraitAction {
 
 		ServerLevel level = event.serverLevel();
 		Vec3 pos = event.at(subject).add(0, 0.5, 0);
-		List<ItemStack> drops = getDropsFromLootTable(level, pos, event.holder());
+		List<ItemStack> drops = roll(level, this.lootTable, pos, event.holder());
 		for (ItemStack drop : drops) {
 			if (!drop.isEmpty()) {
 				level.addFreshEntity(new ItemEntity(level, pos.x, pos.y, pos.z, drop));

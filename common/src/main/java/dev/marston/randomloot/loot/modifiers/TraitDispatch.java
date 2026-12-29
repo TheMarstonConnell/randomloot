@@ -25,6 +25,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import dev.marston.randomloot.loot.LootItem;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.item.ItemInstance;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
@@ -214,6 +217,62 @@ public final class TraitDispatch {
 			hook.ran(event);
 		}
 		return damage;
+	}
+
+	/**
+	 * Somebody is about to take {@code damage}. Returns what they should take after the traits
+	 * of the weapon, if it is a melee hit with one. Bonus damage of a trait is not: it would
+	 * be changed a second time, and count as another hit for a chance or a cooldown.
+	 */
+	static float hitDamage(LivingEntity victim, DamageSource source, float damage) {
+		if (TraitEffect.isDealingBonus() || !(source.getEntity() instanceof LivingEntity attacker) || attacker == victim
+				|| !(source.is(DamageTypes.PLAYER_ATTACK) || source.is(DamageTypes.MOB_ATTACK)
+						|| source.is(DamageTypes.MOB_ATTACK_NO_AGGRO))) {
+			return damage;
+		}
+		ItemStack weapon = attacker.getMainHandItem();
+		if (!(weapon.getItem() instanceof LootItem) || LootUtils.isRolling(weapon)) {
+			return damage;
+		}
+		TraitEvent event = TraitEvent.hit(weapon, victim, attacker, damage);
+		for (Hook<HitDamageModifier> hook : hooks(traitsOf(weapon), HitDamageModifier.class)) {
+			if (hook.allowed(event)) {
+				float incoming = damage;
+				damage = hook.call(event, effect -> effect.changeHit(event, incoming));
+				hook.ran(event);
+			}
+		}
+		return damage;
+	}
+
+	/** A block broken with {@code tool} is about to drop {@code drops}. Returns what it should drop. */
+	public static List<ItemStack> blockDrops(BlockState broken, BlockPos pos, LivingEntity breaker, ItemInstance tool,
+			List<ItemStack> drops) {
+		// The game may hand over a copy of the tool, and one that breaks with its last block is gone.
+		ItemStack held = breaker.getMainHandItem();
+		ItemStack gear = held.getItem() instanceof LootItem ? held : tool instanceof ItemStack stack ? stack : ItemStack.EMPTY;
+		return gear.getItem() instanceof LootItem ? drops(TraitEvent.blockBreak(gear, broken, pos, breaker), drops) : drops;
+	}
+
+	/** An entity that {@code source} killed is about to drop {@code drops} from its loot table. Returns what it should drop. */
+	public static List<ItemStack> killDrops(LivingEntity victim, DamageSource source, List<ItemStack> drops) {
+		return source.getEntity() instanceof LivingEntity killer && killer != victim
+				&& killer.getMainHandItem().getItem() instanceof LootItem
+						? drops(TraitEvent.kill(killer.getMainHandItem(), victim, killer), drops) : drops;
+	}
+
+	private static List<ItemStack> drops(TraitEvent event, List<ItemStack> drops) {
+		if (LootUtils.isRolling(event.gear())) {
+			return drops;
+		}
+		for (Hook<DropsModifier> hook : hooks(traitsOf(event.gear()), DropsModifier.class)) {
+			if (hook.allowed(event)) {
+				List<ItemStack> incoming = drops;
+				drops = hook.call(event, effect -> effect.changeDrops(event, incoming));
+				hook.ran(event);
+			}
+		}
+		return drops;
 	}
 
 	/** The last entity to take damage, and how much. Bonus damage from a hit overwrites it, so {@link #hit} reads it first. */

@@ -127,6 +127,13 @@ public final class TraitLoader extends SimplePreparableReloadListener<Map<String
 				RandomLoot.LOGGER.warn("{} sets a weight for {}, which is not a trait", WEIGHTS, tag);
 			}
 		}
+		for (TraitDeclaration declaration : declarations.values()) {
+			for (String tag : declaration.mentions) {
+				if (!declarations.containsKey(tag)) {
+					RandomLoot.LOGGER.warn("The trait {} asks about {}, which is not a trait", declaration.tag, tag);
+				}
+			}
+		}
 		return declarations;
 	}
 

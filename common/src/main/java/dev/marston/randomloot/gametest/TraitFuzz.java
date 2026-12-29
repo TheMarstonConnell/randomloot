@@ -42,6 +42,8 @@ public final class TraitFuzz {
 		ACTION_ON_HOLDER,
 		/** Its events are fixed, and it takes conditions. */
 		FIXED,
+		/** Happens on some of its events, to nobody in particular. */
+		CHOICE,
 		/** Several actions in one. */
 		GROUP,
 		/** On for as long as its {@code when} holds. */
@@ -59,15 +61,17 @@ public final class TraitFuzz {
 			"#minecraft:skeletons");
 	private static final List<String> SOUNDS = List.of("minecraft:block.anvil.land", "minecraft:entity.cow.ambient");
 	private static final List<String> STATES = List.of("always", "crouching", "standing", "sprinting", "airborne",
-			"on_fire", "in_water", "underwater", "in_rain", "day", "night");
+			"on_fire", "in_water", "underwater", "in_rain", "day", "night", "first_of_set");
+	private static final List<String> TRAITS = List.of("veiny", "randomloot:critical", "fuzz:t1", "fuzz:nobody");
+	private static final List<String> ITEMS = List.of("minecraft:coal", "minecraft:leather", "#minecraft:logs");
 	private static final List<String> SOURCES = List.of("health", "max_health", "missing_health", "health_share", "hunger",
 			"armor", "experience_level", "height", "light", "fall_distance", "durability", "durability_used", "trait_level",
-			"random");
+			"random", "trait_pieces", "trait_levels");
 	private static final List<String> TARGET_SOURCES = List.of("target_health", "target_max_health",
 			"target_missing_health", "target_health_share", "target_armor", "target_distance");
 	private static final List<String> NEARBY = List.of("nearby_monsters", "nearby_players", "nearby_entities");
 	private static final List<String> NEVER = List.of("[\"crouching\", \"standing\"]", "{ \"not\": \"always\" }",
-			"{ \"from\": \"health\", \"below\": -1 }",
+			"{ \"from\": \"health\", \"below\": -1 }", "{ \"has_trait\": \"fuzz:nobody\" }",
 			"{ \"any_of\": [{ \"chance\": 0 }, { \"all_of\": [\"day\", \"night\"] }] }");
 	private static final List<String> REQUIREMENTS = List.of(
 			"{ \"type\": \"minecraft:random_chance\", \"chance\": 0.5 }",
@@ -115,6 +119,24 @@ public final class TraitFuzz {
 
 		TYPES.put("count", new Type(ANY, Kind.ACTION_ON_HOLDER, Set.of(), Effect::count));
 		TYPES.put("break_blocks", new Type(WITH_BLOCK, Kind.ACTION_ON_HOLDER, Set.of(), Effect::shape));
+		TYPES.put("change_damage", new Type(EnumSet.of(On.HIT, On.HURT), Kind.CHOICE, Set.of(), Effect::damageChange));
+		drops("multiply_drops", e -> e.level("times", 0, 3).maybe(() -> e.pick("items", ITEMS))
+				.maybe(() -> e.pick("except", ITEMS)));
+		drops("replace_drops", e -> {
+			if (e.random.nextBoolean()) {
+				e.pick("with", "minecraft:stick", "minecraft:diamond_sword");
+			} else {
+				e.json("smelted", "true");
+			}
+			e.maybe(() -> e.pick("items", ITEMS)).maybe(() -> e.pick("except", ITEMS));
+		});
+		drops("add_drops", e -> {
+			if (e.random.nextBoolean()) {
+				e.pick("item", "minecraft:stick", "minecraft:diamond_sword").maybe(() -> e.level("count", 0, 5));
+			} else {
+				e.pick("loot_table", "minecraft:entities/cow", "minecraft:chests/simple_dungeon", "fuzz:missing");
+			}
+		});
 		TYPES.put("run_all", new Type(ANY, Kind.GROUP, Set.of(), e -> e.group(false)));
 		TYPES.put("pick_one", new Type(ANY, Kind.GROUP, Set.of(), e -> e.group(true)));
 		TYPES.put("attribute", new Type(EnumSet.of(On.HOLD), Kind.LASTING, Set.of(), e -> e
@@ -163,6 +185,10 @@ public final class TraitFuzz {
 
 	private static void action(String name, Set<String> keeps, Consumer<Effect> fields) {
 		TYPES.put(name, new Type(ANY, Kind.ACTION, keeps, fields));
+	}
+
+	private static void drops(String name, Consumer<Effect> fields) {
+		TYPES.put(name, new Type(EnumSet.of(On.BLOCK_BREAK, On.KILL), Kind.CHOICE, Set.of(), fields));
 	}
 
 	/** @param keeps what it stores on gear; two effects that store the same thing cannot share a trait */
@@ -261,6 +287,9 @@ public final class TraitFuzz {
 				}
 				maybe(() -> level("cost", 0, 4));
 			}
+			if (type.kind() == Kind.CHOICE) {
+				pickEvents();
+			}
 			type.fields().accept(this);
 			if (type.kind() != Kind.CONSTANT) {
 				conditions(inert);
@@ -326,7 +355,7 @@ public final class TraitFuzz {
 		/** Something {@code when} takes, up to {@code depth} levels deep. */
 		private JsonElement when(int depth) {
 			JsonObject made = new JsonObject();
-			switch (this.random.nextInt(depth == 0 ? 4 : 7)) {
+			switch (this.random.nextInt(depth == 0 ? 5 : 8)) {
 			case 0, 1 -> {
 				return new JsonPrimitive(STATES.get(this.random.nextInt(STATES.size())));
 			}
@@ -335,7 +364,8 @@ public final class TraitFuzz {
 				source(made);
 				made.addProperty(List.of("at_least", "at_most", "above", "below").get(this.random.nextInt(4)), between(0, 20));
 			}
-			case 4 -> made.add("not", when(depth - 1));
+			case 4 -> made.addProperty("has_trait", TRAITS.get(this.random.nextInt(TRAITS.size())));
+			case 5 -> made.add("not", when(depth - 1));
 			default -> {
 				JsonArray parts = new JsonArray();
 				for (int i = this.random.nextInt(3); i >= 0; i--) {
@@ -364,6 +394,10 @@ public final class TraitFuzz {
 			into.addProperty("from", source);
 			if (source.equals("counter")) {
 				into.addProperty("counter", List.copyOf(this.counted).get(this.random.nextInt(this.counted.size())));
+			} else if (source.startsWith("trait_")) {
+				if (this.random.nextBoolean()) {
+					into.addProperty("trait", TRAITS.get(this.random.nextInt(TRAITS.size())));
+				}
 			} else if (NEARBY.contains(source)) {
 				into.addProperty("radius", 1 + this.random.nextInt(8));
 			}
@@ -522,6 +556,13 @@ public final class TraitFuzz {
 		private Effect json(String key, String value) {
 			this.json.add(key, JsonParser.parseString(value));
 			return this;
+		}
+
+		private void damageChange() {
+			level("multiply", 0, 3).maybe(() -> level("add", -3, 3)).maybe(() -> level("max", 0, 9));
+			if (this.on.equals(EnumSet.of(On.HURT))) {
+				maybe(() -> pick("damage_type", "#minecraft:is_fire"));
+			}
 		}
 
 		private void shareOrAmount() {

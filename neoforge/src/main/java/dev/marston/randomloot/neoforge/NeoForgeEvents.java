@@ -34,8 +34,9 @@ import java.util.Map;
  * event and makes one call to {@link GameHooks}, whose javadoc says what that hook has
  * to be handed. No handler decides anything.
  *
- * <p>Four hooks are not events and are wired elsewhere: AFTER_USE_ITEM by
- * {@code mixin/ServerPlayerGameModeMixin}, ENCHANT_GATE by the {@code supportsEnchantment}
+ * <p>Six hooks are not events and are wired elsewhere: AFTER_USE_ITEM by
+ * {@code mixin/ServerPlayerGameModeMixin}, BLOCK_DROPS and ENTITY_DROPS by
+ * {@code mixin/BlockMixin} and {@code mixin/EntityDropsMixin}, ENCHANT_GATE by the {@code supportsEnchantment}
  * overrides on {@link NeoForgeLootItem} and {@link NeoForgeLootArmorItem}, and
  * LOOT_INJECTION by {@code CaseLootModifier} with its two files in
  * {@code data/randomloot/loot_modifiers/}.

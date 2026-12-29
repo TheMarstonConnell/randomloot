@@ -62,6 +62,8 @@ public final class TraitDeclaration {
 	final Set<ToolType> fits;
 	final Set<Group> groups;
 	final Set<String> excludes;
+	/** The traits its effects ask about. */
+	final Set<String> mentions;
 	final boolean levels;
 	final int minLevel;
 	final int maxLevel;
@@ -145,6 +147,7 @@ public final class TraitDeclaration {
 		this.weight = fields.whole("weight", DEFAULT_WEIGHT, 0);
 		fields.steps = this.maxLevel - this.minLevel;
 		this.effects = readEffects(fields);
+		this.mentions = Set.copyOf(fields.mentioned);
 		fields.finish();
 
 		this.rightClick = check().effects().stream().anyMatch(effect -> effect.answers(UseModifier.class));

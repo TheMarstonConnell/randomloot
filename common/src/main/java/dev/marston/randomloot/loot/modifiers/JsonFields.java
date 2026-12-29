@@ -51,6 +51,8 @@ final class JsonFields {
 	/** The trait's counters: the ones an effect counts, and where each one is read. */
 	Set<String> counted = new HashSet<>();
 	Map<String, String> countersRead = new HashMap<>();
+	/** Every other trait the definition asks about, by tag. */
+	Set<String> mentioned = new HashSet<>();
 	/** The events of the group this effect is in, or null. */
 	@Nullable
 	Set<TraitEvent.On> group;
@@ -75,6 +77,7 @@ final class JsonFields {
 		child.live = this.live;
 		child.counted = this.counted;
 		child.countersRead = this.countersRead;
+		child.mentioned = this.mentioned;
 		child.depth = this.depth + 1;
 		if (child.depth > MAX_DEPTH) {
 			throw new JsonParseException(at(name) + " is nested too deeply");
@@ -158,6 +161,16 @@ final class JsonFields {
 
 	private static LevelValue capped(LevelValue value) {
 		return value.isLive() ? value.within(-MAX_REACH, MAX_REACH) : value;
+	}
+
+	/** The tag of another trait. It may come from a pack that is not there. */
+	String trait(String key) {
+		String tag = ModifierRegistry.tagOf(decode(key, Codec.STRING));
+		if (Identifier.tryParse(tag) == null) {
+			throw new JsonParseException(at(key) + " should be a trait such as veiny or mypack:frostbite, not " + tag);
+		}
+		this.mentioned.add(tag);
+		return tag;
 	}
 
 	/** The name of a counter. */

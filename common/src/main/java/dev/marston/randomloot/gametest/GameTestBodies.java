@@ -1,5 +1,8 @@
 package dev.marston.randomloot.gametest;
 
+import net.minecraft.world.entity.Mob;
+import java.util.function.Supplier;
+import java.util.HashMap;
 import net.minecraft.world.entity.Entity;
 import java.util.stream.Collectors;
 import java.util.function.Function;
@@ -2271,6 +2274,12 @@ public final class GameTestBodies {
 		LivingEntity zombie = helper.spawn(EntityTypes.ZOMBIE, new BlockPos(1, 2, 1));
 		helper.hurt(zombie, zombie.damageSources().generic(), 1000.0f);
 
+		// BLOCK_DROPS. The zombie's death was ENTITY_DROPS.
+		BlockPos dirt = new BlockPos(0, 1, 2);
+		helper.setBlock(dirt, Blocks.DIRT);
+		player.gameMode.changeGameModeForPlayer(GameType.SURVIVAL);
+		player.gameMode.destroyBlock(helper.absolutePos(dirt));
+
 		// BREAK_SPEED
 		player.getDestroySpeed(Blocks.STONE.defaultBlockState());
 
@@ -2655,6 +2664,11 @@ public final class GameTestBodies {
 					TraitDispatch.holderEvent(player, on, player.damageSources().mobAttack(cow), 3.0f);
 				}
 
+				helper.assertTrue(ArmorDispatcher.onLivingDamagePre(cow, player.damageSources().playerAttack(player), 4.0f) == 4.0f,
+						made);
+				List<ItemStack> drops = List.of(new ItemStack(Items.COAL), new ItemStack(Items.LEATHER));
+				helper.assertTrue(TraitDispatch.blockDrops(Blocks.COAL_ORE.defaultBlockState(), floor, player, tool, drops) == drops
+						&& TraitDispatch.killDrops(cow, player.damageSources().playerAttack(player), drops) == drops, made);
 				helper.assertTrue(damage == 4.0f, "damage became " + damage + ": " + made);
 				// The hit and the block cost a point each whatever the traits are.
 				helper.assertTrue(tool.getDamageValue() == 2 && armor.getDamageValue() == 0, "durability: " + made);
@@ -3070,6 +3084,143 @@ public final class GameTestBodies {
 					"a chestplate in the hand is not in use");
 		});
 		helper.succeed();
+	}
+
+	/** Conditions on other traits, and a bonus for a set that comes once however many pieces there are. */
+	public static void traitsKnowEachOther(GameTestHelper helper) {
+		withPack(helper, writePack("set/randomloot/trait/wolf.json", """
+				{ "name": "Wolf", "description": "x", "fits": ["#any"], "levels": { "max": 3 },
+				  "effects": [
+				    { "type": "count", "on": "jump", "counter": "each" },
+				    { "type": "count", "on": ["jump", "hurt"], "counter": "set",
+				      "when": ["first_of_set", { "from": "trait_pieces", "at_least": 3 }] },
+				    { "type": "count", "on": "jump", "counter": "levels", "add": { "from": "trait_levels" } }] }
+				""", "set/randomloot/trait/friend.json", """
+				{ "name": "Friend", "description": "x", "fits": ["#any"],
+				  "effects": [{ "type": "count", "on": "hit", "counter": "with", "when": { "has_trait": "set:wolf" },
+				                "add": { "from": "trait_level", "trait": "set:wolf" } }] }
+				"""), () -> {
+			enablePvp(helper);
+			ServerPlayer player = mockVulnerablePlayer(helper);
+			ItemStack sword = newTool(ToolType.SWORD, "set:wolf");
+			ItemStack chest = newArmor(ToolType.CHESTPLATE, "set:wolf", "set:wolf");
+			ItemStack boots = newArmor(ToolType.BOOTS, "set:wolf");
+			player.setItemInHand(InteractionHand.MAIN_HAND, sword);
+			player.setItemSlot(EquipmentSlot.CHEST, chest);
+			player.jumpFromGround();
+			helper.assertTrue(counter(chest, "set:wolf", "set") + counter(sword, "set:wolf", "set") == 0, "two are no set");
+			helper.assertTrue(counter(chest, "set:wolf", "levels") == 3, "levels 1 and 2");
+			player.setItemSlot(EquipmentSlot.FEET, boots);
+			player.jumpFromGround();
+			Supplier<Integer> sets = () -> Stream.of(sword, chest, boots).mapToInt(gear -> counter(gear, "set:wolf", "set")).sum();
+			helper.assertTrue(sets.get() == 1, "once for the three: " + sets.get());
+			helper.assertTrue(counter(boots, "set:wolf", "each") == 1 && counter(chest, "set:wolf", "each") == 2,
+					"without the condition each piece answers");
+			// The sword is first, but only armor hears of this.
+			freshHit(helper, player, player.damageSources().generic(), 4.0f);
+			helper.assertTrue(sets.get() == 2, "once for the hit: " + sets.get());
+
+			LivingEntity cow = helper.spawn(EntityTypes.COW, new BlockPos(1, 2, 1));
+			ItemStack alone = newTool(ToolType.SWORD, "set:friend");
+			ItemStack both = newTool(ToolType.SWORD, "set:friend", "set:wolf", "set:wolf");
+			TraitDispatch.hit(alone, cow, player);
+			TraitDispatch.hit(both, cow, player);
+			helper.assertTrue(counter(alone, "set:friend", "with") == 0 && counter(both, "set:friend", "with") == 2,
+					"only next to the other trait, by its level");
+			player.discard();
+		});
+		helper.succeed();
+	}
+
+	/** The damage of the hit itself, dealt and taken, and what must stay out of it. */
+	public static void damageChanges(GameTestHelper helper) {
+		withPack(helper, writePack("dmg/randomloot/trait/heavy.json", """
+				{ "name": "Heavy", "description": "x", "fits": ["#weapons"],
+				  "effects": [{ "type": "change_damage", "on": "hit", "multiply": 3, "add": 1 },
+				              { "type": "bonus_damage", "on": "hit", "amount": 2 }] }
+				""", "dmg/randomloot/trait/capped.json", """
+				{ "name": "Capped", "description": "x", "fits": ["#armor"],
+				  "effects": [{ "type": "change_damage", "on": "hurt", "max": 2 }] }
+				"""), () -> {
+			enablePvp(helper);
+			ItemStack heavy = newTool(ToolType.SWORD, "dmg:heavy");
+			ServerPlayer player = survivalPlayerHolding(helper, heavy);
+			ServerPlayer victim = mockVulnerablePlayer(helper);
+			freshHit(helper, victim, player.damageSources().playerAttack(player), 4.0f);
+			helper.assertTrue(victim.getHealth() == victim.getMaxHealth() - 13, "3 * 4 + 1, health is " + victim.getHealth());
+			freshHit(helper, victim, player.damageSources().thorns(player), 4.0f);
+			helper.assertTrue(victim.getHealth() == victim.getMaxHealth() - 4, "thorns are no hit with the sword");
+
+			LivingEntity cow = helper.spawn(EntityTypes.COW, new BlockPos(1, 2, 1));
+			TraitDispatch.hit(heavy, cow, player);
+			helper.assertTrue(cow.getHealth() == cow.getMaxHealth() - 2, "bonus damage stays as it is: " + cow.getHealth());
+
+			victim.setItemSlot(EquipmentSlot.CHEST, newArmor(ToolType.CHESTPLATE, "dmg:capped"));
+			freshHit(helper, victim, victim.damageSources().generic(), 15.0f);
+			helper.assertTrue(victim.getHealth() == victim.getMaxHealth() - 2, "no more than 2: " + victim.getHealth());
+			freshHit(helper, victim, victim.damageSources().genericKill(), Float.MAX_VALUE);
+			helper.assertFalse(victim.isAlive(), "/kill gets through");
+			player.discard();
+			victim.discard();
+		});
+		helper.succeed();
+	}
+
+	/** Drops of blocks and entities, through the game's own breaking and dying. */
+	public static void dropsChange(GameTestHelper helper) {
+		withPack(helper, writePack("drop/randomloot/trait/dig.json", """
+				{ "name": "Dig", "description": "x", "fits": ["#any"],
+				  "effects": [{ "type": "multiply_drops", "on": "block_break", "times": 3, "except": "minecraft:cobblestone" },
+				              { "type": "replace_drops", "on": "block_break", "smelted": true },
+				              { "type": "add_drops", "on": "block_break", "item": "minecraft:stick", "every": 2 }] }
+				""", "drop/randomloot/trait/hunt.json", """
+				{ "name": "Hunt", "description": "x", "fits": ["#any"],
+				  "effects": [{ "type": "multiply_drops", "on": "kill", "times": 0 },
+				              { "type": "add_drops", "on": "kill", "item": "minecraft:diamond_sword", "count": 2 },
+				              { "type": "multiply_drops", "on": "kill", "times": 2 }] }
+				"""), () -> {
+			ItemStack pick = newTool(ToolType.PICKAXE, "drop:dig");
+			ServerPlayer player = survivalPlayerHolding(helper, pick);
+			BlockPos spot = new BlockPos(1, 2, 1);
+			player.setPos(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(1, 5, 1))));
+
+			helper.setBlock(spot, Blocks.COAL_ORE);
+			player.gameMode.destroyBlock(helper.absolutePos(spot));
+			assertDrops(helper, spot, Map.of(Items.COAL, 3));
+			helper.setBlock(spot, Blocks.STONE);
+			player.gameMode.destroyBlock(helper.absolutePos(spot));
+			assertDrops(helper, spot, Map.of(Items.STONE, 1, Items.STICK, 1));
+
+			helper.setBlock(spot, Blocks.SHULKER_BOX);
+			ShulkerBoxBlockEntity box = helper.getBlockEntity(spot, ShulkerBoxBlockEntity.class);
+			box.setItem(0, new ItemStack(Items.DIAMOND, 5));
+			player.gameMode.destroyBlock(helper.absolutePos(spot));
+			assertDrops(helper, spot, Map.of(Items.SHULKER_BOX, 1));
+
+			player.setItemInHand(InteractionHand.MAIN_HAND, newTool(ToolType.SWORD, "drop:hunt"));
+			Mob zombie = helper.spawn(EntityTypes.ZOMBIE, spot);
+			for (EquipmentSlot slot : EquipmentSlot.VALUES) {
+				zombie.setItemSlot(slot, ItemStack.EMPTY);
+			}
+			zombie.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+			zombie.setGuaranteedDrop(EquipmentSlot.HEAD);
+			helper.hurt(zombie, player.damageSources().playerAttack(player), 1000.0f);
+			// The sword is worked on by the effect after it; the helmet it wore is not loot.
+			assertDrops(helper, spot, Map.of(Items.DIAMOND_SWORD, 4, Items.IRON_HELMET, 1));
+			player.discard();
+		});
+		helper.succeed();
+	}
+
+	/** Checks the items lying around {@code spot}, and takes them away. */
+	private static void assertDrops(GameTestHelper helper, BlockPos spot, Map<Item, Integer> expected) {
+		Map<Item, Integer> found = new HashMap<>();
+		for (ItemEntity item : helper.getLevel().getEntitiesOfClass(ItemEntity.class,
+				new AABB(helper.absolutePos(spot)).inflate(2))) {
+			found.merge(item.getItem().getItem(), item.getItem().getCount(), Integer::sum);
+			item.discard();
+		}
+		helper.assertTrue(found.equals(expected), "should drop " + expected + ", not " + found);
 	}
 
 	/** Conditions on a right-click, and one that replaces the crouch a vein needs by default. */

@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.ToDoubleFunction;
+import java.util.function.ToIntBiFunction;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
@@ -57,7 +58,9 @@ final class LiveValue implements LevelValue {
 		NEARBY_MONSTERS(null),
 		NEARBY_PLAYERS(null),
 		NEARBY_ENTITIES(null),
-		COUNTER(null);
+		COUNTER(null),
+		TRAIT_PIECES(null),
+		TRAIT_LEVELS(null);
 
 		private final ToDoubleFunction<Moment> reader;
 		/** The events that have it; empty for all. */
@@ -110,8 +113,23 @@ final class LiveValue implements LevelValue {
 			f.countersRead.putIfAbsent(name, f.at("counter"));
 			yield m -> Counters.get(m.event().gear(), m.trait().tagName(), name, m.event().level().getGameTime());
 		}
+		case TRAIT_LEVEL -> {
+			if (!f.has("trait")) {
+				yield source.reader;
+			}
+			String trait = f.trait("trait");
+			yield m -> TraitSets.level(m.event().gear(), trait);
+		}
+		case TRAIT_PIECES -> ofSet(f, TraitSets::pieces);
+		case TRAIT_LEVELS -> ofSet(f, TraitSets::levels);
 		default -> source.reader;
 		};
+	}
+
+	/** A number about everything the holder has in use with {@code trait}, or with this trait. */
+	private static ToDoubleFunction<Moment> ofSet(JsonFields f, ToIntBiFunction<LivingEntity, String> reader) {
+		String trait = f.has("trait") ? f.trait("trait") : null;
+		return m -> reader.applyAsInt(holder(m), trait == null ? m.trait().tagName() : trait);
 	}
 
 	@Override

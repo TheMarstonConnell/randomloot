@@ -23,13 +23,8 @@ public class SmeltDrops extends TraitEffect implements BlockBreakModifier {
 			}
 
 			ItemStack stack = i.getItem();
-			SingleRecipeInput input = new SingleRecipeInput(stack);
-			level.recipeAccess().getRecipeFor(RecipeType.SMELTING, input, level).ifPresent(holder -> {
-				ItemStack result = holder.value().assemble(input);
-				if (result.isEmpty()) {
-					return;
-				}
-
+			ItemStack result = smelted(level, stack);
+			if (!result.isEmpty()) {
 				// The recipe result is for ONE input item, but a drop is often a
 				// stack (2-5 raw copper, Fortune), so smelt the whole stack rather
 				// than replacing it with a single result.
@@ -51,8 +46,15 @@ public class SmeltDrops extends TraitEffect implements BlockBreakModifier {
 					k.setDeltaMovement(motion);
 					remaining -= count;
 				}
-			});
+			}
 		});
+	}
+
+	/** What one of {@code stack} smelts into, or empty. */
+	static ItemStack smelted(ServerLevel level, ItemStack stack) {
+		SingleRecipeInput input = new SingleRecipeInput(stack);
+		return level.recipeAccess().getRecipeFor(RecipeType.SMELTING, input, level)
+				.map(holder -> holder.value().assemble(input)).orElse(ItemStack.EMPTY);
 	}
 
 }

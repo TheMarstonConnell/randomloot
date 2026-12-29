@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * Reports the result of every server-side item use and block use, so a right-click
  * trait that deferred to the off-hand item learns whether that item actually did anything.
  * NeoForge's RightClickItem event fires before the use and cannot see its result,
- * so this is the one hook the mod wires by mixin here; Fabric carries the same one.
+ * so it is wired by mixin; Fabric carries the same one.
  */
 @Mixin(ServerPlayerGameMode.class)
 public abstract class ServerPlayerGameModeMixin {
