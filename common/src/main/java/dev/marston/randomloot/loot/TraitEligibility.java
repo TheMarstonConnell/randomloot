@@ -102,13 +102,26 @@ public final class TraitEligibility {
 				LootUtils.isRolling(gear), true);
 	}
 
+	/**
+	 * The {@link Verdict#DISABLED} part of the rule alone: whether this side's config has
+	 * the trait on. On a client that is the client's own file, not the server's.
+	 */
+	public static boolean enabled(String traitTag) {
+		return Config.traitEnabled(traitTag);
+	}
+
+	/** The {@link Verdict#WRONG_TYPE} part of the rule alone: whether the trait works on this gear type. */
+	public static boolean fits(ToolType type, Modifier trait) {
+		return trait.forTool(type);
+	}
+
 	/** Whether {@code trait} may be added to the gear described by {@code ctx}. */
 	public static Result check(GearContext ctx, Modifier trait) {
 		// The refusals that need no look at the traits already on the gear, in order.
 		Verdict early = !ctx.gear() ? Verdict.NOT_GEAR
 				: ctx.rolling() ? Verdict.ROLLING
-				: !Config.traitEnabled(trait.tagName()) ? Verdict.DISABLED
-				: !trait.forTool(ctx.type()) ? Verdict.WRONG_TYPE
+				: !enabled(trait.tagName()) ? Verdict.DISABLED
+				: !fits(ctx.type(), trait) ? Verdict.WRONG_TYPE
 				: trait instanceof BiomeRestrictedModifier restricted
 						&& !restricted.canSpawnInBiome(ctx.biomeKey(), ctx.temperature(), ctx.dimension())
 								? Verdict.WRONG_BIOME
