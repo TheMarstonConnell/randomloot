@@ -3170,7 +3170,7 @@ public final class GameTestBodies {
 				              { "type": "bonus_damage", "on": "hit", "amount": 2 }] }
 				""", "dmg/randomloot/trait/capped.json", """
 				{ "name": "Capped", "description": "x", "fits": ["#armor"],
-				  "effects": [{ "type": "change_damage", "on": "hurt", "max": 2 }] }
+				  "effects": [{ "type": "change_damage", "on": "hurt", "max": 2, "cooldown": 100 }] }
 				"""), () -> {
 			enablePvp(helper);
 			ItemStack heavy = newTool(ToolType.SWORD, "dmg:heavy");
@@ -3186,6 +3186,8 @@ public final class GameTestBodies {
 			helper.assertTrue(cow.getHealth() == cow.getMaxHealth() - 2, "bonus damage stays as it is: " + cow.getHealth());
 
 			victim.setItemSlot(EquipmentSlot.CHEST, newArmor(ToolType.CHESTPLATE, "dmg:capped"));
+			freshHit(helper, victim, victim.damageSources().generic(), 0.5f);
+			// Had the small hit, which it leaves alone, started the cooldown, this would be worse.
 			freshHit(helper, victim, victim.damageSources().generic(), 15.0f);
 			helper.assertTrue(victim.getHealth() == victim.getMaxHealth() - 2, "no more than 2: " + victim.getHealth());
 			freshHit(helper, victim, victim.damageSources().genericKill(), Float.MAX_VALUE);
@@ -3208,6 +3210,11 @@ public final class GameTestBodies {
 				  "effects": [{ "type": "multiply_drops", "on": "kill", "times": 0 },
 				              { "type": "add_drops", "on": "kill", "item": "minecraft:diamond_sword", "count": 2 },
 				              { "type": "multiply_drops", "on": "kill", "times": 2 }] }
+				""", "drop/randomloot/trait/flood.json", """
+				{ "name": "Flood", "description": "x", "fits": ["#any"],
+				  "effects": [{ "type": "multiply_drops", "on": "kill", "times": 64 },
+				              { "type": "multiply_drops", "on": "kill", "times": 64 },
+				              { "type": "multiply_drops", "on": "kill", "times": 64 }] }
 				"""), () -> {
 			ItemStack pick = newTool(ToolType.PICKAXE, "drop:dig");
 			ServerPlayer player = survivalPlayerHolding(helper, pick);
@@ -3237,6 +3244,12 @@ public final class GameTestBodies {
 			helper.hurt(zombie, player.damageSources().playerAttack(player), 1000.0f);
 			// The sword is worked on by the effect after it; the helmet it wore is not loot.
 			assertDrops(helper, spot, Map.of(Items.DIAMOND_SWORD, 4, Items.IRON_HELMET, 1));
+
+			player.setItemInHand(InteractionHand.MAIN_HAND, newTool(ToolType.SWORD, "drop:flood"));
+			LivingEntity cow = helper.spawn(EntityTypes.COW, spot);
+			int flood = TraitDispatch.killDrops(cow, player.damageSources().playerAttack(player),
+					List.of(new ItemStack(Items.DIAMOND_SWORD))).size();
+			helper.assertTrue(flood == 64, "only the first of the three has room: " + flood);
 			player.discard();
 		});
 		helper.succeed();

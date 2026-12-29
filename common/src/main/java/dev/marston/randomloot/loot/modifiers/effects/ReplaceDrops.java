@@ -24,7 +24,7 @@ public class ReplaceDrops extends ChangeDrops {
 	@Nullable
 	List<ItemStack> change(TraitEvent event, ItemStack drop) {
 		if (this.with != null) {
-			return DropsModifier.stacksOf(new ItemStack(this.with), drop.getCount());
+			return drop.is(this.with) ? null : DropsModifier.stacksOf(new ItemStack(this.with), drop.getCount());
 		}
 		ItemStack smelted = SmeltDrops.smelted(event.serverLevel(), drop);
 		return smelted.isEmpty() ? null

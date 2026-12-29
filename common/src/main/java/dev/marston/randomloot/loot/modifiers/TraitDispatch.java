@@ -265,10 +265,17 @@ public final class TraitDispatch {
 		if (LootUtils.isRolling(event.gear())) {
 			return drops;
 		}
+		// Each effect works on what the last one made, so a few of them could make millions.
+		// One that goes too far is ignored as a whole: cutting its result short could lose
+		// something that was there before.
+		int most = DropsModifier.MAX_STACKS * (drops.size() + 1);
 		for (Hook<DropsModifier> hook : hooks(traitsOf(event.gear()), DropsModifier.class)) {
 			if (hook.allowed(event)) {
 				List<ItemStack> incoming = drops;
-				drops = hook.call(event, effect -> effect.changeDrops(event, incoming));
+				List<ItemStack> changed = hook.call(event, effect -> effect.changeDrops(event, incoming));
+				if (changed.size() <= most) {
+					drops = changed;
+				}
 				hook.ran(event);
 			}
 		}

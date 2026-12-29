@@ -60,8 +60,11 @@ public class ChangeDamage extends TraitEffect implements HitDamageModifier, Wear
 	}
 
 	private float change(float damage) {
-		double changed = (double) Math.min(damage, Float.MAX_VALUE) * at(this.multiply) + at(this.add);
-		acted();
-		return (float) Math.clamp(changed, 0.0, Math.max(0.0f, at(this.max)));
+		double wanted = (double) Math.min(damage, Float.MAX_VALUE) * at(this.multiply) + at(this.add);
+		float changed = (float) Math.clamp(wanted, 0.0, Math.max(0.0f, at(this.max)));
+		if (changed != damage) {
+			acted();
+		}
+		return changed;
 	}
 }

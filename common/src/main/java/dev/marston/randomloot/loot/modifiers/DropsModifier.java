@@ -6,7 +6,7 @@ import net.minecraft.world.item.ItemStack;
 
 /** Changes what a block the gear broke, or an entity it killed, is about to drop. */
 public interface DropsModifier {
-	/** The most stacks one drop can become. */
+	/** The most stacks one effect can make of one drop. {@link TraitDispatch} limits all effects together. */
 	int MAX_STACKS = 64;
 
 	/** Returns the drops to use instead. {@code drops} is not to be changed. */

@@ -397,7 +397,7 @@ These change the damage or the drops themselves. They need an `on`, take the [co
 - **Order:** drops go through the effects one after another, so an item that one adds is changed by the next.
 - **Placed blocks count too.** Multiplying a block that drops itself lets players copy it, which is why the example leaves out the ore that Silk Touch drops.
 - **Left alone:** items with data of their own, such as a full shulker box or an enchanted bow, and whatever a mob or player wore or carried.
-- **Limit:** one drop becomes at most 64 stacks.
+- **Limit:** one effect makes at most 64 stacks of one drop. All of the gear's effects together make at most 64 for each stack the block or mob dropped, plus 64 more, and one that would go over that changes nothing.
 
 ### Effects with their own event
 
