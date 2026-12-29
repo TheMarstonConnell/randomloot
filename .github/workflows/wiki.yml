@@ -1,5 +1,5 @@
 # Regenerates the wiki markdown (MODIFIERS.md, CONFIG.md, PROGRESSION.md,
-# NAMES.md, LOOT.md, BIOMES.md) from the mod's registries and loaded recipes on
+# NAMES.md, LOOT.md, BIOMES.md, TRAIT_BLOCKS.md) from the mod's registries and loaded recipes on
 # every push to a PR. Wiki generation is the wiki_generates gametest, which
 # writes the files when RL_PROD=false, so running the headless GameTestServer
 # produces them. If they differ from what's checked in, the diff is committed
@@ -51,7 +51,7 @@ jobs:
 
       - name: Commit and push if changed
         run: |
-          DOCS='MODIFIERS.md CONFIG.md PROGRESSION.md NAMES.md LOOT.md BIOMES.md'
+          DOCS='MODIFIERS.md CONFIG.md PROGRESSION.md NAMES.md LOOT.md BIOMES.md TRAIT_BLOCKS.md'
           if git diff --quiet -- $DOCS; then
             echo "Wiki is up to date."
             exit 0

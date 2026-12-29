@@ -24,6 +24,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestion;
 
 import org.apache.commons.io.FileUtils;
+import dev.marston.randomloot.loot.modifiers.TraitBlocks;
 import dev.marston.randomloot.loot.modifiers.TraitLoader;
 import dev.marston.randomloot.Config;
 import dev.marston.randomloot.GenWiki;
@@ -3113,6 +3114,16 @@ public final class GameTestBodies {
 			helper.assertTrue(storedTrait(spare, "do:diary").getCompoundOrEmpty("counters").isEmpty(),
 					"a chestplate in the hand is not in use");
 		});
+		helper.succeed();
+	}
+
+	/** Every example of TRAIT_BLOCKS.md is one a player can copy. */
+	public static void traitBlocksLoad(GameTestHelper helper) {
+		Map<String, String> examples = TraitBlocks.examples();
+		String[] files = examples.entrySet().stream()
+				.flatMap(e -> Stream.of("blocks/randomloot/trait/" + e.getKey() + ".json", e.getValue())).toArray(String[]::new);
+		withPack(helper, writePack(files), () -> examples.forEach((name, example) -> helper.assertTrue(
+				ModifierRegistry.getModifier("blocks:" + name) != null, "does not load, see the log: " + example)));
 		helper.succeed();
 	}
 

@@ -10,6 +10,7 @@ import dev.marston.randomloot.loot.LootUtils;
 import dev.marston.randomloot.loot.ToolType;
 import dev.marston.randomloot.loot.modifiers.Modifier;
 import dev.marston.randomloot.loot.modifiers.ModifierRegistry;
+import dev.marston.randomloot.loot.modifiers.TraitBlocks;
 import dev.marston.randomloot.loot.modifiers.TraitDeclaration.Group;
 import dev.marston.randomloot.recipes.TraitAdditionRecipe;
 import net.minecraft.resources.Identifier;
@@ -23,7 +24,7 @@ import java.util.stream.Collectors;
 
 /**
  * Wiki generation: the repo's player docs (MODIFIERS.md, CONFIG.md, PROGRESSION.md,
- * NAMES.md, LOOT.md, BIOMES.md) and the trait entries of lang/en_us.json, rendered from
+ * NAMES.md, LOOT.md, BIOMES.md, TRAIT_BLOCKS.md) and the trait entries of lang/en_us.json, rendered from
  * what the game itself holds - the trait registry, the config settings, {@link GearStats}
  * and the recipes a server has loaded.
  *
@@ -557,7 +558,7 @@ public final class GenWiki {
     }
 
     /**
-     * The six docs as text, by file name, in the order they are written. Touches no file.
+     * The seven docs as text, by file name, in the order they are written. Touches no file.
      *
      * @throws IllegalStateException when a trait in MODIFIERS.md has no loaded recipe;
      *                               the message names every such trait
@@ -572,6 +573,7 @@ public final class GenWiki {
         docs.put("NAMES.md", page(GenWiki::writeNames));
         docs.put("LOOT.md", page(wiki::writeLoot));
         docs.put("BIOMES.md", page(GenWiki::writeBiomes));
+        docs.put("TRAIT_BLOCKS.md", TraitBlocks.render(GenWiki::docName));
 
         if (!wiki.withoutRecipe.isEmpty()) {
             throw new IllegalStateException("no trait recipe is loaded for " + wiki.withoutRecipe

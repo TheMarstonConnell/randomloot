@@ -2,6 +2,8 @@
 
 Every trait is a JSON file, the mod's own included. A datapack can add traits, change or remove the mod's, and set how often each one rolls. `/reload` picks up changes, and the server sends its traits to every player.
 
+New to this? [Trait Building Blocks](TRAIT_BLOCKS.md) lists everything a trait can do in plain words, with an example of each.
+
 The mod's own files are the best examples: [`data/randomloot/randomloot/trait/`](common/src/main/resources/data/randomloot/randomloot/trait).
 
 - [A first trait](#a-first-trait)

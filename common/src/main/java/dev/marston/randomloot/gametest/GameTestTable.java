@@ -150,6 +150,7 @@ public final class GameTestTable {
 			row("creative_tab_lists_mod_items", GameTestBodies::creativeTabListsModItems),
 			// Also what writes the docs, in a run started with RL_PROD=false (see GenWiki).
 			row("wiki_generates", GameTestBodies::wikiGenerates),
+			row("trait_blocks_load", GameTestBodies::traitBlocksLoad),
 			row("wiki_needs_every_trait_recipe", GameTestBodies::wikiNeedsEveryTraitRecipe));
 
 	/** Every shared gametest, in the order the loaders register them. */
