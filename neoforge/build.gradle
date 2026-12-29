@@ -47,6 +47,9 @@ neoForge {
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
 dependencies {
+    // Only for @REIPluginCommon, which the loader-neutral REI artifacts do not carry.
+    compileOnly("me.shedaniel:RoughlyEnoughItems-neoforge:${rei_version}") { transitive = false }
+
     // Unit tests (JUnit 5). Run with `./gradlew :neoforge:test`.
     testImplementation platform("org.junit:junit-bom:5.11.4")
     testImplementation "org.junit.jupiter:junit-jupiter"

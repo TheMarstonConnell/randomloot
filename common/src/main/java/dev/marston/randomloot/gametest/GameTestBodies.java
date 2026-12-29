@@ -12,6 +12,7 @@ import java.util.stream.Stream;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestion;
+import io.netty.buffer.Unpooled;
 
 import org.apache.commons.io.FileUtils;
 import dev.marston.randomloot.loot.modifiers.TraitLoader;
@@ -42,6 +43,7 @@ import dev.marston.randomloot.loot.modifiers.ModifierRegistry;
 import dev.marston.randomloot.platform.GameHook;
 import dev.marston.randomloot.platform.GameHooks;
 import dev.marston.randomloot.recipes.TraitAdditionRecipe;
+import dev.marston.randomloot.recipes.TraitRecipeExample;
 import dev.marston.randomloot.loot.modifiers.TraitDispatch;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
@@ -57,6 +59,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.resources.Identifier;
@@ -1907,6 +1910,69 @@ public final class GameTestBodies {
 		}
 
 		helper.succeed();
+	}
+
+	/**
+	 * What recipe viewers show for every loaded trait recipe is something the smithing
+	 * table does: each example matches its recipe, at the count shown, and turns the gear
+	 * shown into the result shown.
+	 */
+	public static void traitRecipeExamples(GameTestHelper helper) {
+		int recipes = 0;
+		for (var holder : helper.getLevel().recipeAccess().getRecipes()) {
+			if (!(holder.value() instanceof TraitAdditionRecipe recipe)) {
+				continue;
+			}
+			recipes++;
+			String id = holder.id().identifier().toString();
+			String tag = id.substring(id.indexOf("trait_") + "trait_".length());
+			List<TraitRecipeExample> examples = TraitRecipeExample.of(recipe);
+
+			helper.assertTrue(examples.stream().anyMatch(TraitRecipeExample::adds), id + " should show adding");
+			helper.assertTrue(examples.stream().anyMatch(e -> !e.adds()), id + " should show removing");
+
+			for (TraitRecipeExample example : examples) {
+				helper.assertTrue(example.addition().getCount() == (example.adds() ? recipe.additionCount() : 1),
+						id + " shows the wrong cost");
+				helper.assertTrue(LootUtils.hasRawTrait(example.result(), tag) == example.adds()
+						&& LootUtils.hasRawTrait(example.base(), tag) != example.adds(),
+						id + " should show gear without the trait on one side and with it on the other");
+				// Example gear comes from no biome, so only a biome trait may refuse it.
+				boolean biomeTrait = ModifierRegistry.getModifier(tag).foundIn() != null;
+				helper.assertTrue(example.adds() && biomeTrait
+						|| recipe.matches(new SmithingRecipeInput(example.template(), example.base(), example.addition()),
+								helper.getLevel()),
+						id + " shows inputs the recipe does not accept");
+			}
+		}
+		helper.assertTrue(recipes > 0, "trait recipes should be loaded");
+
+		try (Config.Substitution off = Config.traitToggle("critical").substitute(false)) {
+			helper.assertFalse(TraitRecipeExample.of(traitRecipe(helper, "critical")).stream()
+					.anyMatch(TraitRecipeExample::adds), "a disabled trait should not show as addable");
+		}
+
+		// A client's own config must not decide what it shows of the server's recipes.
+		TraitAdditionRecipe critical = traitRecipe(helper, "critical");
+		TraitAdditionRecipe syncedOff;
+		try (Config.Substitution off = Config.traitToggle("critical").substitute(false)) {
+			syncedOff = synced(helper, critical);
+		}
+		helper.assertFalse(TraitRecipeExample.of(syncedOff).stream().anyMatch(TraitRecipeExample::adds),
+				"a trait off on the server should not show as addable on a client that has it on");
+		TraitAdditionRecipe syncedOn = synced(helper, critical);
+		try (Config.Substitution off = Config.traitToggle("critical").substitute(false)) {
+			helper.assertTrue(TraitRecipeExample.of(syncedOn).stream().anyMatch(TraitRecipeExample::adds),
+					"a trait on on the server should show as addable on a client that has it off");
+		}
+		helper.succeed();
+	}
+
+	/** The recipe as a client receives it: written to a packet and read back. */
+	private static TraitAdditionRecipe synced(GameTestHelper helper, TraitAdditionRecipe recipe) {
+		RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess());
+		TraitAdditionRecipe.STREAM_CODEC.encode(buf, recipe);
+		return TraitAdditionRecipe.STREAM_CODEC.decode(buf);
 	}
 
 	/**

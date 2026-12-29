@@ -72,6 +72,10 @@ _Avoid_: modifier list, role sets, prototype (the registry's own instance of a t
 The one operation that puts a trait on a piece of gear or takes one off, and reports what happened: added, leveled, removed, or refused and why. A case roll, a level-up, the smithing table and the admin command all change gear's traits through it.
 _Avoid_: add modifier, apply trait, trait change
 
+**Trait recipe example**:
+One concrete use of a trait's smithing recipe, for a recipe viewer (JEI or REI) to draw: the template, the gear, the addition at what it costs, and the gear that comes out. One module builds the examples from a recipe; each viewer has a plugin that only hands them on and decides nothing about traits.
+_Avoid_: recipe display (vanilla's word, for what the recipe book shows), sample, preview
+
 **Trait dispatch**:
 The one path a game event takes to the traits on a piece of gear: a hit, a broken block, a right-click, a tick, a kill, damage to the wearer. It settles what every trait shares, such as which ones run, in what order, what gets saved and what durability is spent, so a trait only states its own rule.
 _Avoid_: trait loop, event bus, handler

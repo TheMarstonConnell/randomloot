@@ -6,6 +6,7 @@ import dev.marston.randomloot.items.ModItems;
 import dev.marston.randomloot.loot.modifiers.TraitLoader;
 import dev.marston.randomloot.loot.modifiers.TraitSync;
 import dev.marston.randomloot.platform.GameHooks;
+import dev.marston.randomloot.recipes.Recipies;
 import fuzs.forgeconfigapiport.fabric.api.v6.ConfigRegistry;
 import fuzs.forgeconfigapiport.fabric.api.v6.ModConfigEvents;
 import fuzs.forgeconfigapiport.fabric.fml.config.ModConfig;
@@ -19,6 +20,7 @@ import net.fabricmc.fabric.api.item.v1.EnchantmentEvents;
 import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.fabric.api.recipe.v1.sync.RecipeSynchronization;
 import net.fabricmc.fabric.api.resource.v1.DataResourceLoader;
 import net.fabricmc.fabric.api.util.TriState;
 
@@ -40,6 +42,10 @@ public class RandomLootFabric implements ModInitializer {
     public void onInitialize() {
         // Common registration (items, components, criteria, recipe serializers).
         RandomLoot.init();
+
+        // JEI reads recipes the server syncs, and on Fabric it asks for vanilla's serializers only.
+        // (On NeoForge it asks for whole recipe types, which covers ours.)
+        RecipeSynchronization.synchronizeRecipeSerializer(Recipies.TRAIT_ADDITION_RECIPE.get());
 
         // Dispenser behavior; mod init is single-threaded on Fabric so no deferral needed.
         RandomLoot.commonSetup();
