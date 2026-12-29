@@ -52,6 +52,7 @@ import dev.marston.randomloot.platform.GameHooks;
 import dev.marston.randomloot.recipes.TraitAdditionRecipe;
 import dev.marston.randomloot.recipes.TraitRecipeExample;
 import dev.marston.randomloot.loot.modifiers.TraitDispatch;
+import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -2583,10 +2584,10 @@ public final class GameTestBodies {
 				BlockPos floor = resetFuzzArena(helper);
 				player = fuzzPlayer(helper, player, floor.offset(0, 1, 0));
 				other = fuzzPlayer(helper, other, floor.offset(2, 1, 0));
-				FuzzEvent event = null;
+				On event = null;
 				try {
 					for (int i = 0; i < 8; i++) {
-						event = FuzzEvent.values()[random.nextInt(FuzzEvent.values().length)];
+						event = On.values()[random.nextInt(On.values().length)];
 						fuzzEvent(helper, event, gear, player, other, floor);
 						checkFuzzed(helper, gear, player);
 					}
@@ -2707,12 +2708,8 @@ public final class GameTestBodies {
 		return cow;
 	}
 
-	private enum FuzzEvent {
-		HIT, KILL, BLOCK_BREAK, HOLD, HURT, USE, USE_ON_BLOCK
-	}
-
 	/** Sends one event to the gear, if both it and the player are still there. */
-	private static void fuzzEvent(GameTestHelper helper, FuzzEvent event, ItemStack gear, ServerPlayer player,
+	private static void fuzzEvent(GameTestHelper helper, On event, ItemStack gear, ServerPlayer player,
 			ServerPlayer other, BlockPos floor) {
 		ServerLevel level = helper.getLevel();
 		if (!player.isAlive() || gear.isEmpty()) {
@@ -2729,7 +2726,7 @@ public final class GameTestBodies {
 		switch (event) {
 		case HIT, KILL -> {
 			LivingEntity mob = fuzzMob(helper, floor.offset(1, 1, 0));
-			if (event == FuzzEvent.KILL) {
+			if (event == On.KILL) {
 				mob.setHealth(0.1f);
 			}
 			player.attack(mob);
