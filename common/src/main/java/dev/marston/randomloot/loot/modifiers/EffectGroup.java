@@ -47,20 +47,18 @@ final class EffectGroup extends TraitAction {
 	@Override
 	protected boolean act(TraitEvent event, LivingEntity subject) {
 		if (this.weights != null) {
-			TraitAction picked = pick(event.level().getRandom());
-			return picked != null && picked.allows(event) && picked.perform(event);
+			int index = pick(this.weights, event.level().getRandom());
+			if (index < 0) {
+				return false;
+			}
+			TraitAction picked = this.actions.get(index);
+			return picked.allows(event) && picked.perform(event);
 		}
 		boolean acted = false;
 		for (TraitAction action : this.actions) {
 			acted |= action.allows(event) && action.perform(event);
 		}
 		return acted;
-	}
-
-	@Nullable
-	private TraitAction pick(RandomSource random) {
-		int picked = pick(this.weights, random);
-		return picked < 0 ? null : this.actions.get(picked);
 	}
 
 	/** The index of one of the weights, each as likely as its share of them all, or -1 if all are 0. */
