@@ -103,35 +103,43 @@ interface Check {
 		}
 	}
 
+	/** What a bound asks of a number. */
+	@FunctionalInterface
+	interface Bound {
+		boolean allows(float value, float bound);
+	}
+
+	record Limit(LevelValue bound, Bound kind) {
+	}
+
 	/** A number of the game against one or more bounds. */
 	private static Check compare(JsonFields f) {
 		ToDoubleFunction<Moment> source = LiveValue.source(f);
-		List<Check> bounds = new ArrayList<>();
-		if (f.has("at_least")) {
-			LevelValue bound = f.still("at_least", 0);
-			bounds.add(m -> value(source, m) >= bound.at(m));
-		}
-		if (f.has("at_most")) {
-			LevelValue bound = f.still("at_most", 0);
-			bounds.add(m -> value(source, m) <= bound.at(m));
-		}
-		if (f.has("above")) {
-			LevelValue bound = f.still("above", 0);
-			bounds.add(m -> value(source, m) > bound.at(m));
-		}
-		if (f.has("below")) {
-			LevelValue bound = f.still("below", 0);
-			bounds.add(m -> value(source, m) < bound.at(m));
-		}
-		if (bounds.isEmpty()) {
+		List<Limit> limits = new ArrayList<>();
+		limit(f, "at_least", (value, bound) -> value >= bound, limits);
+		limit(f, "at_most", (value, bound) -> value <= bound, limits);
+		limit(f, "above", (value, bound) -> value > bound, limits);
+		limit(f, "below", (value, bound) -> value < bound, limits);
+		if (limits.isEmpty()) {
 			throw new JsonParseException(f.at("from") + " needs at_least, at_most, above or below next to it");
 		}
-		return serverOnly(m -> all(bounds, m));
+		return serverOnly(m -> {
+			// Asked once, since random answers differently each time. A float, like the bounds:
+			// 0.2 read from the game has to equal 0.2 in a file.
+			float value = (float) source.applyAsDouble(m);
+			for (Limit limit : limits) {
+				if (!limit.kind().allows(value, limit.bound().at(m))) {
+					return false;
+				}
+			}
+			return true;
+		});
 	}
 
-	/** As a float, like the bounds: 0.2 read from the game has to equal 0.2 in a file. */
-	private static float value(ToDoubleFunction<Moment> source, Moment moment) {
-		return (float) source.applyAsDouble(moment);
+	private static void limit(JsonFields f, String key, Bound kind, List<Limit> into) {
+		if (f.has(key)) {
+			into.add(new Limit(f.still(key), kind));
+		}
 	}
 
 	private static boolean all(List<Check> checks, Moment moment) {

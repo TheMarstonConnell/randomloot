@@ -130,7 +130,7 @@ public final class TraitFuzz {
 		fixed("fluctuating_damage", Set.of(On.HIT), Set.of("chaoticSeed"),
 				e -> e.maybe(() -> e.number("max", 0, 1)).maybe(() -> e.number("seconds", 0, 1)));
 		fixed("low_health_bonus", Set.of(On.HIT), Set.of(), e -> e.level("scale", 0, 2));
-		fixed("most_killed_bonus", Set.of(On.HIT, On.KILL), Set.of("killCounts"), e -> e.level("share", 0, 2));
+		fixed("most_killed_bonus", Set.of(On.HIT, On.KILL), Set.of("killCounts"), e -> e.still("share", 0, 2));
 		fixed("owner_bonus", Set.of(On.HIT), Set.of(), Effect::damageAndSpeed);
 		fixed("wear_bonus", Set.of(On.HIT), Set.of(), Effect::damageAndSpeed);
 		fixed("fell_tree", Set.of(On.BLOCK_BREAK), Set.of(),
@@ -421,6 +421,10 @@ public final class TraitFuzz {
 				}
 				effects.add(effect.json);
 			}
+			if (one) {
+				// Not all of them can be 0.
+				effects.get(0).getAsJsonObject().addProperty("weight", 1);
+			}
 			this.json.add("effects", effects);
 		}
 
@@ -448,7 +452,7 @@ public final class TraitFuzz {
 
 		/** A number in any of the three ways to write one that grows with the level. */
 		private Effect level(String key, float min, float max) {
-			if (!this.on.isEmpty() && !key.equals("speed")
+			if (!this.on.isEmpty()
 					&& !(key.equals("cost") && this.json.get("type").getAsString().equals("throw_fireball")) && this.random.nextInt(4) == 0) {
 				JsonObject live = new JsonObject();
 				source(live);
@@ -460,6 +464,11 @@ public final class TraitFuzz {
 				this.numbers.add(key + "_max");
 				return this;
 			}
+			return still(key, min, max);
+		}
+
+		/** The same, for a number that cannot follow the game. */
+		private Effect still(String key, float min, float max) {
 			switch (this.random.nextInt(3)) {
 			case 0 -> this.json.addProperty(key, between(min, max));
 			case 1 -> {
@@ -530,7 +539,7 @@ public final class TraitFuzz {
 		}
 
 		private void damageAndSpeed() {
-			maybe(() -> level("damage", 0, 1)).maybe(() -> level("speed", 0, 1));
+			maybe(() -> level("damage", 0, 1)).maybe(() -> still("speed", 0, 1));
 		}
 	}
 }

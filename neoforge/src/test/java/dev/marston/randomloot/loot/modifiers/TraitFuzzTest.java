@@ -95,6 +95,8 @@ class TraitFuzzTest {
 				{ "type", "'type': 'heal', 'on': 'jump', 'amount': { 'from': 'damage' }" },
 				{ "type", "'type': 'heal', 'on': 'hold', 'amount': 1, 'when': { 'from': 'target_health', 'below': 5 }" },
 				{ "type", "'type': 'stat_boost', 'share': { 'from': 'health' }" },
+				{ "share", "'type': 'most_killed_bonus', 'share': { 'from': 'health' }" },
+				{ "effects", "'type': 'pick_one', 'on': 'hit', 'effects': [{ 'type': 'slam', 'weight': 0 }]" },
 				{ "speed", "'type': 'wear_bonus', 'speed': { 'from': 'health' }" },
 				{ "when", "'type': 'heal', 'on': 'hit', 'amount': 1, 'when': { 'not': 'day', 'chance': 1 }" },
 				{ "when.any_of[1]", "'type': 'heal', 'on': 'hit', 'amount': 1, 'when': { 'any_of': ['day', 'noon'] }" },

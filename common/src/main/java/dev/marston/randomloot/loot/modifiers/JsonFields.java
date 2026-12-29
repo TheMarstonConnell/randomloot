@@ -131,16 +131,32 @@ final class JsonFields {
 	}
 
 	/** A number that depends on the level alone, for where nothing else is known. */
+	LevelValue still(String key) {
+		refuseLive(key);
+		return level(key);
+	}
+
 	LevelValue still(String key, float fallback) {
+		refuseLive(key);
+		return level(key, fallback);
+	}
+
+	private void refuseLive(String key) {
 		if (isLive(key)) {
 			throw new JsonParseException(at(key) + " cannot follow something in the game here");
 		}
-		return level(key, fallback);
 	}
 
 	/** A number of blocks. One that follows the game is kept from reaching too far. */
 	LevelValue reach(String key) {
-		LevelValue value = level(key);
+		return capped(level(key));
+	}
+
+	LevelValue reach(String key, float fallback) {
+		return capped(level(key, fallback));
+	}
+
+	private static LevelValue capped(LevelValue value) {
 		return value.isLive() ? value.within(-MAX_REACH, MAX_REACH) : value;
 	}
 

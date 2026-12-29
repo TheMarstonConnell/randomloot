@@ -137,7 +137,7 @@ These four take only the three forms above, not another `from`.
 | `damage` | With `hit`, `hurt` and `shield_block`: the damage dealt, about to be taken, or blocked. |
 | `target_health`, `target_max_health`, `target_missing_health`, `target_health_share`, `target_armor`, `target_distance` | The same for the other entity, or how far away it is. With `hit`, `kill`, `hurt` and `shield_block`. |
 
-A number stops at 0 where a negative one makes no sense, a chance stays from 0 to 1, and a radius or distance stops at 64 blocks. `stat_boost`, `unbreaking`, every `speed` and the `cost` of `throw_fireball` cannot follow the game.
+A number stops at 0 where a negative one makes no sense, a chance stays from 0 to 1, and a radius or distance stops at 64 blocks. `stat_boost`, `unbreaking`, `most_killed_bonus`, every `speed` and the `cost` of `throw_fireball` cannot follow the game.
 
 ### Placeholders
 
@@ -321,7 +321,7 @@ Effects run in the order they are listed, so the hit deals its damage before the
 
 #### Groups
 
-`run_all` does all its effects behind one set of conditions, so they share one roll of the chance. `pick_one` does one of them at random; give each a `weight` (default 1) to make some more likely.
+`run_all` does all its effects behind one set of conditions, so they share one roll of the chance. `pick_one` does one of them at random; give each a `weight` (default 1) to make some more likely. At least one has to be above 0.
 
 ```json
 {

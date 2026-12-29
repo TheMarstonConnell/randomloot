@@ -32,6 +32,7 @@ import org.jetbrains.annotations.Nullable;
 
 import dev.marston.randomloot.loot.modifiers.effects.BreakBlocks.Shape;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Locale;
 import net.minecraft.network.chat.Component;
@@ -220,7 +221,8 @@ public final class TraitEffectTypes {
 			return () -> new LowHealthBonus(scale);
 		});
 		type("most_killed_bonus", Set.of(On.HIT, On.KILL), f -> {
-			LevelValue share = f.level("share");
+			// Its tooltip shows the bonus, outside of any event.
+			LevelValue share = f.still("share");
 			return () -> new MostKilledBonus(share);
 		});
 		type("owner_bonus", Set.of(On.HIT), f -> {
@@ -239,8 +241,8 @@ public final class TraitEffectTypes {
 				throw new JsonParseException(f.at("target") + " should be holder, who breaks the blocks");
 			}
 			Shape shape = f.choice("shape", Shape.class);
-			LevelValue size = f.notNegative(sizeOf(shape), f.level(sizeOf(shape), shape == Shape.AREA ? 1 : shape == Shape.TREE ? 32 : 5));
-			LevelValue depth = shape == Shape.AREA ? f.notNegative("depth", f.level("depth", 1)) : LevelValue.constant(1);
+			LevelValue size = f.notNegative(sizeOf(shape), f.reach(sizeOf(shape), shape == Shape.AREA ? 1 : shape == Shape.TREE ? 32 : 5));
+			LevelValue depth = shape == Shape.AREA ? f.notNegative("depth", f.reach("depth", 1)) : LevelValue.constant(1);
 			BlockMatch blocks = f.has("blocks") ? blocks(f, "blocks")
 					: shape == Shape.TREE ? new BlockMatch(tag("minecraft", "logs")) : null;
 			BlockMatch except = blocks(f, "except", List.of());
@@ -470,6 +472,9 @@ public final class TraitEffectTypes {
 					throw new JsonParseException(effect.at("type") + ": " + type + " has an event of its own, so it cannot be in a group");
 				}
 				effects.add(read(effect));
+			}
+			if (one && Arrays.stream(weights).allMatch(weight -> weight == 0)) {
+				throw new JsonParseException(f.at("effects") + " should have at least one weight above 0");
 			}
 			List<EffectDeclaration> declared = List.copyOf(effects);
 			return declare(f, trigger.on(), () -> new EffectGroup(trigger, declared, weights), conditions);

@@ -30,6 +30,14 @@ public final class HolderWatch {
 		SEEN.clear();
 	}
 
+	/** Called once a server tick, to forget players who left. */
+	public static void forgetGone() {
+		SEEN.values().removeIf(seen -> {
+			ServerPlayer player = seen.player().get();
+			return player == null || player.isRemoved();
+		});
+	}
+
 	/** Called once a server tick for every player. */
 	public static void tick(ServerPlayer player) {
 		if (!player.isAlive() || player.isSpectator()) {

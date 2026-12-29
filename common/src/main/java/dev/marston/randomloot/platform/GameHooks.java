@@ -274,6 +274,7 @@ public final class GameHooks {
 		for (ServerPlayer player : List.copyOf(server.getPlayerList().getPlayers())) {
 			HolderWatch.tick(player);
 		}
+		HolderWatch.forgetGone();
 		AttributeBoost.onServerTick();
 		HighlightBlocks.onServerTick();
 	}

@@ -2808,6 +2808,7 @@ public final class GameTestBodies {
 		helper.assertTrue(gear.getDamageValue() >= 0 && gear.getDamageValue() < gear.getMaxDamage(),
 				"durability is " + gear.getDamageValue() + " of " + gear.getMaxDamage());
 		for (Modifier trait : LootUtils.getModifiers(gear)) {
+			trait.effects().forEach(effect -> effect.writeDetailsToLore(helper.getLevel()));
 			CompoundTag saved = trait.toNBT();
 			helper.assertTrue(saved.equals(ModifierRegistry.loadModifier(trait.tagName(), saved).toNBT()),
 					"it does not load as it was saved: " + saved);
@@ -2834,6 +2835,10 @@ public final class GameTestBodies {
 				{ "name": "Rage", "description": "Up to {amount_max}", "fits": ["#weapons"],
 				  "effects": [{ "type": "bonus_damage", "on": "hit",
 				                "amount": { "from": "missing_health", "times": 0.5, "max": 4 } }] }
+				""", "live/randomloot/trait/dice.json", """
+				{ "name": "Dice", "description": "x", "fits": ["#weapons"],
+				  "effects": [{ "type": "count", "on": "hit", "counter": "wins",
+				                "when": { "from": "random", "above": 0.5, "below": 0.5 } }] }
 				""", "live/randomloot/trait/leech.json", """
 				{ "name": "Leech", "description": "x", "fits": ["#weapons"],
 				  "effects": [{ "type": "heal", "on": "hit", "target": "holder",
@@ -2842,6 +2847,16 @@ public final class GameTestBodies {
 				                                     { "not": { "from": "hunger", "at_least": 1 } }] } }] }
 				"""), () -> {
 			ItemStack rage = newTool(ToolType.SWORD, "live:rage");
+			// One roll cannot be in both halves at once.
+			ItemStack dice = newTool(ToolType.SWORD, "live:dice");
+			ServerPlayer roller = survivalPlayerHolding(helper, dice);
+			LivingEntity pig = helper.spawn(EntityTypes.PIG, new BlockPos(1, 2, 1));
+			for (int i = 0; i < 200; i++) {
+				TraitDispatch.hit(dice, pig, roller);
+			}
+			helper.assertTrue(counter(dice, "live:dice", "wins") == 0, "won with one roll above 0.5 and below 0.5");
+			pig.discard();
+
 			helper.assertTrue(LootUtils.getModifiers(rage).getFirst().description().equals("Up to 4"), "description");
 			ServerPlayer player = survivalPlayerHolding(helper, rage);
 			LivingEntity cow = helper.spawn(EntityTypes.COW, new BlockPos(1, 2, 1));
