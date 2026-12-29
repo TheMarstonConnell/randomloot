@@ -1,6 +1,7 @@
 package dev.marston.randomloot.neoforge;
 
 import dev.marston.randomloot.RandomLoot;
+import dev.marston.randomloot.network.ServerTraitToggles;
 import dev.marston.randomloot.platform.GameHooks;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.inventory.SmithingMenu;
@@ -9,6 +10,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.neoforge.event.AnvilUpdateEvent;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.living.ArmorHurtEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
@@ -16,6 +18,7 @@ import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 import java.util.Map;
 
@@ -28,7 +31,8 @@ import java.util.Map;
  * {@code mixin/ServerPlayerGameModeMixin}, ENCHANT_GATE by the {@code supportsEnchantment}
  * overrides on {@link NeoForgeLootItem} and {@link NeoForgeLootArmorItem}, and
  * LOOT_INJECTION by {@code CaseLootModifier} with its two files in
- * {@code data/randomloot/loot_modifiers/}.
+ * {@code data/randomloot/loot_modifiers/}. The client's two hooks, SERVER_TOGGLES and
+ * CLIENT_CONNECTION, are in {@link NeoForgeClientEvents}.
  */
 @EventBusSubscriber(modid = RandomLoot.MODID)
 public final class NeoForgeEvents {
@@ -95,7 +99,7 @@ public final class NeoForgeEvents {
 
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
-        GameHooks.serverTick();
+        GameHooks.serverTick(event.getServer());
     }
 
     @SubscribeEvent
@@ -108,11 +112,25 @@ public final class NeoForgeEvents {
         GameHooks.commands(event.getDispatcher());
     }
 
+    /** Not PlayerLoggedInEvent, which comes after the recipes. The event has no player when it is fired for /reload. */
+    @SubscribeEvent
+    public static void onDatapackSync(OnDatapackSyncEvent event) {
+        if (event.getPlayer() != null) {
+            GameHooks.playerJoin(event.getPlayer());
+        }
+    }
+
     // Mod-bus events below: @EventBusSubscriber auto-routes by event type in 26.x.
 
     @SubscribeEvent
     public static void onConfigLoad(ModConfigEvent event) {
         GameHooks.config();
+    }
+
+    /** Optional, so a client and a server on different versions of the mod can still connect. */
+    @SubscribeEvent
+    public static void registerPayloads(RegisterPayloadHandlersEvent event) {
+        event.registrar("1").optional().playToClient(ServerTraitToggles.TYPE, ServerTraitToggles.CODEC);
     }
 
     @SubscribeEvent

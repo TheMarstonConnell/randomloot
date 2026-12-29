@@ -3,6 +3,7 @@ package dev.marston.randomloot.fabric;
 import dev.marston.randomloot.Config;
 import dev.marston.randomloot.RandomLoot;
 import dev.marston.randomloot.items.ModItems;
+import dev.marston.randomloot.network.ServerTraitToggles;
 import dev.marston.randomloot.platform.GameHooks;
 import fuzs.forgeconfigapiport.fabric.api.v6.ConfigRegistry;
 import fuzs.forgeconfigapiport.fabric.api.v6.ModConfigEvents;
@@ -15,6 +16,8 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.item.v1.EnchantmentEvents;
 import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.util.TriState;
 
 /**
@@ -27,7 +30,8 @@ import net.fabricmc.fabric.api.util.TriState;
  * ({@code LivingEntityMixin} and {@code PlayerMixin}), ARMOR_HURT
  * ({@code ItemStackMixin}), BREAK_SPEED ({@code PlayerMixin}), AFTER_USE_ITEM
  * ({@code ServerPlayerGameModeMixin}), ANVIL_COMBINE ({@code AnvilMenuMixin}) and
- * SMITHING_TAKE ({@code SmithingMenuMixin}).
+ * SMITHING_TAKE ({@code SmithingMenuMixin}). The client's two hooks, SERVER_TOGGLES and
+ * CLIENT_CONNECTION, are in {@link RandomLootFabricClient}.
  */
 public class RandomLootFabric implements ModInitializer {
 
@@ -59,9 +63,12 @@ public class RandomLootFabric implements ModInitializer {
 
         ServerLivingEntityEvents.AFTER_DEATH.register(GameHooks::kill);
 
-        ServerTickEvents.END_SERVER_TICK.register(server -> GameHooks.serverTick());
+        ServerTickEvents.END_SERVER_TICK.register(GameHooks::serverTick);
 
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> GameHooks.serverStopping());
+
+        PayloadTypeRegistry.clientboundPlay().register(ServerTraitToggles.TYPE, ServerTraitToggles.CODEC);
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> GameHooks.playerJoin(handler.getPlayer()));
 
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
                 GameHooks.commands(dispatcher));
