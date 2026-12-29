@@ -149,7 +149,7 @@ These answer whichever event you choose, and all take the fields in the second t
 | `heal` | Restores health. | `share` ↑ of the weapon's damage (only on `hit` and `kill`), `amount` ↑, or both |
 | `knockback` | Throws back. | `strength` ↑, `lift` ↑ (0.3) |
 | `drain_food` | Uses up hunger. | `points` ↑ (1) |
-| `damage_item` | Costs the gear durability. | `points` ↑ (1) |
+| `damage_item` | Costs the gear durability. On `hit` and `kill` it needs `"target": "holder"`. | `points` ↑ (1) |
 | `particles` | Shows particles. | `particle`, such as `{ "type": "minecraft:crit" }` |
 | `play_sound` | Plays a sound. | `sound`, `volume` ↑ (1), `pitch` ↑ (1) |
 | `summon` | Spawns a mob. | `entity` |

@@ -1,6 +1,5 @@
 package dev.marston.randomloot.loot.modifiers.effects;
 
-import com.google.gson.JsonParseException;
 import dev.marston.randomloot.loot.modifiers.LevelValue;
 import dev.marston.randomloot.loot.modifiers.TraitDispatch;
 import net.minecraft.server.level.ServerPlayer;
@@ -12,9 +11,6 @@ public class DamageItem extends TraitAction {
 
 	public DamageItem(Trigger trigger, LevelValue points) {
 		super(trigger);
-		if (trigger.target() != Target.HOLDER) {
-			throw new JsonParseException("damage_item is for the holder's own gear");
-		}
 		this.points = points;
 	}
 
