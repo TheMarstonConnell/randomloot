@@ -211,7 +211,7 @@ An effect never sets itself off again. If armor hurts an attacker whose armor do
 | `heal` | Restores health. | `share` ↑ of the weapon's damage (only on `hit` and `kill`), `amount` ↑, or both | required |
 | `knockback` | Throws back. | `strength` ↑, `lift` ↑ (0.3) | required |
 | `drain_food` | Uses up hunger. | `points` ↑ (1) | required |
-| `damage_item` | Costs the gear durability. | `points` ↑ (1) | required |
+| `damage_item` | Costs the gear durability. Always happens to the `holder`. | `points` ↑ (1) | required |
 | `particles` | Shows particles. | `particle`, such as `{ "type": "minecraft:crit" }` | required |
 | `play_sound` | Plays a sound. | `sound`, `volume` ↑ (1), `pitch` ↑ (1) | required |
 | `summon` | Spawns a mob. | `entity` | required |

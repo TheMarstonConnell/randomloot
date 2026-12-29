@@ -46,7 +46,8 @@ public class Lightning extends TraitAction {
 
 		long time = level.getGameTime();
 
-		if (ChargeTracker.getCharge(level, charged.get(), points.get()) < 1.0f) {
+		// A charge spent this very tick still strikes: it is the same run, on its next target.
+		if (charged.get() != time && ChargeTracker.getCharge(level, charged.get(), points.get()) < 1.0f) {
 			return false;
 		}
 		LightningBolt lb = new LightningBolt(EntityTypes.LIGHTNING_BOLT, level);

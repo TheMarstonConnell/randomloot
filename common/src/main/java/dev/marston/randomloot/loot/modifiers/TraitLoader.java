@@ -87,17 +87,29 @@ public final class TraitLoader extends SimplePreparableReloadListener<Map<String
 	protected Map<String, TraitDeclaration> prepare(ResourceManager resources, ProfilerFiller profiler) {
 		Map<String, Integer> weights = readWeights(resources);
 		Map<String, TraitDeclaration> declarations = new TreeMap<>();
-		// Room for the mod's own traits first: any of them may have to stand in for a bad file.
+		Map<Identifier, Resource> files = FILES.listMatchingResources(resources);
+
+		// Every file of a built-in trait holds room for the mod's own version, which has to
+		// stand in if the file is bad. The version that is used takes over that room.
+		Map<String, Integer> reserved = new HashMap<>();
 		int size = 0;
-		for (TraitDeclaration builtIn : ModifierRegistry.builtIn().values()) {
-			size += TraitSync.sizeOf(read(builtIn.tag, builtIn.source, weights.get(builtIn.tag)), TraitSync.MAX_BYTES - size);
+		for (Identifier file : files.keySet()) {
+			String tag = tagOf(file);
+			TraitDeclaration builtIn = ModifierRegistry.builtIn().get(tag);
+			if (builtIn != null) {
+				int room = TraitSync.sizeOf(tag, weighted(builtIn.source, weights.get(tag)), TraitSync.MAX_BYTES - size);
+				reserved.put(tag, room);
+				size += room;
+			}
 		}
-		for (Map.Entry<Identifier, Resource> file : FILES.listMatchingResources(resources).entrySet()) {
-			String tag = ModifierRegistry.tagOf(FILES.fileToId(file.getKey()).toString());
+
+		for (Map.Entry<Identifier, Resource> file : files.entrySet()) {
+			String tag = tagOf(file.getKey());
 			TraitDeclaration declaration;
 			try (Reader reader = file.getValue().openAsReader()) {
 				declaration = read(tag, StrictJsonParser.parse(reader), weights.get(tag));
-				size += TraitSync.sizeOf(declaration, TraitSync.MAX_BYTES - size);
+				int others = size - reserved.getOrDefault(tag, 0);
+				size = others + TraitSync.sizeOf(tag, declaration.source, TraitSync.MAX_BYTES - others);
 			} catch (IOException | RuntimeException e) {
 				TraitDeclaration builtIn = ModifierRegistry.builtIn().get(tag);
 				RandomLoot.LOGGER.error("Trait definition {} in pack {} was skipped{}: {}", file.getKey(),
@@ -118,13 +130,22 @@ public final class TraitLoader extends SimplePreparableReloadListener<Map<String
 		return declarations;
 	}
 
-	/** Reads a definition with {@code weight}, if there is one, in place of its own: clients are sent the result. */
+	private static String tagOf(Identifier file) {
+		return ModifierRegistry.tagOf(FILES.fileToId(file).toString());
+	}
+
 	private TraitDeclaration read(String tag, JsonElement json, @Nullable Integer weight) {
-		if (weight != null && json.isJsonObject()) {
-			json = json.deepCopy();
-			json.getAsJsonObject().addProperty("weight", weight);
+		return TraitDeclaration.read(tag, weighted(json, weight), this.ops, false);
+	}
+
+	/** The definition with {@code weight}, if there is one, in place of its own: clients are sent the result. */
+	private static JsonElement weighted(JsonElement json, @Nullable Integer weight) {
+		if (weight == null || !json.isJsonObject()) {
+			return json;
 		}
-		return TraitDeclaration.read(tag, json, this.ops, false);
+		JsonElement copy = json.deepCopy();
+		copy.getAsJsonObject().addProperty("weight", weight);
+		return copy;
 	}
 
 	private static Map<String, Integer> readWeights(ResourceManager resources) {

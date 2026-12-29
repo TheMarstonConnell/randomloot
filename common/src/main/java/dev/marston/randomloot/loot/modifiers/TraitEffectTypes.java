@@ -112,7 +112,10 @@ public final class TraitEffectTypes {
 			LevelValue points = f.level("points", 1);
 			return () -> new DrainFood(trigger, points);
 		});
-		action("damage_item", (f, trigger) -> {
+		action("damage_item", null, Target.HOLDER, 0, (f, trigger) -> {
+			if (trigger.target() != Target.HOLDER) {
+				throw new JsonParseException(f.at("target") + " should be holder, whose own gear pays");
+			}
 			LevelValue points = f.level("points", 1);
 			LevelValue chance = chance(f);
 			f.numbers.put("rate", step -> 1 + chance.at(step) * points.at(step));

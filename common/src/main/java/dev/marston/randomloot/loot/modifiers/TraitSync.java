@@ -1,6 +1,7 @@
 package dev.marston.randomloot.loot.modifiers;
 
 import dev.marston.randomloot.RandomLoot;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonParseException;
 import io.netty.buffer.ByteBufUtil;
 import net.minecraft.network.VarInt;
@@ -30,14 +31,14 @@ public record TraitSync(Map<String, String> definitions) implements CustomPacket
 			.map(TraitSync::new, TraitSync::definitions);
 
 	/**
-	 * The bytes {@code declaration} takes up in the packet.
+	 * The bytes a definition takes up in the packet.
 	 *
 	 * @param room how many are left
 	 * @throws JsonParseException when it does not fit, since sending it would lose every trait
 	 */
-	static int sizeOf(TraitDeclaration declaration, int room) {
-		String json = declaration.source.toString();
-		int size = ByteBufUtil.utf8Bytes(json) + ByteBufUtil.utf8Bytes(declaration.tag) + 2 * VarInt.MAX_VARINT_SIZE;
+	static int sizeOf(String tag, JsonElement definition, int room) {
+		String json = definition.toString();
+		int size = ByteBufUtil.utf8Bytes(json) + ByteBufUtil.utf8Bytes(tag) + 2 * VarInt.MAX_VARINT_SIZE;
 		if (json.length() > MAX_DEFINITION) {
 			throw new JsonParseException("it is longer than " + MAX_DEFINITION + " characters");
 		}

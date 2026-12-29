@@ -2429,6 +2429,10 @@ public final class GameTestBodies {
 				{ "name": "Cull", "description": "x", "fits": ["#weapons"],
 				  "effects": [{ "type": "execute", "target": "nearby_entities", "radius": 4, "below": 1,
 				                "nearby_type": "minecraft:zombie", "cost": 7 }] }
+				""", "any/randomloot/trait/storm.json", """
+				{ "name": "Storm", "description": "x", "fits": ["#weapons"],
+				  "effects": [{ "type": "lightning", "target": "nearby_entities", "radius": 4, "seconds": 1,
+				                "nearby_type": "minecraft:pig" }] }
 				"""), () -> {
 			ItemStack mend = newTool(ToolType.SWORD, "any:mend");
 			ServerPlayer player = survivalPlayerHolding(helper, mend);
@@ -2451,6 +2455,20 @@ public final class GameTestBodies {
 			TraitDispatch.hit(cull, cow, player);
 			helper.assertTrue(cull.getDamageValue() == 9, "with nobody to execute it should cost nothing: "
 					+ cull.getDamageValue());
+
+			// Lightning turns a pig into something else, so every pig that was struck is gone.
+			ItemStack storm = newTool(ToolType.SWORD, "any:storm");
+			player.setItemInHand(InteractionHand.MAIN_HAND, storm);
+			List<LivingEntity> pigs = List.of(helper.spawn(EntityTypes.PIG, new BlockPos(0, 2, 1)),
+					helper.spawn(EntityTypes.PIG, new BlockPos(2, 2, 1)));
+			GearTags.mutate(storm, Modifier.MODTAG, traits -> {
+				CompoundTag saved = traits.getCompoundOrEmpty("any:storm").copy();
+				saved.putLong(ModifierConstants.CHARGED, helper.getLevel().getGameTime() - 40);
+				traits.put("any:storm", saved);
+			});
+			TraitDispatch.hit(storm, cow, player);
+			helper.assertTrue(pigs.stream().allMatch(pig -> pig.isRemoved() || pig.getHealth() < pig.getMaxHealth()),
+					"one charge should strike every pig nearby");
 		});
 		helper.succeed();
 	}

@@ -223,6 +223,9 @@ class TraitDefinitionTest {
 		assertProblem("effects[0].target", """
 				{ "name": "Ouch", "description": "x", "fits": ["sword"],
 				  "effects": [{ "type": "bonus_damage", "on": "hit", "target": "holder", "amount": 1 }] }""");
+		assertProblem("effects[0].target should be holder", """
+				{ "name": "Rust", "description": "x", "fits": ["sword"],
+				  "effects": [{ "type": "damage_item", "on": "hit", "target": "target" }] }""");
 		assertProblem("levels.max should be at most", FROSTBITE.replace("\"max\": 3", "\"max\": 2147483647"));
 		assertProblem("effects[0].interval only works for hold", FROSTBITE.replace("\"on\":", "\"interval\": 1, \"on\":"));
 		assertProblem("effects[0].block_type only works for", FROSTBITE.replace("\"on\":", "\"block_type\": \"stone\", \"on\":"));
