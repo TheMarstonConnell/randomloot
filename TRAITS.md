@@ -106,6 +106,29 @@ Wherever a table below marks a field with ↑, you can write:
 - `{ "base": 5, "per_level": 2 }`: 5, 7, 9, …
 - `[5, 8, 20]`: one value for each level, the last one repeating
 
+`per_level` adds unless you give it an `operation`, the same three that Minecraft's attributes have. With a `base` of 4 and a `per_level` of 0.5:
+
+| `operation` | What each level does | Levels 1 to 4 |
+|---|---|---|
+| `add_value` | Adds the number. | 4, 4.5, 5, 5.5 |
+| `add_multiplied_base` | Adds that share of the base. | 4, 6, 8, 10 |
+| `add_multiplied_total` | Multiplies what the last level had by 1 plus the number. | 4, 6, 9, 13.5 |
+
+A negative number makes it shrink: `-0.5` with `add_multiplied_total` halves it each level. `min` and `max` keep it in bounds.
+
+For several at once, make `per_level` a list. As with attributes, the order in the list does not matter: first everything that adds, then the shares of that sum, then the multiplying. This gives 4, 7.5, 12, and stops at 20:
+
+```json
+"amount": {
+  "base": 4,
+  "per_level": [
+    { "amount": 1 },
+    { "amount": 0.5, "operation": "add_multiplied_base" }
+  ],
+  "max": 20
+}
+```
+
 ### Numbers that follow the game
 
 A field marked ↑ can also follow something in the game while it is played. This adds a point of damage for every 2 missing hearts, up to 5:
@@ -121,7 +144,7 @@ A field marked ↑ can also follow something in the game while it is played. Thi
 | `plus` ↑ | What to add after that. Default 0. |
 | `min` ↑, `max` ↑ | The least and the most it can become. |
 
-These four take only the three forms above, not another `from`.
+These four take only the forms of the section above, not another `from`.
 
 | `from` | What it follows |
 |---|---|

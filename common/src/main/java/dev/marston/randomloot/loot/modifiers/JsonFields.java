@@ -123,7 +123,14 @@ final class JsonFields {
 			fields.numbers.forEach((part, number) -> this.numbers.put(key + "_" + part, number));
 			return value;
 		}
-		LevelValue value = LevelValue.parse(require(key), at(key));
+		LevelValue value;
+		if (require(key) instanceof JsonObject object) {
+			JsonFields fields = child(object, key);
+			value = LevelGrowth.read(fields);
+			fields.finish();
+		} else {
+			value = LevelValue.parse(require(key), at(key));
+		}
 		this.numbers.put(key, value);
 		return value;
 	}

@@ -1,7 +1,6 @@
 package dev.marston.randomloot.loot.modifiers;
 
 import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 
 /**
@@ -12,7 +11,7 @@ import com.google.gson.JsonParseException;
  *
  * <pre>
  * 4                                   the same at every level
- * { "base": 0.2, "per_level": 0.05 }  base at first, that much more for each level above
+ * { "base": 0.2, "per_level": 0.05 }  base at first, changed by each level above ({@link LevelGrowth})
  * [ 0.15, 0.25, 0.4 ]                 one value per level, the last one from there on
  * </pre>
  */
@@ -56,6 +55,7 @@ public interface LevelValue {
 		return step -> value;
 	}
 
+	/** Reads the forms that are not an object. */
 	static LevelValue parse(JsonElement json, String where) {
 		if (json.isJsonPrimitive() && json.getAsJsonPrimitive().isNumber()) {
 			return constant(json.getAsFloat());
@@ -67,12 +67,6 @@ public interface LevelValue {
 				values[i] = number(json.getAsJsonArray().get(i), where + "[" + i + "]");
 			}
 			return step -> values[Math.clamp(step, 0, values.length - 1)];
-		}
-
-		if (json instanceof JsonObject object && object.has("base") && object.has("per_level") && object.size() == 2) {
-			float base = number(object.get("base"), where + ".base");
-			float perLevel = number(object.get("per_level"), where + ".per_level");
-			return step -> base + step * perLevel;
 		}
 
 		throw new JsonParseException(where + " should be a number, a list of numbers (one per level) or"

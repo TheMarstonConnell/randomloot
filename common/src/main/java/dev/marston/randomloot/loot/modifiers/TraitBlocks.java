@@ -319,15 +319,15 @@ public final class TraitBlocks {
 		line("");
 		line("| Field | What it does | Example |");
 		line("|---|---|---|");
-		condition("chance", "Happens only some of the time.", "hit", "\"chance\": 0.25", " is 25%");
-		condition("cooldown", "Waits this many seconds before it can happen again.", "hit", "\"cooldown\": 10", "");
-		condition("interval", "With `hold`: happens once in this many seconds.", "hold", "\"interval\": 5", "");
-		condition("every", "Happens every so many times.", "hit", "\"every\": 10", " is every 10th hit");
-		condition("target_type", "Only for these mobs.", "hit", "\"target_type\": \"minecraft:zombie\"", "");
-		condition("block_type", "Only for these blocks.", "block_break", "\"block_type\": \"#minecraft:logs\"", "");
-		condition("when", "Only in one of the states below.", "hit", "\"when\": \"crouching\"", "");
+		condition("chance", "Happens only some of the time.", "hit", "0.25", " is 25%");
+		condition("cooldown", "Waits this many seconds before it can happen again.", "hit", "10", "");
+		condition("interval", "With `hold`: happens once in this many seconds.", "hold", "5", "");
+		condition("every", "Happens every so many times.", "hit", "10", " is every 10th hit");
+		condition("target_type", "Only for these mobs.", "hit", "\"minecraft:zombie\"", "");
+		condition("block_type", "Only for these blocks.", "block_break", "\"#minecraft:logs\"", "");
+		condition("when", "Only in one of the states below.", "hit", "\"crouching\"", "");
 		condition("requirements", "Any vanilla [loot condition](https://minecraft.wiki/w/Predicate).", "hit",
-				"\"requirements\": " + REQUIREMENT, "");
+				REQUIREMENT, "");
 		line("");
 		table("`when`", "It holds when", Conditions.When.values(), Map.ofEntries(
 				Map.entry("always", "Always."),
@@ -372,6 +372,9 @@ public final class TraitBlocks {
 		line("|---|---|");
 		number("5", "Always 5.");
 		number("{ \"base\": 5, \"per_level\": 2 }", "5 at the first level, then 7, 9 and so on.");
+		number("{ \"base\": 4, \"per_level\": 0.5, \"operation\": \"add_multiplied_base\" }", "Each level adds half of the base: 4, 6, 8.");
+		number("{ \"base\": 4, \"per_level\": 0.5, \"operation\": \"add_multiplied_total\", \"max\": 20 }", "Each level is half more than the last: 4, 6, 9, 13.5, and never above 20.");
+		number("{ \"base\": 4, \"per_level\": [{ \"amount\": 1 }, { \"amount\": 0.5, \"operation\": \"add_multiplied_base\" }] }", "Both at once: add 1, then half more: 4, 7.5, 12.");
 		number("[5, 8, 20]", "One number for each level.");
 		number("{ \"from\": \"missing_health\", \"times\": 0.5, \"max\": 5 }", "Follows the game: here, more the more you are hurt, up to 5.");
 		number("{ \"from\": \"nearby_monsters\", \"radius\": 10 }", "Counts what is near you.");
@@ -407,8 +410,15 @@ public final class TraitBlocks {
 				Map.entry("nearby_players", "How many other players are near you. Add a `radius`."),
 				Map.entry("nearby_entities", "How many living things are near you. Add a `radius`."),
 				Map.entry("counter", "A number that `count` remembers. Name it with `counter`.")),
-				value -> loadsWith("hit", "\"amount\": { \"from\": \"" + value + "\"" + (value.startsWith("nearby") ? ", \"radius\": 5" : "")
-						+ (value.equals("counter") ? ", \"counter\": \"x\" } }, { \"type\": \"count\", \"on\": \"hit\", \"counter\": \"x\"" : " }")));
+				value -> {
+					String effect = "{ \"type\": \"heal\", \"on\": \"hit\", \"target\": \"holder\", \"amount\": { \"from\": \"" + value + "\"";
+					if (value.equals("counter")) {
+						// Reading a counter needs something that counts it.
+						loads(effect + ", \"counter\": \"x\" } }, { \"type\": \"count\", \"on\": \"hit\", \"counter\": \"x\" }");
+					} else {
+						loads(effect + (value.startsWith("nearby") ? ", \"radius\": 5" : "") + " } }");
+					}
+				});
 
 		line("## What: effects");
 		line("");
@@ -452,7 +462,8 @@ public final class TraitBlocks {
 		});
 	}
 
-	private void condition(String field, String text, String on, String example, String after) {
+	private void condition(String field, String text, String on, String value, String after) {
+		String example = "\"" + field + "\": " + value;
 		line("| `" + field + "` | " + text + " | `" + example + "`" + after + " |");
 		loadsWith(on, "\"amount\": 1, " + example);
 	}

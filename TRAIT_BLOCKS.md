@@ -186,6 +186,9 @@ Most numbers can be written in any of these ways:
 |---|---|
 | `5` | Always 5. |
 | `{ "base": 5, "per_level": 2 }` | 5 at the first level, then 7, 9 and so on. |
+| `{ "base": 4, "per_level": 0.5, "operation": "add_multiplied_base" }` | Each level adds half of the base: 4, 6, 8. |
+| `{ "base": 4, "per_level": 0.5, "operation": "add_multiplied_total", "max": 20 }` | Each level is half more than the last: 4, 6, 9, 13.5, and never above 20. |
+| `{ "base": 4, "per_level": [{ "amount": 1 }, { "amount": 0.5, "operation": "add_multiplied_base" }] }` | Both at once: add 1, then half more: 4, 7.5, 12. |
 | `[5, 8, 20]` | One number for each level. |
 | `{ "from": "missing_health", "times": 0.5, "max": 5 }` | Follows the game: here, more the more you are hurt, up to 5. |
 | `{ "from": "nearby_monsters", "radius": 10 }` | Counts what is near you. |

@@ -202,6 +202,40 @@ class TraitDefinitionTest {
 	}
 
 	@Test
+	void levelsAddOrMultiply() {
+		assertGrows("'per_level': 0.5", 4, 4.5f, 5, 5.5f);
+		assertGrows("'per_level': 0.5, 'operation': 'add_multiplied_base'", 4, 6, 8, 10);
+		assertGrows("'per_level': 0.5, 'operation': 'add_multiplied_total'", 4, 6, 9, 13.5f);
+		assertGrows("'per_level': -0.5, 'operation': 'add_multiplied_total', 'min': 1", 4, 2, 1, 1);
+		assertGrows("'per_level': [{ 'amount': 0.5, 'operation': 'add_multiplied_base' }, { 'amount': 1 }], 'max': 10", 4, 7.5f, 10);
+		assertGrows("'per_level': [{ 'amount': 1 }, { 'amount': 1, 'operation': 'add_multiplied_base' },"
+				+ " { 'amount': 1, 'operation': 'add_multiplied_total' }]", 4, 20, 72);
+
+		// Far past any float, and still a number.
+		LevelValue huge = growing("'per_level': 1e30, 'operation': 'add_multiplied_total'");
+		assertEquals(Float.MAX_VALUE, huge.at(999));
+
+		assertProblem("effects[0].seconds.operation", FROSTBITE.replace("\"per_level\": 0.5", "\"per_level\": 0.5, \"operation\": \"times\""));
+		assertProblem("effects[0].seconds.per_level[0].amount is missing", FROSTBITE.replace("\"per_level\": 0.5", "\"per_level\": [{}]"));
+		assertProblem("effects[0].seconds.min should not be above max", FROSTBITE.replace("\"per_level\": 0.5", "\"per_level\": 0.5, \"min\": 3, \"max\": 2"));
+		// One operation for a whole list would be ignored, so it is refused.
+		assertProblem("effects[0].seconds.operation", FROSTBITE.replace("\"per_level\": 0.5",
+				"\"per_level\": [{ \"amount\": 1 }], \"operation\": \"add_value\""));
+	}
+
+	private static void assertGrows(String fields, float... expected) {
+		LevelValue value = growing(fields);
+		for (int step = 0; step < expected.length; step++) {
+			assertEquals(expected[step], value.at(step), 1e-4f, fields + " at step " + step);
+		}
+	}
+
+	private static LevelValue growing(String fields) {
+		JsonElement json = JsonParser.parseString(("{ 'n': { 'base': 4, " + fields + " } }").replace('\'', '"'));
+		return new JsonFields(json, JsonOps.INSTANCE, "", false).level("n");
+	}
+
+	@Test
 	void aBadDefinitionSaysWhichFieldIsWrong() {
 		assertProblem("chanse", FROSTBITE.replace("\"chance\":", "\"chanse\":"));
 		assertProblem("effects[0].effect", FROSTBITE.replace("minecraft:slowness", "minecraft:sloth"));

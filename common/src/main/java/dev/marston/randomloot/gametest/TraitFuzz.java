@@ -513,7 +513,21 @@ public final class TraitFuzz {
 				float base = between(min, max);
 				JsonObject growing = new JsonObject();
 				growing.addProperty("base", base);
-				growing.addProperty("per_level", (between(min, max) - base) / 4);
+				if (this.random.nextBoolean()) {
+					growing.addProperty("per_level", (between(min, max) - base) / 4);
+				} else {
+					// Multiplying leaves the range, which is what the bounds are for.
+					JsonArray changes = new JsonArray();
+					for (int i = this.random.nextInt(3); i >= 0; i--) {
+						JsonObject change = new JsonObject();
+						change.addProperty("amount", between(-1, 3));
+						maybe(() -> change.addProperty("operation", List.of("add_value", "add_multiplied_base", "add_multiplied_total").get(this.random.nextInt(3))));
+						changes.add(change);
+					}
+					growing.add("per_level", changes);
+					growing.addProperty("min", min);
+					growing.addProperty("max", max);
+				}
 				this.json.add(key, growing);
 			}
 			}
