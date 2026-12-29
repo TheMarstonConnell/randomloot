@@ -1,6 +1,9 @@
 package dev.marston.randomloot.loot.modifiers;
 
 import dev.marston.randomloot.RandomLoot;
+import com.google.gson.JsonParseException;
+import io.netty.buffer.ByteBufUtil;
+import net.minecraft.network.VarInt;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -25,6 +28,24 @@ public record TraitSync(Map<String, String> definitions) implements CustomPacket
 			.<RegistryFriendlyByteBuf, String, String, Map<String, String>>map(HashMap::new, ByteBufCodecs.STRING_UTF8,
 					ByteBufCodecs.stringUtf8(MAX_DEFINITION))
 			.map(TraitSync::new, TraitSync::definitions);
+
+	/**
+	 * The bytes {@code declaration} takes up in the packet.
+	 *
+	 * @param room how many are left
+	 * @throws JsonParseException when it does not fit, since sending it would lose every trait
+	 */
+	static int sizeOf(TraitDeclaration declaration, int room) {
+		String json = declaration.source.toString();
+		int size = ByteBufUtil.utf8Bytes(json) + ByteBufUtil.utf8Bytes(declaration.tag) + 2 * VarInt.MAX_VARINT_SIZE;
+		if (json.length() > MAX_DEFINITION) {
+			throw new JsonParseException("it is longer than " + MAX_DEFINITION + " characters");
+		}
+		if (size > room - VarInt.MAX_VARINT_SIZE) {
+			throw new JsonParseException("all the traits together are larger than " + MAX_BYTES + " bytes");
+		}
+		return size;
+	}
 
 	@Override
 	public Type<TraitSync> type() {

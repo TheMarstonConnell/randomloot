@@ -87,9 +87,10 @@ public final class TraitEffectTypes {
 		});
 		action("bonus_damage", (f, trigger) -> {
 			requireOne(f, "share", "amount");
+			boolean usesShare = f.has("share");
 			LevelValue share = f.optionalLevel("share");
 			LevelValue amount = f.optionalLevel("amount");
-			return () -> new BonusDamage(trigger, share, amount);
+			return () -> new BonusDamage(trigger, share, usesShare, amount);
 		});
 		action("heal", (f, trigger) -> {
 			requireOne(f, "share", "amount");
@@ -191,7 +192,7 @@ public final class TraitEffectTypes {
 			return () -> new FellTree(logs, max);
 		});
 		type("find_loot", f -> {
-			LevelValue chance = f.level("chance");
+			LevelValue chance = f.chance("chance");
 			BlockMatch blocks = blocks(f, "blocks");
 			ResourceKey<LootTable> table = f.key("loot_table", Registries.LOOT_TABLE);
 			return () -> new FindLoot(chance, blocks, table);
@@ -254,7 +255,7 @@ public final class TraitEffectTypes {
 			return () -> new PullItems(radius);
 		});
 		type("self_repair", f -> {
-			LevelValue chance = f.level("chance");
+			LevelValue chance = f.chance("chance");
 			boolean whispers = f.flag("whispers", false);
 			return () -> new SelfRepair(chance, whispers);
 		});
@@ -266,7 +267,7 @@ public final class TraitEffectTypes {
 		// ---- when the wearer is hurt ----
 		type("reduce_damage", f -> {
 			LevelValue share = f.level("share");
-			LevelValue chance = f.level("chance", 1);
+			LevelValue chance = f.chance("chance", 1);
 			TagKey<DamageType> damageType = f.decode("damage_type", TagKey.hashedCodec(Registries.DAMAGE_TYPE), null);
 			Holder<SoundEvent> sound = f.decode("sound", SOUND, null);
 			return () -> new ReduceDamage(share, chance, damageType, sound);
@@ -282,7 +283,7 @@ public final class TraitEffectTypes {
 			return () -> new StatBoost(share);
 		});
 		type("unbreaking", f -> {
-			LevelValue chance = f.level("chance");
+			LevelValue chance = f.chance("chance");
 			return () -> new Unbreaking(chance);
 		});
 		type("wear_bonus", f -> {
@@ -310,6 +311,12 @@ public final class TraitEffectTypes {
 		}
 		Supplier<? extends TraitEffect> factory = type.read(fields);
 		fields.finish();
+		try {
+			// An effect refuses a combination it cannot do as it is made.
+			factory.get();
+		} catch (JsonParseException e) {
+			throw new JsonParseException(fields.at("type") + " " + name + ": " + e.getMessage());
+		}
 		return new EffectDeclaration(factory, Map.copyOf(fields.numbers), Map.copyOf(fields.words));
 	}
 
@@ -329,7 +336,7 @@ public final class TraitEffectTypes {
 		boolean attack = EnumSet.of(On.HIT, On.KILL).containsAll(on);
 		Target target = f.choice("target", Target.class, attack ? Target.TARGET : Target.HOLDER);
 		LevelValue radius = target == Target.NEARBY_MONSTERS ? f.level("radius") : LevelValue.constant(0);
-		LevelValue chance = f.level("chance", 1);
+		LevelValue chance = f.chance("chance", 1);
 		if (f.has("interval") && !on.equals(EnumSet.of(On.HOLD))) {
 			throw new JsonParseException(f.at("interval") + " only means something with on: hold");
 		}
@@ -337,7 +344,11 @@ public final class TraitEffectTypes {
 		When when = f.choice("when", When.class, When.ALWAYS);
 		List<TagOrElementLocation> targetType = f.decode("target_type", IDS_OR_TAGS, List.of());
 		LootItemCondition requirements = f.serverOnly("requirements", REQUIREMENTS);
-		return new Trigger(on, target, radius, chance, interval, when, targetType, requirements);
+		try {
+			return new Trigger(on, target, radius, chance, interval, when, targetType, requirements);
+		} catch (JsonParseException e) {
+			throw new JsonParseException(f.at("on") + ": " + e.getMessage());
+		}
 	}
 
 	/** The {@code effect} field, which a description can name as {@code {effect}}. */
@@ -349,11 +360,17 @@ public final class TraitEffectTypes {
 
 	/** A required field of block ids and tags. */
 	private static BlockMatch blocks(JsonFields f, String key) {
-		return new BlockMatch(f.decode(key, IDS_OR_TAGS));
+		f.require(key);
+		return blocks(f, key, List.of());
 	}
 
 	private static BlockMatch blocks(JsonFields f, String key, List<TagOrElementLocation> fallback) {
-		return new BlockMatch(f.decode(key, IDS_OR_TAGS, fallback));
+		List<TagOrElementLocation> entries = f.decode(key, IDS_OR_TAGS, fallback);
+		try {
+			return new BlockMatch(entries);
+		} catch (JsonParseException e) {
+			throw new JsonParseException(f.at(key) + ": " + e.getMessage());
+		}
 	}
 
 	private static List<TagOrElementLocation> tag(String namespace, String path) {

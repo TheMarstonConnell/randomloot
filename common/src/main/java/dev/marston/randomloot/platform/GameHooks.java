@@ -275,13 +275,28 @@ public final class GameHooks {
 	 * <p><b>Stage</b>: after the datapacks are loaded. <b>Side</b>: server. <b>Scope</b>:
 	 * each player as they join, and everyone after a {@code /reload}.
 	 *
-	 * <p>The receiving end is {@link TraitLoader#receive}, on the client's main thread. A
-	 * client that hosts the world it is in has to skip it: it shares the registry with its
-	 * own server, which already holds the full definitions.
+	 * <p>The receiving end is {@link #traitsReceived}.
 	 */
 	public static TraitSync traitSync() {
 		delivered(GameHook.TRAIT_SYNC);
 		return TraitLoader.sync();
+	}
+
+	/**
+	 * {@link GameHook#TRAITS_RECEIVED}: the packet from {@link #traitSync} has arrived.
+	 *
+	 * <p><b>Stage</b>: on the client's main thread. <b>Side</b>: client. <b>Scope</b>: every
+	 * such packet, also in a world the client hosts itself. No gametest can pin it: they
+	 * have no client.
+	 *
+	 * @param hosting whether this client runs the server it is on, and so already shares
+	 *                that server's traits
+	 */
+	public static void traitsReceived(TraitSync traits, HolderLookup.Provider registries, boolean hosting) {
+		delivered(GameHook.TRAITS_RECEIVED);
+		if (!hosting) {
+			TraitLoader.receive(traits, registries);
+		}
 	}
 
 	/**

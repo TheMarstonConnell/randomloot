@@ -16,6 +16,7 @@ import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
 import net.minecraft.util.StrictJsonParser;
 import net.minecraft.util.profiling.InactiveProfiler;
 import net.minecraft.util.profiling.ProfilerFiller;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -84,27 +85,42 @@ public final class TraitLoader extends SimplePreparableReloadListener<Map<String
 
 	@Override
 	protected Map<String, TraitDeclaration> prepare(ResourceManager resources, ProfilerFiller profiler) {
+		Map<String, Integer> weights = readWeights(resources);
 		Map<String, TraitDeclaration> declarations = new TreeMap<>();
+		int size = 0;
 		for (Map.Entry<Identifier, Resource> file : FILES.listMatchingResources(resources).entrySet()) {
 			String tag = ModifierRegistry.tagOf(FILES.fileToId(file.getKey()).toString());
+			TraitDeclaration declaration;
 			try (Reader reader = file.getValue().openAsReader()) {
-				declarations.put(tag, TraitDeclaration.read(tag, StrictJsonParser.parse(reader), this.ops, false));
+				declaration = read(tag, StrictJsonParser.parse(reader), weights.get(tag));
+				size += TraitSync.sizeOf(declaration, TraitSync.MAX_BYTES - size);
 			} catch (IOException | RuntimeException e) {
 				TraitDeclaration builtIn = ModifierRegistry.builtIn().get(tag);
 				RandomLoot.LOGGER.error("Trait definition {} in pack {} was skipped{}: {}", file.getKey(),
 						file.getValue().sourcePackId(), builtIn == null ? "" : ", keeping the mod's own", e.getMessage());
-				if (builtIn != null) {
-					declarations.put(tag, builtIn);
+				if (builtIn == null) {
+					continue;
 				}
+				declaration = read(tag, builtIn.source, weights.get(tag));
 			}
+			declarations.put(tag, declaration);
 		}
 
-		readWeights(resources).forEach((tag, weight) -> {
-			if (declarations.computeIfPresent(tag, (t, declaration) -> declaration.withWeight(weight)) == null) {
+		for (String tag : weights.keySet()) {
+			if (!declarations.containsKey(tag)) {
 				RandomLoot.LOGGER.warn("{} sets a weight for {}, which is not a trait", WEIGHTS, tag);
 			}
-		});
+		}
 		return declarations;
+	}
+
+	/** Reads a definition with {@code weight}, if there is one, in place of its own: clients are sent the result. */
+	private TraitDeclaration read(String tag, JsonElement json, @Nullable Integer weight) {
+		if (weight != null && json.isJsonObject()) {
+			json = json.deepCopy();
+			json.getAsJsonObject().addProperty("weight", weight);
+		}
+		return TraitDeclaration.read(tag, json, this.ops, false);
 	}
 
 	private static Map<String, Integer> readWeights(ResourceManager resources) {
@@ -114,11 +130,14 @@ public final class TraitLoader extends SimplePreparableReloadListener<Map<String
 			try (Reader reader = file.openAsReader()) {
 				JsonElement json = StrictJsonParser.parse(reader);
 				JsonFields fields = new JsonFields(json, JsonOps.INSTANCE, "", false);
+				Map<String, Integer> read = new HashMap<>();
 				for (String name : json.getAsJsonObject().keySet()) {
-					weights.put(ModifierRegistry.tagOf(name), fields.whole(name, 0, 0));
+					read.put(ModifierRegistry.tagOf(name), fields.whole(name, 0, 0));
 				}
+				// Only once all of it has been read: a file with a mistake counts for nothing.
+				weights.putAll(read);
 			} catch (IOException | RuntimeException e) {
-				RandomLoot.LOGGER.error("{} in pack {} was read only in part: {}", WEIGHTS, file.sourcePackId(), e.getMessage());
+				RandomLoot.LOGGER.error("{} in pack {} was skipped: {}", WEIGHTS, file.sourcePackId(), e.getMessage());
 			}
 		}
 		return weights;

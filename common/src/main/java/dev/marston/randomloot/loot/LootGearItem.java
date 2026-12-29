@@ -105,6 +105,10 @@ public abstract class LootGearItem extends Item {
 			return;
 		}
 
+		if (level.getGameTime() % 20 == 0) {
+			LootUtils.restampDerivedComponents(stack);
+		}
+
 		if (slot == holdSlot(stack)) {
 			TraitDispatch.tick(stack, level, holder);
 		}

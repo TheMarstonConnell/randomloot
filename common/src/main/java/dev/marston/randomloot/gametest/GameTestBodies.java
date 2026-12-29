@@ -936,6 +936,12 @@ public final class GameTestBodies {
 		helper.getLevel().getGameRules().set(GameRules.PVP, true, helper.getLevel().getServer());
 	}
 
+	/** The registry's own instance of the trait's first effect that answers {@code hook}. */
+	private static <T> T effect(String trait, Class<T> hook) {
+		return ModifierRegistry.getModifier(trait).effects().stream().filter(effect -> effect.answers(hook))
+				.map(hook::cast).findFirst().orElseThrow();
+	}
+
 	/** The gear with the given trait leveled to its max. */
 	private static ItemStack maxed(ItemStack gear, String trait) {
 		Modifier mod = ModifierRegistry.getModifier(trait);
@@ -2173,8 +2179,8 @@ public final class GameTestBodies {
 	 *
 	 * <p>COMMANDS, CONFIG and TRAIT_RELOAD arrive while the server starts, TRAIT_SYNC when a
 	 * mock player joins and SERVER_TICK at the end of every tick, so there is no step for
-	 * them. SERVER_STOPPING is the one hook left out for good: nothing can deliver it while
-	 * the server running this test is still up.
+	 * them. Two hooks are left out for good: nothing can deliver SERVER_STOPPING while the
+	 * server running this test is still up, and TRAITS_RECEIVED needs a client.
 	 */
 	public static void loaderHooksAllBound(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
@@ -2220,6 +2226,7 @@ public final class GameTestBodies {
 
 		Set<GameHook> undelivered = GameHooks.undelivered();
 		undelivered.remove(GameHook.SERVER_STOPPING);
+		undelivered.remove(GameHook.TRAITS_RECEIVED);
 		helper.assertTrue(undelivered.isEmpty(), "this loader never delivered these hooks: " + undelivered);
 
 		helper.succeed();
@@ -2246,14 +2253,7 @@ public final class GameTestBodies {
 				  ]
 				}
 				""");
-		ResourceManager running = server.getResourceManager();
-		TraitLoader loader = new TraitLoader(server.registryAccess());
-		try {
-			// Not closed: that would close the server's own packs with it.
-			loader.load(new MultiPackResourceManager(PackType.SERVER_DATA,
-					Stream.concat(running.listPacks(), Stream.of(new PathPackResources(new PackLocationInfo("ice",
-							Component.literal("ice"), PackSource.WORLD, Optional.empty()), root))).toList()));
-
+		withPack(helper, root, () -> {
 			ItemStack sword = newTool(ToolType.SWORD);
 			ServerPlayer player = survivalPlayerHolding(helper, sword);
 			helper.assertTrue(run(server.getCommands(), player.createCommandSourceStack()
@@ -2268,22 +2268,120 @@ public final class GameTestBodies {
 			player.attack(cow);
 			helper.assertTrue(zombie.hasEffect(MobEffects.SLOWNESS), "the zombie should be slowed");
 			helper.assertFalse(cow.hasEffect(MobEffects.SLOWNESS), "the condition should spare the cow");
-		} finally {
-			loader.load(running);
-			FileUtils.deleteQuietly(root.toFile());
-		}
+		});
 
 		helper.assertTrue(ModifierRegistry.getModifier("ice:frostbite") == null, "the pack should be gone again");
 		helper.succeed();
 	}
 
-	/** A datapack folder holding one file under {@code data/}. */
-	private static Path writePack(String path, String json) {
+	/** Runs {@code body} with the pack's traits in play over the running server's own, then restores those. */
+	private static void withPack(GameTestHelper helper, Path root, Runnable body) {
+		MinecraftServer server = helper.getLevel().getServer();
+		ResourceManager running = server.getResourceManager();
+		TraitLoader loader = new TraitLoader(server.registryAccess());
+		try {
+			// Not closed: that would close the server's own packs with it.
+			loader.load(new MultiPackResourceManager(PackType.SERVER_DATA,
+					Stream.concat(running.listPacks(), Stream.of(new PathPackResources(new PackLocationInfo("test",
+							Component.literal("test"), PackSource.WORLD, Optional.empty()), root))).toList()));
+			body.run();
+		} finally {
+			loader.load(running);
+			FileUtils.deleteQuietly(root.toFile());
+		}
+	}
+
+	/**
+	 * Effects of one trait do not get in each other's way: both first strikes pay out, and
+	 * the kill that Combo's bonus damage makes is still counted after Combo saves its timer.
+	 */
+	public static void effectsShareATrait(GameTestHelper helper) {
+		withPack(helper, writePack("mix/randomloot/trait/mix.json", """
+				{ "name": "Mix", "description": "x", "fits": ["#weapons"],
+				  "effects": [{ "type": "combo", "share": 100, "seconds": 5 }, { "type": "most_killed_bonus", "share": 0 }] }
+				""", "mix/randomloot/trait/twice.json", """
+				{ "name": "Twice", "description": "x", "fits": ["#weapons"],
+				  "effects": [{ "type": "first_strike", "share": 0.5 }, { "type": "first_strike", "share": 0.5 }] }
+				"""), () -> {
+			ItemStack sword = newTool(ToolType.SWORD, "mix:twice");
+			LootUtils.setStats(sword, 4.0f);
+			ServerPlayer player = survivalPlayerHolding(helper, sword);
+			float share = LootItem.getAttackDamage(sword, ToolType.SWORD) * 0.5f;
+
+			LivingEntity golem = helper.spawn(EntityTypes.IRON_GOLEM, new BlockPos(1, 2, 1));
+			helper.hurt(golem, golem.damageSources().playerAttack(player), 1.0f);
+			float before = golem.getHealth();
+			TraitDispatch.hit(sword, golem, player);
+			helper.assertTrue(Math.abs(before - golem.getHealth() - 2 * share) < 0.1f,
+					"both first strikes should land, took " + (before - golem.getHealth()) + " of " + 2 * share);
+
+			// Twice, since the first hit may only start the timer.
+			ItemStack combo = newTool(ToolType.SWORD, "mix:mix");
+			player.setItemInHand(InteractionHand.MAIN_HAND, combo);
+			TraitDispatch.hit(combo, golem, player);
+			TraitDispatch.hit(combo, golem, player);
+			helper.assertTrue(golem.isDeadOrDying(), "Combo should finish the golem");
+			CompoundTag saved = GearTags.read(combo, Modifier.MODTAG).getCompoundOrEmpty("mix:mix");
+			helper.assertTrue(saved.getCompoundOrEmpty("killCounts").getIntOr("minecraft:iron_golem", 0) == 1,
+					"the kill should still be counted: " + saved);
+			helper.assertTrue(saved.getLongOr("charged", 0L) == helper.getLevel().getGameTime(),
+					"and Combo's timer saved: " + saved);
+		});
+		helper.succeed();
+	}
+
+	/**
+	 * Armor that hurts whoever hurts its wearer, worn by both sides: each strikes back once
+	 * and not at being struck back.
+	 */
+	public static void retaliationEnds(GameTestHelper helper) {
+		enablePvp(helper);
+		withPack(helper, writePack("spite/randomloot/trait/spite.json", """
+				{ "name": "Spite", "description": "x", "fits": ["#armor"],
+				  "effects": [{ "type": "bonus_damage", "on": "hurt", "target": "target", "amount": 1 }] }
+				"""), () -> {
+			ServerPlayer one = mockVulnerablePlayer(helper);
+			ServerPlayer two = mockVulnerablePlayer(helper);
+			for (ServerPlayer player : List.of(one, two)) {
+				ItemStack chestplate = newArmor(ToolType.CHESTPLATE);
+				TraitGrant.force(chestplate, ModifierRegistry.getModifier("spite:spite"));
+				player.setItemSlot(EquipmentSlot.CHEST, chestplate);
+			}
+			freshHit(helper, one, one.damageSources().playerAttack(two), 4.0f);
+			helper.assertTrue(two.getHealth() < two.getMaxHealth(), "the attacker should be struck back");
+			helper.assertTrue(two.isAlive() && one.isAlive(), "and only once");
+		});
+		helper.succeed();
+	}
+
+	/** Gear stamped while a datapack trait raised its stats loses that once the trait is gone, on its next check. */
+	public static void reloadRefreshesStats(GameTestHelper helper) {
+		ItemStack chestplate = newArmor(ToolType.CHESTPLATE);
+		LootUtils.setStats(chestplate, 4.0f);
+		var plain = chestplate.get(DataComponents.ATTRIBUTE_MODIFIERS);
+		withPack(helper, writePack("tough/randomloot/trait/tough.json", """
+				{ "name": "Tough", "description": "x", "fits": ["#armor"],
+				  "effects": [{ "type": "stat_boost", "share": 1 }] }
+				"""), () -> {
+			TraitGrant.force(chestplate, ModifierRegistry.getModifier("tough:tough"));
+			helper.assertFalse(plain.equals(chestplate.get(DataComponents.ATTRIBUTE_MODIFIERS)),
+					"the trait should raise the defense");
+		});
+		LootUtils.restampDerivedComponents(chestplate);
+		helper.assertTrue(plain.equals(chestplate.get(DataComponents.ATTRIBUTE_MODIFIERS)),
+				"and without it the defense should be back to normal");
+		helper.succeed();
+	}
+
+	/** A datapack folder. Takes a path under {@code data/} and that file's text, any number of times. */
+	private static Path writePack(String... pathsAndTexts) {
 		try {
 			Path root = Files.createTempDirectory("randomloot-pack");
-			Path file = root.resolve("data").resolve(path);
-			Files.createDirectories(file.getParent());
-			Files.writeString(file, json);
+			for (int i = 0; i < pathsAndTexts.length; i += 2) {
+				Path file = root.resolve("data").resolve(pathsAndTexts[i]);
+				Files.createDirectories(file.getParent());
+				Files.writeString(file, pathsAndTexts[i + 1]);
+			}
 			return root;
 		} catch (IOException e) {
 			throw new UncheckedIOException(e);
@@ -2413,7 +2511,7 @@ public final class GameTestBodies {
 		raw.setUnlimitedLifetime();
 		helper.getLevel().addFreshEntity(raw);
 
-		ModifierRegistry.getModifier("melting").effect(BlockBreakModifier.class).startBreak(pick,
+		effect("melting", BlockBreakModifier.class).startBreak(pick,
 				Blocks.COPPER_ORE.defaultBlockState(), absolute, player);
 
 		// Melting runs a moment after the break so the drops exist; poll for it.
@@ -2478,7 +2576,7 @@ public final class GameTestBodies {
 		player.setPos(helper.absoluteVec(new Vec3(1.5, 2.0, 1.5)));
 
 		ServerLevel level = helper.getLevel();
-		HoldModifier detecting = ModifierRegistry.getModifier("detecting").effect(HoldModifier.class);
+		HoldModifier detecting = effect("detecting", HoldModifier.class);
 		boolean[] scanning = { true };
 		// hold() only scans on every 20th game tick, so offer it every tick.
 		helper.onEachTick(() -> {
@@ -2599,16 +2697,15 @@ public final class GameTestBodies {
 	 * genuinely untouched targets.
 	 */
 	public static void earlyBirdReadsPreHitHealth(GameTestHelper helper) {
-		ItemStack sword = newTool(ToolType.SWORD);
+		ItemStack sword = newTool(ToolType.SWORD, "early_bird");
 		LootUtils.setStats(sword, 4.0f);
 		ServerPlayer player = survivalPlayerHolding(helper, sword);
-		EntityHurtModifier earlyBird = ModifierRegistry.getModifier("early_bird").effect(EntityHurtModifier.class);
 
 		// Untouched target, hit for far more than the tool's own base damage.
 		LivingEntity fresh = helper.spawn(EntityTypes.ZOMBIE, new BlockPos(1, 2, 1));
 		helper.hurt(fresh, fresh.damageSources().playerAttack(player), 12.0f);
 		float freshAfterHit = fresh.getHealth();
-		earlyBird.hurtEnemy(sword, fresh, player);
+		TraitDispatch.hit(sword, fresh, player);
 		helper.assertTrue(fresh.getHealth() < freshAfterHit,
 				"Early Bird should add bonus damage to a target that was at full health before the hit");
 
@@ -2617,7 +2714,7 @@ public final class GameTestBodies {
 		wounded.setHealth(wounded.getMaxHealth() * 0.97f);
 		helper.hurt(wounded, wounded.damageSources().playerAttack(player), 4.0f);
 		float woundedAfterHit = wounded.getHealth();
-		earlyBird.hurtEnemy(sword, wounded, player);
+		TraitDispatch.hit(sword, wounded, player);
 		helper.assertTrue(wounded.getHealth() == woundedAfterHit,
 				"Early Bird should not trigger on a target that was already wounded");
 
@@ -2628,7 +2725,7 @@ public final class GameTestBodies {
 		helper.hurt(hitTwice, hitTwice.damageSources().playerAttack(player), 8.0f);
 		float hitTwiceAfter = hitTwice.getHealth();
 		helper.assertTrue(hitTwiceAfter < hitTwice.getMaxHealth() - 2.0f, "the second hit should have landed");
-		earlyBird.hurtEnemy(sword, hitTwice, player);
+		TraitDispatch.hit(sword, hitTwice, player);
 		helper.assertTrue(hitTwice.getHealth() == hitTwiceAfter,
 				"Early Bird should not reuse an earlier same-tick full-health hit for a wounded target");
 
@@ -2648,7 +2745,7 @@ public final class GameTestBodies {
 		for (String trait : new String[] { "fragile", "munchies" }) {
 			LivingEntity zombie = helper.spawn(EntityTypes.ZOMBIE, new BlockPos(1, 2, 1));
 			float before = zombie.getHealth();
-			ModifierRegistry.getModifier(trait).effect(EntityHurtModifier.class).hurtEnemy(sword, zombie, player);
+			effect(trait, EntityHurtModifier.class).hurtEnemy(sword, zombie, player);
 			helper.assertTrue(zombie.getHealth() < before, trait + " should add melee damage on a sword");
 		}
 

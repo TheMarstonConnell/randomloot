@@ -12,6 +12,7 @@ import java.util.WeakHashMap;
 
 public class FirstStrike extends TraitEffect implements PreHitModifier {
 	private final LevelValue share;
+	private boolean atFullHealth;
 
 	public FirstStrike(LevelValue share) {
 		this.share = share;
@@ -43,8 +44,9 @@ public class FirstStrike extends TraitEffect implements PreHitModifier {
 	}
 
 	/** Reads and clears the mark: one full-health hit vouches for one swing. */
-	private static boolean wasAtFullHealth(LivingEntity victim) {
-		return FULL_HEALTH_HITS.remove(victim);
+	@Override
+	public void recall(LivingEntity victim) {
+		this.atFullHealth = FULL_HEALTH_HITS.contains(victim);
 	}
 
 	@Override
@@ -53,7 +55,7 @@ public class FirstStrike extends TraitEffect implements PreHitModifier {
 		// tool's base damage back onto the current health used to stand in for this, but
 		// that undercounts any hit that crits or carries Sharpness/Strength, and those
 		// then failed the check against a genuinely untouched target.
-		if (wasAtFullHealth(hurtee)) {
+		if (this.atFullHealth) {
 			dealBonusDamage(hurtee, hurter, attackDamage(itemstack) * at(this.share));
 		}
 	}

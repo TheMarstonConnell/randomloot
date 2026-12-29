@@ -2,8 +2,8 @@ package dev.marston.randomloot.fabric;
 
 import dev.marston.randomloot.RandomLoot;
 import dev.marston.randomloot.loot.LootUtils;
-import dev.marston.randomloot.loot.modifiers.TraitLoader;
 import dev.marston.randomloot.loot.modifiers.TraitSync;
+import dev.marston.randomloot.platform.GameHooks;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.core.registries.BuiltInClientRegistries;
@@ -23,11 +23,7 @@ public class RandomLootFabricClient implements ClientModInitializer {
                 Identifier.fromNamespaceAndPath(RandomLoot.MODID, "cosmetic"),
                 LootUtils.TextureProperty.MAP_CODEC);
 
-        // The host of a world shares its server's registry, so it has the traits already.
-        ClientPlayNetworking.registerGlobalReceiver(TraitSync.TYPE, (traits, context) -> {
-            if (!context.client().hasSingleplayerServer()) {
-                TraitLoader.receive(traits, context.player().registryAccess());
-            }
-        });
+        ClientPlayNetworking.registerGlobalReceiver(TraitSync.TYPE, (traits, context) -> GameHooks.traitsReceived(traits,
+                context.player().registryAccess(), context.client().hasSingleplayerServer()));
     }
 }

@@ -271,23 +271,15 @@ class TraitFixtureTest {
 		List<String> lines = new ArrayList<>();
 		lines.add("traits " + registry().keySet());
 
-		Map<String, Set<Modifier>> groups = new LinkedHashMap<>();
-		groups.put("BREAKERS", ModifierRegistry.inGroup(Group.BREAKERS));
-		groups.put("USERS", ModifierRegistry.inGroup(Group.USERS));
-		groups.put("HURTERS", ModifierRegistry.inGroup(Group.HURTERS));
-		groups.put("HOLDERS", ModifierRegistry.inGroup(Group.HOLDERS));
-		groups.put("STATS", ModifierRegistry.inGroup(Group.STATS));
-		groups.put("WEARERS", ModifierRegistry.inGroup(Group.WEARERS));
-		groups.put("MISC", ModifierRegistry.inGroup(Group.MISC));
-		for (Map.Entry<String, Set<Modifier>> group : groups.entrySet()) {
+		for (Group group : Group.values()) {
 			Set<String> tags = new TreeSet<>();
-			for (Modifier member : group.getValue()) {
+			for (Modifier member : ModifierRegistry.inGroup(group)) {
 				tags.add(member.tagName());
 				// The wiki walks these sets and the registry side by side: same instances.
 				assertEquals(ModifierRegistry.getModifier(member.tagName()), member,
-						member.tagName() + " in " + group.getKey() + " should be the registry's own instance");
+						member.tagName() + " in " + group + " should be the registry's own instance");
 			}
-			lines.add(group.getKey() + " " + tags);
+			lines.add(group + " " + tags);
 		}
 
 		lines.add("# what the registry's own instance of each trait shows: the config comment, the wiki and the lang file read these");

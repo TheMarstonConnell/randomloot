@@ -19,6 +19,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Trait declaration: a trait definition file, read. Everything about a trait is in it:
@@ -43,11 +46,10 @@ public final class TraitDeclaration {
 	private static final Map<String, Set<ToolType>> GEAR_SETS = Map.of(
 			"weapons", EnumSet.of(ToolType.SWORD, ToolType.AXE),
 			"mining_tools", EnumSet.of(ToolType.PICKAXE, ToolType.AXE, ToolType.SHOVEL),
-			"armor", EnumSet.of(ToolType.HELMET, ToolType.CHESTPLATE, ToolType.LEGGINGS, ToolType.BOOTS),
+			"armor", gear(ToolType::isArmor),
 			// Everything that is not armor: the fit of a trait whose effects only run for gear
 			// in a hand. On armor it would be a dead trait with a tooltip.
-			"hand_held", EnumSet.complementOf(
-					EnumSet.of(ToolType.HELMET, ToolType.CHESTPLATE, ToolType.LEGGINGS, ToolType.BOOTS)),
+			"hand_held", gear(type -> !type.isArmor()),
 			"any", EnumSet.allOf(ToolType.class));
 
 	final String tag;
@@ -135,38 +137,15 @@ public final class TraitDeclaration {
 		this.namedAfterForger = fields.flag("named_after_forger", false);
 		this.foundIn = fields.has("found_in") ? Habitat.read(fields.child(fields.require("found_in"), "found_in")) : null;
 		this.weight = fields.whole("weight", DEFAULT_WEIGHT, 0);
+		fields.steps = this.maxLevel - this.minLevel;
 		this.effects = readEffects(fields);
 		fields.finish();
 
 		this.rightClick = check().effects().stream().anyMatch(effect -> effect.answers(UseModifier.class));
 	}
 
-	private TraitDeclaration(TraitDeclaration from, int weight) {
-		this.tag = from.tag;
-		this.source = from.source;
-		this.name = from.name;
-		this.description = from.description;
-		this.color = from.color;
-		this.fits = from.fits;
-		this.groups = from.groups;
-		this.excludes = from.excludes;
-		this.levels = from.levels;
-		this.minLevel = from.minLevel;
-		this.maxLevel = from.maxLevel;
-		this.storedLevels = from.storedLevels;
-		this.maxedName = from.maxedName;
-		this.namedAfterForger = from.namedAfterForger;
-		this.foundIn = from.foundIn;
-		this.weight = weight;
-		this.effects = from.effects;
-		this.rightClick = from.rightClick;
-		this.translateName = from.translateName;
-		this.translateDescription = from.translateDescription;
-	}
-
-	/** The same trait, rolled as often as {@code weight} says. */
-	TraitDeclaration withWeight(int weight) {
-		return new TraitDeclaration(this, weight);
+	private static Set<ToolType> gear(Predicate<ToolType> which) {
+		return Stream.of(ToolType.values()).filter(which).collect(Collectors.toCollection(() -> EnumSet.noneOf(ToolType.class)));
 	}
 
 	private static Set<ToolType> readFits(JsonFields fields) {

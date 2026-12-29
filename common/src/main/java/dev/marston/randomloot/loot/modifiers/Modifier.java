@@ -74,17 +74,6 @@ public interface Modifier {
 	@Nullable
 	Habitat foundIn();
 
-	/** The trait's first effect of a kind - a hook interface or an effect class - or null. */
-	@Nullable
-	default <T> T effect(Class<T> kind) {
-		for (TraitEffect effect : effects()) {
-			if (effect.answers(kind)) {
-				return kind.cast(effect);
-			}
-		}
-		return null;
-	}
-
 	public String description();
 
 	public String name();

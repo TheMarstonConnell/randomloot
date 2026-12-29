@@ -145,8 +145,8 @@ These answer whichever event you choose, and all take the fields in the second t
 | `apply_effect` | Gives a potion effect. | `effect`, `seconds` ↑, `amplifier` ↑ (0), `ambient` (false), `particles` (false), `only_if_absent` (false) |
 | `remove_effect` | Takes a potion effect away. | `effect` |
 | `ignite` | Sets on fire. | `seconds` ↑ |
-| `bonus_damage` | Deals extra damage. | `share` ↑ of the weapon's damage, `amount` ↑, or both |
-| `heal` | Restores health. | `share` ↑ of the weapon's damage, `amount` ↑, or both |
+| `bonus_damage` | Deals extra damage to the target or nearby monsters. | `share` ↑ of the weapon's damage (only on `hit` and `kill`), `amount` ↑, or both |
+| `heal` | Restores health. | `share` ↑ of the weapon's damage (only on `hit` and `kill`), `amount` ↑, or both |
 | `knockback` | Throws back. | `strength` ↑, `lift` ↑ (0.3) |
 | `drain_food` | Uses up hunger. | `points` ↑ (1) |
 | `damage_item` | Costs the gear durability. | `points` ↑ (1) |
@@ -175,6 +175,8 @@ These answer whichever event you choose, and all take the fields in the second t
   "predicate": { "minecraft:entity_type": "#minecraft:skeletons" }
 }
 ```
+
+An effect never sets itself off again. If armor hurts an attacker whose armor does the same, each strikes once.
 
 ### Special effects
 

@@ -2,8 +2,8 @@ package dev.marston.randomloot.neoforge;
 
 import dev.marston.randomloot.RandomLoot;
 import dev.marston.randomloot.loot.LootUtils;
-import dev.marston.randomloot.loot.modifiers.TraitLoader;
 import dev.marston.randomloot.loot.modifiers.TraitSync;
+import dev.marston.randomloot.platform.GameHooks;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.resources.Identifier;
@@ -27,13 +27,9 @@ public final class NeoForgeClientEvents {
                 () -> LootUtils.TextureProperty.MAP_CODEC);
     }
 
-    /** The world's traits arrive. The host of a world shares its server's registry, so it has them already. */
     @SubscribeEvent
     public static void registerPayloadHandlers(RegisterClientPayloadHandlersEvent event) {
-        event.register(TraitSync.TYPE, (traits, context) -> {
-            if (!Minecraft.getInstance().hasSingleplayerServer()) {
-                TraitLoader.receive(traits, context.player().registryAccess());
-            }
-        });
+        event.register(TraitSync.TYPE, (traits, context) -> GameHooks.traitsReceived(traits,
+                context.player().registryAccess(), Minecraft.getInstance().hasSingleplayerServer()));
     }
 }

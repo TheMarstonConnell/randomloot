@@ -21,4 +21,11 @@ public interface PreHitModifier extends EntityHurtModifier {
 	 * a piece of gear, so keep the note in static state.
 	 */
 	void beforeDamage(LivingEntity victim);
+
+	/**
+	 * Copies the note into this instance, the one on the gear. {@link TraitDispatch#hit}
+	 * calls this on all of the gear's effects before the first of them runs, since bonus
+	 * damage takes a new note.
+	 */
+	void recall(LivingEntity victim);
 }

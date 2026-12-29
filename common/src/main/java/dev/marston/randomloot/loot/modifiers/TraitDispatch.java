@@ -57,9 +57,14 @@ public final class TraitDispatch {
 
 		List<Modifier> traits = traitsOf(weapon);
 		List<Hook<EntityHurtModifier>> hooks = hooks(traits, EntityHurtModifier.class);
-		// Another effect's bonus damage is a hit too and would overwrite the note a pre-hit
-		// effect is about to read. The sort is stable: the rest keep their order.
+		// Bonus damage is a hit too and overwrites the note a pre-hit effect took, so they all
+		// read theirs first. The sort is stable: the rest keep their order.
 		hooks.sort(Comparator.comparing(hook -> !(hook.effect() instanceof PreHitModifier)));
+		for (Hook<EntityHurtModifier> hook : hooks) {
+			if (hook.effect() instanceof PreHitModifier effect) {
+				effect.recall(target);
+			}
+		}
 		for (Hook<EntityHurtModifier> hook : hooks) {
 			hook.run(weapon, level, onHit -> onHit.hurtEnemy(weapon, target, attacker));
 		}
@@ -295,9 +300,7 @@ public final class TraitDispatch {
 
 			CompoundTag before = this.trait.toNBT();
 			R result = action.apply(this.effect);
-			if (!before.equals(this.trait.toNBT())) {
-				LootUtils.updateModifier(gear, this.trait);
-			}
+			LootUtils.updateModifier(gear, this.trait.tagName(), before, this.trait.toNBT());
 			return result;
 		}
 	}

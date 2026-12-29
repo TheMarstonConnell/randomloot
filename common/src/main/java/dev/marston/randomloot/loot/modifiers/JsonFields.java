@@ -34,6 +34,8 @@ final class JsonFields {
 	private final DynamicOps<JsonElement> ops;
 	private final String where;
 	private final boolean client;
+	/** How many levels the trait has above its first, once that is known. */
+	int steps;
 	private final Set<String> read = new LinkedHashSet<>();
 
 	/** What a description may refer to: numbers by level, and words such as an effect's name. */
@@ -51,7 +53,9 @@ final class JsonFields {
 	}
 
 	JsonFields child(JsonElement json, String name) {
-		return new JsonFields(json, this.ops, at(name), this.client);
+		JsonFields child = new JsonFields(json, this.ops, at(name), this.client);
+		child.steps = this.steps;
+		return child;
 	}
 
 	String at(String key) {
@@ -85,6 +89,24 @@ final class JsonFields {
 		LevelValue value = LevelValue.constant(fallback);
 		this.numbers.put(key, value);
 		return value;
+	}
+
+	/** A number from 0 to 1 at every level the trait has. */
+	LevelValue chance(String key) {
+		LevelValue chance = level(key);
+		for (int step = 0; step <= this.steps; step++) {
+			float value = chance.at(step);
+			// A little over 1 is what base + step * per_level can make of a sum of exactly 1.
+			if (!(value >= 0 && value <= 1.0001f)) {
+				throw new JsonParseException(at(key) + " should be from 0 to 1, not " + value
+						+ (this.steps == 0 ? "" : " at level " + (step + 1) + " of " + (this.steps + 1)));
+			}
+		}
+		return chance;
+	}
+
+	LevelValue chance(String key, float fallback) {
+		return has(key) ? chance(key) : level(key, fallback);
 	}
 
 	/** A number that is 0 and not for descriptions when it is left out, so that {@code {share}} finds one that is set. */

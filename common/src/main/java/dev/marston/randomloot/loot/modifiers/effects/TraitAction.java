@@ -8,6 +8,7 @@ import dev.marston.randomloot.loot.modifiers.HoldModifier;
 import dev.marston.randomloot.loot.modifiers.LevelValue;
 import dev.marston.randomloot.loot.modifiers.TraitEffect;
 import dev.marston.randomloot.loot.modifiers.WearerHurtModifier;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -102,6 +103,13 @@ public abstract class TraitAction extends TraitEffect implements EntityHurtModif
 			}
 		}
 
+		/** For a share of the weapon's damage. */
+		void requireWeapon() {
+			if (!Set.of(On.HIT, On.KILL).containsAll(this.on)) {
+				throw new JsonParseException("share is of the damage a weapon deals, so it needs on: hit or kill");
+			}
+		}
+
 		private boolean matches(LivingEntity target) {
 			if (this.targetType.isEmpty()) {
 				return true;
@@ -122,9 +130,16 @@ public abstract class TraitAction extends TraitEffect implements EntityHurtModif
 	 * @param other the entity on the other end, or null when there is none
 	 * @param pos   where it happened: the block that broke, else where the target or holder is
 	 */
-	protected record Event(ItemStack gear, ServerLevel level, LivingEntity holder, @Nullable LivingEntity other,
+	protected record Event(On on, ItemStack gear, ServerLevel level, LivingEntity holder, @Nullable LivingEntity other,
 			Vec3 pos, @Nullable DamageSource source, @Nullable BlockState broken) {
 	}
+
+	/**
+	 * The events that actions are answering right now, on the server thread. An action can
+	 * cause the event it answers: two players who both hurt whoever hurts them would never
+	 * stop. So while one answers an event, that event sets off no more actions.
+	 */
+	private static final Set<On> ANSWERING = EnumSet.noneOf(On.class);
 
 	protected final Trigger trigger;
 
@@ -147,17 +162,17 @@ public abstract class TraitAction extends TraitEffect implements EntityHurtModif
 
 	@Override
 	public final void hurtEnemy(ItemStack weapon, LivingEntity target, LivingEntity attacker) {
-		run(new Event(weapon, (ServerLevel) target.level(), attacker, target, target.position(), null, null));
+		run(new Event(On.HIT, weapon, (ServerLevel) target.level(), attacker, target, target.position(), null, null));
 	}
 
 	@Override
 	public final void onKill(ItemStack weapon, LivingEntity victim, LivingEntity killer) {
-		run(new Event(weapon, (ServerLevel) victim.level(), killer, victim, victim.position(), null, null));
+		run(new Event(On.KILL, weapon, (ServerLevel) victim.level(), killer, victim, victim.position(), null, null));
 	}
 
 	@Override
 	public final void startBreak(ItemStack tool, BlockState broken, BlockPos pos, LivingEntity breaker) {
-		run(new Event(tool, (ServerLevel) breaker.level(), breaker, null, Vec3.atBottomCenterOf(pos), null, broken));
+		run(new Event(On.BLOCK_BREAK, tool, (ServerLevel) breaker.level(), breaker, null, Vec3.atBottomCenterOf(pos), null, broken));
 	}
 
 	@Override
@@ -165,22 +180,31 @@ public abstract class TraitAction extends TraitEffect implements EntityHurtModif
 		// Paced off the game clock: state stored on held gear resets the block being mined.
 		int ticks = Math.max(1, Math.round(at(this.trigger.interval()) * 20));
 		if (level.getGameTime() % ticks == 0) {
-			run(new Event(gear, level, holder, null, holder.position(), null, null));
+			run(new Event(On.HOLD, gear, level, holder, null, holder.position(), null, null));
 		}
 	}
 
 	@Override
 	public final float onWearerHurt(ItemStack armor, LivingEntity wearer, DamageSource source, float damage) {
 		LivingEntity attacker = source.getEntity() instanceof LivingEntity living && living != wearer ? living : null;
-		run(new Event(armor, (ServerLevel) wearer.level(), wearer, attacker, wearer.position(), source, null));
+		run(new Event(On.HURT, armor, (ServerLevel) wearer.level(), wearer, attacker, wearer.position(), source, null));
 		return damage;
 	}
 
 	private void run(Event event) {
-		if (!conditionsHold(event)) {
+		if (ANSWERING.contains(event.on()) || !conditionsHold(event)) {
 			return;
 		}
 
+		ANSWERING.add(event.on());
+		try {
+			actOnTargets(event);
+		} finally {
+			ANSWERING.remove(event.on());
+		}
+	}
+
+	private void actOnTargets(Event event) {
 		switch (this.trigger.target()) {
 		case HOLDER -> act(event, event.holder());
 		case TARGET -> {

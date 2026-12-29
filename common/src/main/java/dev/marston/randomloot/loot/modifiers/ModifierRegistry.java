@@ -57,11 +57,7 @@ public final class ModifierRegistry {
 		return loaded.traits().get(tagOf(name));
 	}
 
-	/** The tags of the mod's own traits, whatever the datapacks did with them. */
-	public static Set<String> builtInTags() {
-		return BUILT_IN.keySet();
-	}
-
+	/** The mod's own definitions by tag, whatever the datapacks did with them. */
 	static Map<String, TraitDeclaration> builtIn() {
 		return BUILT_IN;
 	}

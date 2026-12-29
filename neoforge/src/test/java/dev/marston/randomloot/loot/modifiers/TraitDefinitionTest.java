@@ -118,7 +118,7 @@ class TraitDefinitionTest {
 		try (Stream<Path> files = Files.list(OWN.resolve("data/randomloot/randomloot/trait"))) {
 			Set<String> inFolder = files.map(file -> file.getFileName().toString().replace(".json", ""))
 					.collect(Collectors.toCollection(TreeSet::new));
-			assertEquals(inFolder, new TreeSet<>(ModifierRegistry.builtInTags()));
+			assertEquals(inFolder, new TreeSet<>(ModifierRegistry.builtIn().keySet()));
 		}
 	}
 
@@ -140,7 +140,7 @@ class TraitDefinitionTest {
 		file("ice", "ice/randomloot/trait/frostbite.json", FROSTBITE);
 		load("ice");
 
-		assertEquals(ModifierRegistry.builtInTags().size() + 1, ModifierRegistry.getModifiers().size());
+		assertEquals(ModifierRegistry.builtIn().size() + 1, ModifierRegistry.getModifiers().size());
 		Modifier trait = ModifierRegistry.getModifier("ice:frostbite");
 		assertNotNull(trait);
 		assertEquals("25% chance to freeze for 2 seconds (II).", trait.description());
@@ -211,6 +211,15 @@ class TraitDefinitionTest {
 		assertProblem("color", FROSTBITE.replace("aqua", "bold"));
 		assertProblem("requirements", FROSTBITE.replace("target_entity", "the_target"));
 		assertProblem("have a target", FROSTBITE.replace("\"on\": \"hit\"", "\"on\": \"hold\", \"target\": \"target\""));
+		assertProblem("effects[0].chance should be from 0 to 1", FROSTBITE.replace("[0.25, 0.5]", "25"));
+		assertProblem("at level 3 of 3", FROSTBITE.replace("[0.25, 0.5]", "{ \"base\": 0.5, \"per_level\": 0.3 }"));
+		assertProblem("effects[0].on", FROSTBITE.replace("\"on\": \"hit\"", "\"on\": \"hold\", \"target\": \"target\""));
+		assertProblem("effects[1].blocks: there is no block", """
+				{ "name": "Dig", "description": "x", "fits": ["pickaxe"],
+				  "effects": [{ "type": "smelt_drops" }, { "type": "fell_tree", "blocks": "minecraft:stoen" }] }""");
+		assertProblem("effects[0].type bonus_damage: share", """
+				{ "name": "Spite", "description": "x", "fits": ["#armor"],
+				  "effects": [{ "type": "bonus_damage", "on": "hurt", "target": "target", "share": 1 }] }""");
 		// Both keep "points" on the gear.
 		assertProblem("cannot share", """
 				{ "name": "Both", "description": "x", "fits": ["sword"],
@@ -252,8 +261,29 @@ class TraitDefinitionTest {
 	}
 
 	@Test
+	void aWeightsFileWithAMistakeCountsForNothing() throws IOException {
+		file("low", "randomloot/randomloot/trait_weights.json", "{ \"critical\": 7 }");
+		file("high", "randomloot/randomloot/trait_weights.json", "{ \"critical\": 0, \"combo\": -1 }");
+		load("low", "high");
+
+		assertEquals(7, ModifierRegistry.getModifier("critical").weight());
+		assertEquals(TraitDeclaration.DEFAULT_WEIGHT, ModifierRegistry.getModifier("combo").weight());
+	}
+
+	@Test
+	void aDefinitionTooLargeToSendIsSkipped() throws IOException {
+		file("big", "big/randomloot/trait/big.json", FROSTBITE.replace("Frostbite", "x".repeat(1 << 18)));
+		file("big", "big/randomloot/trait/small.json", FROSTBITE);
+		load("big");
+
+		assertNull(ModifierRegistry.getModifier("big:big"));
+		assertNotNull(ModifierRegistry.getModifier("big:small"));
+	}
+
+	@Test
 	void aClientEndsUpWithTheServersTraits() throws IOException {
 		file("ice", "ice/randomloot/trait/frostbite.json", FROSTBITE);
+		file("ice", "randomloot/randomloot/trait_weights.json", "{ \"critical\": 0 }");
 		load("ice");
 		Map<String, String> server = shown();
 
@@ -265,6 +295,7 @@ class TraitDefinitionTest {
 
 		TraitLoader.receive(TraitSync.STREAM_CODEC.decode(wire), REGISTRIES);
 		assertEquals(server, shown());
+		assertEquals(0, ModifierRegistry.getModifier("critical").weight());
 	}
 
 	@Test

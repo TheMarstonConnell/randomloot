@@ -184,6 +184,18 @@ public class LootUtils {
 	}
 
 	/**
+	 * Refreshes the derived components of gear whose traits now work out differently: a
+	 * datapack or the config changed a trait that feeds its stats, perhaps while the gear
+	 * was away in a chest. Gear that is up to date is not written to.
+	 */
+	public static void restampDerivedComponents(ItemStack stack) {
+		if (stack.getItem() instanceof LootGearItem gear && !isRolling(stack)
+				&& !gear.buildAttributeModifiers(stack).equals(stack.get(DataComponents.ATTRIBUTE_MODIFIERS))) {
+			refreshDerivedComponents(stack);
+		}
+	}
+
+	/**
 	 * Server-side driver for rolling items, called from inventoryTick. Returns true
 	 * while the roll is running (callers skip their normal tick), revealing the item
 	 * with a sound once its time is up.
@@ -415,6 +427,27 @@ public class LootUtils {
 			}
 		}
 		return traits;
+	}
+
+	/**
+	 * Saves what one hook changed in a trait the gear carries: the fields that differ between
+	 * {@code before} and {@code after}, and no others. A hook can set off another event, such
+	 * as a kill, whose own hooks have saved to the same trait in the meantime.
+	 */
+	public static void updateModifier(ItemStack item, String tagName, CompoundTag before, CompoundTag after) {
+		if (before.equals(after) || !hasRawTrait(item, tagName)) {
+			return;
+		}
+
+		GearTags.mutate(item, Modifier.MODTAG, modifiers -> {
+			CompoundTag saved = modifiers.getCompoundOrEmpty(tagName).copy();
+			for (String key : after.keySet()) {
+				if (!Objects.equals(after.get(key), before.get(key))) {
+					saved.put(key, after.get(key));
+				}
+			}
+			modifiers.put(tagName, saved);
+		});
 	}
 
 	/**
