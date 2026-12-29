@@ -3212,9 +3212,8 @@ public final class GameTestBodies {
 				              { "type": "multiply_drops", "on": "kill", "times": 2 }] }
 				""", "drop/randomloot/trait/flood.json", """
 				{ "name": "Flood", "description": "x", "fits": ["#any"],
-				  "effects": [{ "type": "multiply_drops", "on": "kill", "times": 64 },
-				              { "type": "multiply_drops", "on": "kill", "times": 64 },
-				              { "type": "multiply_drops", "on": "kill", "times": 64 }] }
+				  "effects": [{ "type": "multiply_drops", "on": "kill", "times": 64, "cooldown": 100 },
+				              { "type": "multiply_drops", "on": "kill", "times": 64, "cooldown": 100 }] }
 				"""), () -> {
 			ItemStack pick = newTool(ToolType.PICKAXE, "drop:dig");
 			ServerPlayer player = survivalPlayerHolding(helper, pick);
@@ -3247,9 +3246,12 @@ public final class GameTestBodies {
 
 			player.setItemInHand(InteractionHand.MAIN_HAND, newTool(ToolType.SWORD, "drop:flood"));
 			LivingEntity cow = helper.spawn(EntityTypes.COW, spot);
-			int flood = TraitDispatch.killDrops(cow, player.damageSources().playerAttack(player),
-					List.of(new ItemStack(Items.DIAMOND_SWORD))).size();
-			helper.assertTrue(flood == 64, "only the first of the three has room: " + flood);
+			// The second has no room after the first, so its cooldown starts with the next kill.
+			for (int expected : new int[] { 64, 64, 1 }) {
+				int flood = TraitDispatch.killDrops(cow, player.damageSources().playerAttack(player),
+						List.of(new ItemStack(Items.DIAMOND_SWORD))).size();
+				helper.assertTrue(flood == expected, "should drop " + expected + ", not " + flood);
+			}
 			player.discard();
 		});
 		helper.succeed();

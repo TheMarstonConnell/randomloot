@@ -275,8 +275,8 @@ public final class TraitDispatch {
 				List<ItemStack> changed = hook.call(event, effect -> effect.changeDrops(event, incoming));
 				if (changed.size() <= most) {
 					drops = changed;
+					hook.ran(event);
 				}
-				hook.ran(event);
 			}
 		}
 		return drops;
