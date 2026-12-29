@@ -217,9 +217,13 @@ class TraitDefinitionTest {
 		assertProblem("effects[1].blocks: there is no block", """
 				{ "name": "Dig", "description": "x", "fits": ["pickaxe"],
 				  "effects": [{ "type": "smelt_drops" }, { "type": "fell_tree", "blocks": "minecraft:stoen" }] }""");
-		assertProblem("effects[0].type bonus_damage: share", """
+		assertProblem("effects[0].share is of the damage", """
 				{ "name": "Spite", "description": "x", "fits": ["#armor"],
 				  "effects": [{ "type": "bonus_damage", "on": "hurt", "target": "target", "share": 1 }] }""");
+		assertProblem("effects[0].target", """
+				{ "name": "Ouch", "description": "x", "fits": ["sword"],
+				  "effects": [{ "type": "bonus_damage", "on": "hit", "target": "holder", "amount": 1 }] }""");
+		assertProblem("levels.max should be at most", FROSTBITE.replace("\"max\": 3", "\"max\": 2147483647"));
 		// Both keep "points" on the gear.
 		assertProblem("cannot share", """
 				{ "name": "Both", "description": "x", "fits": ["sword"],

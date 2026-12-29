@@ -87,7 +87,11 @@ public final class TraitLoader extends SimplePreparableReloadListener<Map<String
 	protected Map<String, TraitDeclaration> prepare(ResourceManager resources, ProfilerFiller profiler) {
 		Map<String, Integer> weights = readWeights(resources);
 		Map<String, TraitDeclaration> declarations = new TreeMap<>();
+		// Room for the mod's own traits first: any of them may have to stand in for a bad file.
 		int size = 0;
+		for (TraitDeclaration builtIn : ModifierRegistry.builtIn().values()) {
+			size += TraitSync.sizeOf(read(builtIn.tag, builtIn.source, weights.get(builtIn.tag)), TraitSync.MAX_BYTES - size);
+		}
 		for (Map.Entry<Identifier, Resource> file : FILES.listMatchingResources(resources).entrySet()) {
 			String tag = ModifierRegistry.tagOf(FILES.fileToId(file.getKey()).toString());
 			TraitDeclaration declaration;

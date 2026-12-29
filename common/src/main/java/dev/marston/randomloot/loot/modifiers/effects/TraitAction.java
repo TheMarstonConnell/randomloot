@@ -103,13 +103,6 @@ public abstract class TraitAction extends TraitEffect implements EntityHurtModif
 			}
 		}
 
-		/** For a share of the weapon's damage. */
-		void requireWeapon() {
-			if (!Set.of(On.HIT, On.KILL).containsAll(this.on)) {
-				throw new JsonParseException("share is of the damage a weapon deals, so it needs on: hit or kill");
-			}
-		}
-
 		private boolean matches(LivingEntity target) {
 			if (this.targetType.isEmpty()) {
 				return true;

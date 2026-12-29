@@ -8,11 +8,8 @@ public class Heal extends TraitAction {
 	private final LevelValue share;
 	private final LevelValue amount;
 
-	public Heal(Trigger trigger, LevelValue share, boolean usesShare, LevelValue amount) {
+	public Heal(Trigger trigger, LevelValue share, LevelValue amount) {
 		super(trigger);
-		if (usesShare) {
-			trigger.requireWeapon();
-		}
 		this.share = share;
 		this.amount = amount;
 	}

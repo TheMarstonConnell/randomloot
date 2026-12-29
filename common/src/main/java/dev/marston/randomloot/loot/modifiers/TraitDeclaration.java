@@ -42,6 +42,9 @@ public final class TraitDeclaration {
 	/** How likely a trait is to be rolled, next to the others, when its definition does not say. */
 	public static final int DEFAULT_WEIGHT = 10;
 
+	/** The highest level a trait may have. Every level is checked as the definition is read. */
+	private static final int MAX_LEVEL = 1000;
+
 	/** The sets of gear a definition can name with a #. */
 	private static final Map<String, Set<ToolType>> GEAR_SETS = Map.of(
 			"weapons", EnumSet.of(ToolType.SWORD, ToolType.AXE),
@@ -127,6 +130,9 @@ public final class TraitDeclaration {
 			levels.finish();
 			if (this.maxLevel < this.minLevel) {
 				throw new JsonParseException("levels.max is below levels.min");
+			}
+			if (this.maxLevel > MAX_LEVEL) {
+				throw new JsonParseException("levels.max should be at most " + MAX_LEVEL + ", not " + this.maxLevel);
 			}
 		} else {
 			this.minLevel = 0;

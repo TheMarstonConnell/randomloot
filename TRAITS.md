@@ -88,7 +88,7 @@ If several packs have this file, their entries are combined. Where two name the 
 | `fits` | yes | A list of gear: `pickaxe`, `axe`, `shovel`, `sword`, `helmet`, `chestplate`, `leggings`, `boots`, or a group: `#weapons` (sword, axe), `#mining_tools` (pickaxe, axe, shovel), `#hand_held`, `#armor`, `#any`. |
 | `effects` | yes | What the trait does. See [effects](#effects). |
 | `color` | | A chat colour, such as `dark_red`. Default `white`. |
-| `levels` | | `{ "min": 1, "max": 3 }`. `min` is 1 if left out. Without `levels`, the trait has one level. |
+| `levels` | | `{ "min": 1, "max": 3 }`. `min` is 1 if left out. `max` can be up to 1000. Without `levels`, the trait has one level. |
 | `maxed_name` | | A name used only at the top level. |
 | `excludes` | | Traits that cannot share gear with this one. It works both ways. |
 | `found_in` | | Where gear has to come from to take the trait. See below. |

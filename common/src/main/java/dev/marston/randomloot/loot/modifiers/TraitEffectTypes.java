@@ -86,18 +86,15 @@ public final class TraitEffectTypes {
 			return () -> new Ignite(trigger, seconds);
 		});
 		action("bonus_damage", (f, trigger) -> {
-			requireOne(f, "share", "amount");
-			boolean usesShare = f.has("share");
-			LevelValue share = f.optionalLevel("share");
+			requireOther(f, trigger);
+			LevelValue share = shareOrAmount(f, trigger);
 			LevelValue amount = f.optionalLevel("amount");
-			return () -> new BonusDamage(trigger, share, usesShare, amount);
+			return () -> new BonusDamage(trigger, share, amount);
 		});
 		action("heal", (f, trigger) -> {
-			requireOne(f, "share", "amount");
-			boolean usesShare = f.has("share");
-			LevelValue share = f.optionalLevel("share");
+			LevelValue share = shareOrAmount(f, trigger);
 			LevelValue amount = f.optionalLevel("amount");
-			return () -> new Heal(trigger, share, usesShare, amount);
+			return () -> new Heal(trigger, share, amount);
 		});
 		action("knockback", (f, trigger) -> {
 			LevelValue strength = f.level("strength");
@@ -311,12 +308,6 @@ public final class TraitEffectTypes {
 		}
 		Supplier<? extends TraitEffect> factory = type.read(fields);
 		fields.finish();
-		try {
-			// An effect refuses a combination it cannot do as it is made.
-			factory.get();
-		} catch (JsonParseException e) {
-			throw new JsonParseException(fields.at("type") + " " + name + ": " + e.getMessage());
-		}
 		return new EffectDeclaration(factory, Map.copyOf(fields.numbers), Map.copyOf(fields.words));
 	}
 
@@ -377,9 +368,21 @@ public final class TraitEffectTypes {
 		return List.of(new TagOrElementLocation(Identifier.fromNamespaceAndPath(namespace, path), true));
 	}
 
-	private static void requireOne(JsonFields f, String a, String b) {
-		if (!f.has(a) && !f.has(b)) {
-			throw new JsonParseException(f.at(a) + " or " + f.at(b) + " is missing");
+	/** The {@code share} of the weapon's damage, for a type that takes one, an {@code amount} or both. */
+	private static LevelValue shareOrAmount(JsonFields f, Trigger trigger) {
+		if (!f.has("share") && !f.has("amount")) {
+			throw new JsonParseException(f.at("share") + " or " + f.at("amount") + " is missing");
+		}
+		if (f.has("share") && !Set.of(On.HIT, On.KILL).containsAll(trigger.on())) {
+			throw new JsonParseException(f.at("share") + " is of the damage a weapon deals, so it needs on: hit or kill");
+		}
+		return f.optionalLevel("share");
+	}
+
+	/** For something nobody would do to themselves. */
+	private static void requireOther(JsonFields f, Trigger trigger) {
+		if (trigger.target() == Target.HOLDER) {
+			throw new JsonParseException(f.at("target") + " cannot be the holder here");
 		}
 	}
 }
