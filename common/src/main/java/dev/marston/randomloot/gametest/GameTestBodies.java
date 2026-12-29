@@ -8,6 +8,7 @@ import java.util.stream.Stream;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestion;
+import io.netty.buffer.Unpooled;
 
 import dev.marston.randomloot.Config;
 import dev.marston.randomloot.GenWiki;
@@ -53,6 +54,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.resources.Identifier;
@@ -1931,7 +1933,28 @@ public final class GameTestBodies {
 			helper.assertFalse(TraitRecipeExample.of(traitRecipe(helper, "critical")).stream()
 					.anyMatch(TraitRecipeExample::adds), "a disabled trait should not show as addable");
 		}
+
+		// A client's own config must not decide what it shows of the server's recipes.
+		TraitAdditionRecipe critical = traitRecipe(helper, "critical");
+		TraitAdditionRecipe syncedOff;
+		try (Config.Substitution off = Config.traitToggle("critical").substitute(false)) {
+			syncedOff = synced(helper, critical);
+		}
+		helper.assertFalse(TraitRecipeExample.of(syncedOff).stream().anyMatch(TraitRecipeExample::adds),
+				"a trait off on the server should not show as addable on a client that has it on");
+		TraitAdditionRecipe syncedOn = synced(helper, critical);
+		try (Config.Substitution off = Config.traitToggle("critical").substitute(false)) {
+			helper.assertTrue(TraitRecipeExample.of(syncedOn).stream().anyMatch(TraitRecipeExample::adds),
+					"a trait on on the server should show as addable on a client that has it off");
+		}
 		helper.succeed();
+	}
+
+	/** The recipe as a client receives it: written to a packet and read back. */
+	private static TraitAdditionRecipe synced(GameTestHelper helper, TraitAdditionRecipe recipe) {
+		RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess());
+		TraitAdditionRecipe.STREAM_CODEC.encode(buf, recipe);
+		return TraitAdditionRecipe.STREAM_CODEC.decode(buf);
 	}
 
 	/**

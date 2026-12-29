@@ -209,6 +209,7 @@ Big jump — Minecraft adopted calendar versioning and shipped deobfuscated. See
 
 ## Recipe viewers (JEI, REI)
 - `TraitRecipeExample.of(recipe)` turns a trait recipe into drawable examples (add, then remove, per gear type the trait fits); both plugins only pass those on, and the `trait_recipe_examples` gametest holds them to what the smithing table accepts. No viewer shows a custom `SmithingRecipe` class by itself: without a plugin JEI has 60 blank entries on NeoForge and nothing on Fabric, REI has nothing.
+- **Config toggles**: the config is a local file on each side, so the server's toggle travels in `TraitAdditionRecipe.STREAM_CODEC`; ask `recipe.canAdd()`, never the config, when drawing. Viewers learn of a changed toggle at the next recipe sync: `/reload` or rejoining.
 - **Discovery**: NeoForge scans for `@JeiPlugin` / `@REIPluginCommon` (the second is NeoForge-only, hence the `NeoForgeReiPlugin` subclass); Fabric uses the `jei_mod_plugin` / `rei_common` entrypoints.
 - **Fabric sync**: JEI on Fabric only syncs `minecraft:` recipe serializers, so `RandomLootFabric` calls `RecipeSynchronization.synchronizeRecipeSerializer` for ours. A new custom recipe type that JEI should show needs the same call.
 - **Not covered**: EMI has no build past 1.21.1. REI 26.4.827 on a NeoForge *dedicated server* fails in its own plugin (`NoClassDefFoundError: LocalPlayer`) for every mod's recipes, vanilla's included; its client then falls back to `TraitAdditionRecipe.display()`, which shows any gear in and any gear out.

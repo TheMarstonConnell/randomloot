@@ -3,10 +3,10 @@ package dev.marston.randomloot.recipes;
 import java.util.ArrayList;
 import java.util.List;
 
-import dev.marston.randomloot.Config;
 import dev.marston.randomloot.items.ModItems;
 import dev.marston.randomloot.loot.LootUtils;
 import dev.marston.randomloot.loot.ToolType;
+import dev.marston.randomloot.loot.TraitEligibility;
 import dev.marston.randomloot.loot.TraitGrant;
 import dev.marston.randomloot.loot.modifiers.Modifier;
 import dev.marston.randomloot.loot.modifiers.ModifierRegistry;
@@ -27,8 +27,8 @@ public record TraitRecipeExample(ItemStack template, ItemStack base, ItemStack a
 
 	/**
 	 * Every example of a recipe: adding the trait to plain gear of each type it fits, then
-	 * taking it back off. A trait switched off in the config can only be taken off, and a
-	 * trait id the registry does not know has no examples.
+	 * taking it back off. A trait switched off in the server's config can only be taken off,
+	 * and a trait id the registry does not know has no examples.
 	 */
 	public static List<TraitRecipeExample> of(TraitAdditionRecipe recipe) {
 		Modifier trait = ModifierRegistry.getModifier(recipe.trait);
@@ -39,7 +39,7 @@ public record TraitRecipeExample(ItemStack template, ItemStack base, ItemStack a
 		List<TraitRecipeExample> adding = new ArrayList<>();
 		List<TraitRecipeExample> removing = new ArrayList<>();
 		for (ToolType type : ToolType.values()) {
-			if (type == ToolType.NULL || !trait.forTool(type)) {
+			if (type == ToolType.NULL || !TraitEligibility.fits(type, trait)) {
 				continue;
 			}
 			ItemStack plain = new ItemStack(type.isArmor() ? ModItems.ARMOR.get() : ModItems.TOOL.get());
@@ -47,7 +47,7 @@ public record TraitRecipeExample(ItemStack template, ItemStack base, ItemStack a
 			// Forced, because the gate would refuse a biome trait: example gear is from nowhere.
 			ItemStack traited = TraitGrant.force(plain.copy(), trait).gear();
 
-			if (Config.traitEnabled(trait.tagName())) {
+			if (recipe.canAdd()) {
 				adding.add(example(recipe, ModItems.MOD_ADD.get(), plain, traited));
 			}
 			removing.add(example(recipe, ModItems.MOD_SUB.get(), traited, plain));

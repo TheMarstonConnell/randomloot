@@ -41,7 +41,11 @@ public class RandomLootJeiPlugin implements IModPlugin {
 
 	private static class TraitExtension implements ISmithingCategoryExtension<TraitAdditionRecipe> {
 
-		/** Built once per recipe: some traits roll a value when granted, so a rebuilt example need not match. */
+		/**
+		 * Built once per recipe: some traits roll a value when granted, so a rebuilt example
+		 * need not match. A recipe sync brings new recipes and restarts JEI, which makes a
+		 * new extension, so nothing here outlives the server's config as last synced.
+		 */
 		private final Map<TraitAdditionRecipe, List<TraitRecipeExample>> examples = new ConcurrentHashMap<>();
 
 		private List<TraitRecipeExample> examples(TraitAdditionRecipe recipe) {
@@ -86,15 +90,19 @@ public class RandomLootJeiPlugin implements IModPlugin {
 			if (shown == null) {
 				return;
 			}
+			TraitRecipeExample displayed = shown;
 			if (focuses.getItemStackFocuses(RecipeIngredientRole.INPUT)
 					.anyMatch(focus -> isOtherTemplate(focus.getTypedValue().getIngredient(), shown))) {
 				// The player asked about the other template, which undoes what this example does.
 				TraitRecipeExample undone = find(recipe,
 						e -> ItemStack.isSameItemSameComponents(e.base(), shown.result()));
-				show(undone == null ? shown : undone, templateSlot, baseSlot, additionSlot, outputSlot);
-				return;
+				displayed = undone == null ? shown : undone;
 			}
-			show(shown, templateSlot, baseSlot, additionSlot, outputSlot);
+
+			templateSlot.createDisplayOverrides().add(displayed.template());
+			baseSlot.createDisplayOverrides().add(displayed.base());
+			additionSlot.createDisplayOverrides().add(displayed.addition());
+			outputSlot.createDisplayOverrides().add(displayed.result());
 		}
 
 		@Nullable
@@ -104,14 +112,6 @@ public class RandomLootJeiPlugin implements IModPlugin {
 
 		private static boolean isOtherTemplate(ItemStack stack, TraitRecipeExample shown) {
 			return stack.is((shown.adds() ? ModItems.MOD_SUB : ModItems.MOD_ADD).get());
-		}
-
-		private static void show(TraitRecipeExample shown, IRecipeSlotDrawable templateSlot,
-				IRecipeSlotDrawable baseSlot, IRecipeSlotDrawable additionSlot, IRecipeSlotDrawable outputSlot) {
-			templateSlot.createDisplayOverrides().add(shown.template());
-			baseSlot.createDisplayOverrides().add(shown.base());
-			additionSlot.createDisplayOverrides().add(shown.addition());
-			outputSlot.createDisplayOverrides().add(shown.result());
 		}
 	}
 }
