@@ -22,7 +22,6 @@ import java.util.stream.Stream;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestion;
-import io.netty.buffer.Unpooled;
 
 import org.apache.commons.io.FileUtils;
 import dev.marston.randomloot.loot.modifiers.TraitLoader;
@@ -50,12 +49,15 @@ import dev.marston.randomloot.loot.modifiers.effects.AttributeBoost;
 import dev.marston.randomloot.loot.modifiers.Modifier;
 import dev.marston.randomloot.loot.modifiers.ModifierConstants;
 import dev.marston.randomloot.loot.modifiers.ModifierRegistry;
+import dev.marston.randomloot.network.ServerTraitToggles;
+import dev.marston.randomloot.network.TraitToggleSync;
 import dev.marston.randomloot.platform.GameHook;
 import dev.marston.randomloot.platform.GameHooks;
 import dev.marston.randomloot.recipes.TraitAdditionRecipe;
 import dev.marston.randomloot.recipes.TraitRecipeExample;
 import dev.marston.randomloot.loot.modifiers.TraitDispatch;
 import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
+import io.netty.buffer.Unpooled;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -70,7 +72,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.resources.Identifier;
@@ -102,6 +104,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.Items;
 import net.minecraft.stats.Stats;
 import net.minecraft.util.RandomSource;
@@ -1639,6 +1642,50 @@ public final class GameTestBodies {
 	}
 
 	/**
+	 * A client connected to a server goes by that server's trait toggles, in the gear's
+	 * traits, its tooltip and what recipe viewers list, whichever of the two has the trait off; and by its own
+	 * again once it leaves. The server's toggles take the trip through a packet buffer.
+	 *
+	 * <p>Both sides are played by this one JVM, a side at a time, inside one tick.
+	 */
+	public static void clientFollowsServerToggles(GameTestHelper helper) {
+		ItemStack armor = newArmor(ToolType.CHESTPLATE, "thorny");
+		TraitAdditionRecipe thorny = traitRecipe(helper, "thorny");
+
+		for (boolean onServer : new boolean[] { true, false }) {
+			ServerTraitToggles sent;
+			try (Config.Substitution server = Config.traitToggle("thorny").substitute(onServer)) {
+				sent = new ServerTraitToggles(Config.disabledTraits());
+			}
+			FriendlyByteBuf wire = new FriendlyByteBuf(Unpooled.buffer());
+			ServerTraitToggles.CODEC.encode(wire, sent);
+
+			try (Config.Substitution client = Config.traitToggle("thorny").substitute(!onServer)) {
+				assertShowsThorny(helper, armor, !onServer, "before joining");
+				TraitToggleSync.onReceived(ServerTraitToggles.CODEC.decode(wire));
+				assertShowsThorny(helper, armor, onServer, "connected to a server with the trait " + (onServer ? "on" : "off"));
+				helper.assertTrue(TraitRecipeExample.of(thorny).stream().anyMatch(TraitRecipeExample::adds) == onServer,
+						"recipe viewers should list adding a trait exactly when the server has it on");
+				TraitToggleSync.onClientConnectionChange();
+				assertShowsThorny(helper, armor, !onServer, "after leaving");
+			} finally {
+				Config.dropServerToggles();
+			}
+		}
+
+		helper.succeed();
+	}
+
+	private static void assertShowsThorny(GameTestHelper helper, ItemStack armor, boolean expected, String when) {
+		String name = ModifierRegistry.getModifier("thorny").name();
+		boolean inTooltip = armor.getTooltipLines(Item.TooltipContext.of(helper.getLevel()), null, TooltipFlag.NORMAL)
+				.stream().anyMatch(line -> line.getString().contains(name));
+		helper.assertTrue(inTooltip == expected, "the tooltip should " + (expected ? "" : "not ") + "list Thorny " + when);
+		helper.assertTrue(LootUtils.hasEnabledModifier(armor, "thorny") == expected,
+				"Thorny should " + (expected ? "" : "not ") + "count as enabled " + when);
+	}
+
+	/**
 	 * Every shipped advancement parsed and loaded. A malformed advancement JSON (or an
 	 * unregistered criterion trigger id) is silently dropped at datapack load with only a
 	 * log line, so this is the regression net for the whole advancement tab.
@@ -1963,27 +2010,7 @@ public final class GameTestBodies {
 					.anyMatch(TraitRecipeExample::adds), "a disabled trait should not show as addable");
 		}
 
-		// A client's own config must not decide what it shows of the server's recipes.
-		TraitAdditionRecipe critical = traitRecipe(helper, "critical");
-		TraitAdditionRecipe syncedOff;
-		try (Config.Substitution off = Config.traitToggle("critical").substitute(false)) {
-			syncedOff = synced(helper, critical);
-		}
-		helper.assertFalse(TraitRecipeExample.of(syncedOff).stream().anyMatch(TraitRecipeExample::adds),
-				"a trait off on the server should not show as addable on a client that has it on");
-		TraitAdditionRecipe syncedOn = synced(helper, critical);
-		try (Config.Substitution off = Config.traitToggle("critical").substitute(false)) {
-			helper.assertTrue(TraitRecipeExample.of(syncedOn).stream().anyMatch(TraitRecipeExample::adds),
-					"a trait on on the server should show as addable on a client that has it off");
-		}
 		helper.succeed();
-	}
-
-	/** The recipe as a client receives it: written to a packet and read back. */
-	private static TraitAdditionRecipe synced(GameTestHelper helper, TraitAdditionRecipe recipe) {
-		RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess());
-		TraitAdditionRecipe.STREAM_CODEC.encode(buf, recipe);
-		return TraitAdditionRecipe.STREAM_CODEC.decode(buf);
 	}
 
 	/**
@@ -2318,6 +2345,9 @@ public final class GameTestBodies {
 		Set<GameHook> undelivered = GameHooks.undelivered();
 		undelivered.remove(GameHook.SERVER_STOPPING);
 		undelivered.remove(GameHook.TRAITS_RECEIVED);
+		// A gametest server has no client.
+		undelivered.remove(GameHook.SERVER_TOGGLES);
+		undelivered.remove(GameHook.CLIENT_CONNECTION);
 		helper.assertTrue(undelivered.isEmpty(), "this loader never delivered these hooks: " + undelivered);
 
 		helper.succeed();

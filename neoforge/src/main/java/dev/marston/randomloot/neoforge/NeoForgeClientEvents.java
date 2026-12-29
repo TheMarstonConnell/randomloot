@@ -5,11 +5,13 @@ import dev.marston.randomloot.loot.LootUtils;
 import dev.marston.randomloot.loot.modifiers.TraitSync;
 import dev.marston.randomloot.platform.GameHooks;
 import net.minecraft.client.Minecraft;
+import dev.marston.randomloot.network.ServerTraitToggles;
 import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.resources.Identifier;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
@@ -31,5 +33,16 @@ public final class NeoForgeClientEvents {
     public static void registerPayloadHandlers(RegisterClientPayloadHandlersEvent event) {
         event.register(TraitSync.TYPE, (traits, context) -> GameHooks.traitsReceived(traits,
                 context.player().registryAccess(), Minecraft.getInstance().hasSingleplayerServer()));
+        event.register(ServerTraitToggles.TYPE, (toggles, context) -> GameHooks.serverToggles(toggles));
+    }
+
+    @SubscribeEvent
+    public static void onLoggingIn(ClientPlayerNetworkEvent.LoggingIn event) {
+        GameHooks.clientConnection();
+    }
+
+    @SubscribeEvent
+    public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+        GameHooks.clientConnection();
     }
 }

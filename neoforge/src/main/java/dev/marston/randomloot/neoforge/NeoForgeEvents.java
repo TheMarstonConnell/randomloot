@@ -3,6 +3,7 @@ package dev.marston.randomloot.neoforge;
 import dev.marston.randomloot.RandomLoot;
 import dev.marston.randomloot.loot.modifiers.TraitLoader;
 import dev.marston.randomloot.loot.modifiers.TraitSync;
+import dev.marston.randomloot.network.ServerTraitToggles;
 import dev.marston.randomloot.platform.GameHooks;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.inventory.SmithingMenu;
@@ -39,7 +40,8 @@ import java.util.Map;
  * {@code mixin/BlockMixin} and {@code mixin/EntityDropsMixin}, ENCHANT_GATE by the {@code supportsEnchantment}
  * overrides on {@link NeoForgeLootItem} and {@link NeoForgeLootArmorItem}, and
  * LOOT_INJECTION by {@code CaseLootModifier} with its two files in
- * {@code data/randomloot/loot_modifiers/}.
+ * {@code data/randomloot/loot_modifiers/}. The client's two hooks, SERVER_TOGGLES and
+ * CLIENT_CONNECTION, are in {@link NeoForgeClientEvents}.
  */
 @EventBusSubscriber(modid = RandomLoot.MODID)
 public final class NeoForgeEvents {
@@ -142,19 +144,25 @@ public final class NeoForgeEvents {
         event.addListener(TraitLoader.ID, GameHooks.traitLoader(event.getServerResources().getRegistryLookup()));
     }
 
+    /** Joining and /reload. Not PlayerLoggedInEvent, which comes after the recipes. The event's player is null for /reload. */
     @SubscribeEvent
     public static void onDatapackSync(OnDatapackSyncEvent event) {
         TraitSync traits = GameHooks.traitSync();
         event.getRelevantPlayers().filter(player -> player.connection.hasChannel(TraitSync.TYPE))
                 .forEach(player -> PacketDistributor.sendToPlayer(player, traits));
+        GameHooks.playerJoin(event.getPlayer());
     }
 
     // Mod-bus events below: @EventBusSubscriber auto-routes by event type in 26.x.
 
-    /** The client's handler is registered in {@link NeoForgeClientEvents}. */
+    /**
+     * Optional, so a client and a server on different versions of the mod can still connect.
+     * The client's handlers are registered in {@link NeoForgeClientEvents}.
+     */
     @SubscribeEvent
     public static void registerPayloads(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playToClient(TraitSync.TYPE, TraitSync.STREAM_CODEC);
+        event.registrar("1").optional().playToClient(TraitSync.TYPE, TraitSync.STREAM_CODEC)
+                .playToClient(ServerTraitToggles.TYPE, ServerTraitToggles.CODEC);
     }
 
     @SubscribeEvent
