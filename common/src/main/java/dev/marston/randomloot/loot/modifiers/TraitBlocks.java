@@ -216,7 +216,11 @@ public final class TraitBlocks {
 
 	/** Keeps {@code fields} as part of an effect that can happen on {@code on}. */
 	private void loadsWith(String on, String fields) {
-		loads("{ \"type\": \"heal\", \"on\": \"" + on + "\", \"target\": \"holder\", " + fields + " }");
+		loads(heal(on, fields));
+	}
+
+	private static String heal(String on, String fields) {
+		return "{ \"type\": \"heal\", \"on\": \"" + on + "\", \"target\": \"holder\", " + fields + " }";
 	}
 
 	/**
@@ -411,12 +415,12 @@ public final class TraitBlocks {
 				Map.entry("nearby_entities", "How many living things are near you. Add a `radius`."),
 				Map.entry("counter", "A number that `count` remembers. Name it with `counter`.")),
 				value -> {
-					String effect = "{ \"type\": \"heal\", \"on\": \"hit\", \"target\": \"holder\", \"amount\": { \"from\": \"" + value + "\"";
 					if (value.equals("counter")) {
 						// Reading a counter needs something that counts it.
-						loads(effect + ", \"counter\": \"x\" } }, { \"type\": \"count\", \"on\": \"hit\", \"counter\": \"x\" }");
+						loads(heal("hit", "\"amount\": { \"from\": \"counter\", \"counter\": \"x\" }")
+								+ ", { \"type\": \"count\", \"on\": \"hit\", \"counter\": \"x\" }");
 					} else {
-						loads(effect + (value.startsWith("nearby") ? ", \"radius\": 5" : "") + " } }");
+						loadsWith("hit", "\"amount\": { \"from\": \"" + value + "\"" + (value.startsWith("nearby") ? ", \"radius\": 5" : "") + " }");
 					}
 				});
 

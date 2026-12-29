@@ -211,6 +211,12 @@ class TraitDefinitionTest {
 		assertGrows("'per_level': [{ 'amount': 1 }, { 'amount': 1, 'operation': 'add_multiplied_base' },"
 				+ " { 'amount': 1, 'operation': 'add_multiplied_total' }]", 4, 20, 72);
 
+		// Doubling and halving cancel out at every level, whichever comes first.
+		String twice = "{ 'amount': 1, 'operation': 'add_multiplied_total' }";
+		String half = "{ 'amount': -0.5, 'operation': 'add_multiplied_total' }";
+		assertEquals(4, growing("'per_level': [" + twice + ", " + half + "]").at(999));
+		assertEquals(4, growing("'per_level': [" + half + ", " + twice + "]").at(999));
+
 		// Far past any float, and still a number.
 		LevelValue huge = growing("'per_level': 1e30, 'operation': 'add_multiplied_total'");
 		assertEquals(Float.MAX_VALUE, huge.at(999));

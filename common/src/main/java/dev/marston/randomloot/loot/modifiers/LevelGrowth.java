@@ -50,15 +50,21 @@ record LevelGrowth(float base, List<PerLevel> perLevel, float min, float max) im
 	public float at(int step) {
 		float sum = this.base;
 		double share = 1;
-		double total = 1;
+		double factor = 1;
 		for (PerLevel change : this.perLevel) {
 			switch (change.operation()) {
 			case ADD_VALUE -> sum += step * change.amount();
 			case ADD_MULTIPLIED_BASE -> share += (double) step * change.amount();
-			// Kept finite, so that a number too large to use is never NaN.
-			case ADD_MULTIPLIED_TOTAL -> total = Math.clamp(total * Math.pow(1.0 + change.amount(), step), -Float.MAX_VALUE, Float.MAX_VALUE);
+			// One factor for a level, raised once: factors that cancel out do so at any level, in any order.
+			case ADD_MULTIPLIED_TOTAL -> factor = finite(factor * (1.0 + change.amount()));
 			}
 		}
+		double total = finite(Math.pow(factor, step));
 		return (float) Math.clamp(sum * share * total, this.min, this.max);
+	}
+
+	/** So that a number too large to use, times 0, is not NaN. */
+	private static double finite(double value) {
+		return Math.clamp(value, -Double.MAX_VALUE, Double.MAX_VALUE);
 	}
 }
