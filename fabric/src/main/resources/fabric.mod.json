@@ -23,6 +23,12 @@
         ],
         "fabric-gametest": [
             "dev.marston.randomloot.fabric.RandomLootFabricGameTests"
+        ],
+        "jei_mod_plugin": [
+            "dev.marston.randomloot.compat.RandomLootJeiPlugin"
+        ],
+        "rei_common": [
+            "dev.marston.randomloot.compat.RandomLootReiPlugin"
         ]
     },
     "mixins": [

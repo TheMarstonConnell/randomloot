@@ -65,6 +65,8 @@ rm -rf ~/.gradle/caches/neoformruntime
 ./gradlew build
 ```
 
+`jei_version` + `jei_minecraft_version` and `rei_version` are tied to Minecraft too: bump them with it (the metadata URLs are beside them in `gradle.properties`). A viewer that has no build for the new version yet can stay on the old one only while it still compiles.
+
 ## Project Structure
 ```
 build-logic/                     # Gradle convention plugins (multiloader-common / multiloader-loader)
@@ -88,7 +90,8 @@ common/src/main/java/dev/marston/randomloot/
 │   ├── TraitGrant.java          #   puts a trait on gear or takes it off; returns what happened
 │   ├── modifiers/TraitDispatch.java #   carries a game event to the traits on a piece of gear
 │   └── modifiers/ModifierRegistry.java #   the trait registry: one TraitDeclaration line per trait
-└── recipes/                     # Custom recipes
+├── recipes/                     # Custom recipes; TraitRecipeExample = what a recipe viewer shows for one
+└── compat/                      # JEI and REI plugins, loaded only by those mods
 common/src/main/resources/       # All assets + data (loader-agnostic)
 neoforge/src/main/java/…/neoforge/   # @Mod entry, event shims, reg helper, item subclasses
 neoforge/src/main/java/…/{ModLootModifiers,loot/CaseLootModifier,gametest/RandomLootGameTests}.java
@@ -211,6 +214,14 @@ Big jump — Minecraft adopted calendar versioning and shipped deobfuscated. See
 - `IItemExtension#canPerformAction` first param changed `ItemStack` → `ItemInstance` (the shared read-only interface implemented by both `ItemStack` and `ItemStackTemplate`). Cast to `ItemStack` inside if you need stack-only utils.
 - `Player.displayClientMessage(Component, boolean)` removed → `player.sendSystemMessage(Component)`.
 - `ItemStackTemplate` is the new immutable stack for data/recipe contexts; `ItemStack.CODEC`/`STREAM_CODEC` still exist and work for recipe deserialization (registries are loaded by recipe-load time).
+
+## Recipe viewers (JEI, REI)
+- `TraitRecipeExample.of(recipe)` turns a trait recipe into drawable examples (add, then remove, per gear type the trait fits); both plugins only pass those on, and the `trait_recipe_examples` gametest holds them to what the smithing table accepts. No viewer shows a custom `SmithingRecipe` class by itself: without a plugin JEI has 60 blank entries on NeoForge and nothing on Fabric, REI has nothing.
+- **Config toggles**: a viewer lists adding a trait only while `TraitEligibility.enabled(trait)`, which on a client is the server's toggle; the toggle sync delivers it before the recipes, so the recipe itself carries none. Viewers draw once per recipe sync, so they show a changed toggle after `/reload` or rejoining (why: see **Toggle sync**).
+- **Discovery**: NeoForge scans for `@JeiPlugin` / `@REIPluginCommon` (the second is NeoForge-only, hence the `NeoForgeReiPlugin` subclass); Fabric uses the `jei_mod_plugin` / `rei_common` entrypoints.
+- **Fabric sync**: JEI on Fabric only syncs `minecraft:` recipe serializers, so `RandomLootFabric` calls `RecipeSynchronization.synchronizeRecipeSerializer` for ours. A new custom recipe type that JEI should show needs the same call.
+- **Not covered**: EMI has no build past 1.21.1. REI 26.4.827 on a NeoForge *dedicated server* fails in its own plugin (`NoClassDefFoundError: LocalPlayer`) for every mod's recipes, vanilla's included; its client then falls back to `TraitAdditionRecipe.display()`, which shows any gear in and any gear out.
+- **Seeing it in a real client, headless**: drop the viewer jars in the run directory's `mods/`, and run under Xvfb with `LIBGL_ALWAYS_SOFTWARE=1 SDL_VIDEO_FORCE_EGL=1` (without the second, 26.4's SDL window fails with "Couldn't find matching GLX visual"). Fabric's client gametest API can open screens and take screenshots.
 
 ## Testing
 

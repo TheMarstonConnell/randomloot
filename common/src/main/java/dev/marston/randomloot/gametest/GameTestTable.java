@@ -107,6 +107,7 @@ public final class GameTestTable {
 			row("smithing_trait_gating", GameTestBodies::smithingTraitGating),
 			row("smithing_craft_sequence", GameTestBodies::smithingCraftSequence),
 			row("trait_recipe_counts_load", GameTestBodies::traitRecipeCountsLoad),
+			row("trait_recipe_examples", GameTestBodies::traitRecipeExamples),
 			row("smithing_take_consumes_count", GameTestBodies::smithingTakeConsumesCount),
 			row("smithing_shift_click_consumes_count", GameTestBodies::smithingShiftClickConsumesCount),
 			row("smithing_removal_costs_one", GameTestBodies::smithingRemovalCostsOne),

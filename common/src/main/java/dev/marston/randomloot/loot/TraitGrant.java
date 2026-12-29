@@ -123,7 +123,8 @@ public final class TraitGrant {
 
 	/**
 	 * {@link #grant} with no gate and no world, for building gear a player could not have
-	 * made: a Thorny sword, a forger that does not exist. Test setup only.
+	 * made: a Thorny sword, a forger that does not exist. For test setup and for the
+	 * example gear a recipe viewer shows ({@link dev.marston.randomloot.recipes.TraitRecipeExample}).
 	 */
 	public static Outcome force(ItemStack gear, Modifier trait) {
 		return write(gear, trait, RandomSource.create());
