@@ -5,6 +5,8 @@ import dev.marston.randomloot.loot.LootUtils;
 import dev.marston.randomloot.loot.modifiers.TraitSync;
 import dev.marston.randomloot.platform.GameHooks;
 import net.fabricmc.api.ClientModInitializer;
+import dev.marston.randomloot.network.ServerTraitToggles;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.core.registries.BuiltInClientRegistries;
 import net.minecraft.core.Registry;
@@ -25,5 +27,10 @@ public class RandomLootFabricClient implements ClientModInitializer {
 
         ClientPlayNetworking.registerGlobalReceiver(TraitSync.TYPE, (traits, context) -> GameHooks.traitsReceived(traits,
                 context.player().registryAccess(), context.client().hasSingleplayerServer()));
+        // SERVER_TOGGLES and CLIENT_CONNECTION of the loader hook contract.
+        ClientPlayNetworking.registerGlobalReceiver(ServerTraitToggles.TYPE,
+                (toggles, context) -> GameHooks.serverToggles(toggles));
+        ClientPlayConnectionEvents.JOIN.register((listener, sender, client) -> GameHooks.clientConnection());
+        ClientPlayConnectionEvents.DISCONNECT.register((listener, client) -> GameHooks.clientConnection());
     }
 }

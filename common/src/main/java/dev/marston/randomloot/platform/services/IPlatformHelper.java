@@ -3,6 +3,8 @@ package dev.marston.randomloot.platform.services;
 import dev.marston.randomloot.loot.LootArmorItem;
 import dev.marston.randomloot.loot.LootItem;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
@@ -36,4 +38,7 @@ public interface IPlatformHelper {
      */
     @Nullable
     Level tooltipLevel(Item.TooltipContext ctx);
+
+    /** Sends a payload to a player's client, or nothing if that client cannot receive it (an older version of the mod). */
+    void sendToClient(ServerPlayer player, CustomPacketPayload payload);
 }

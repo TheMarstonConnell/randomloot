@@ -25,12 +25,15 @@ import dev.marston.randomloot.loot.modifiers.TraitDispatch;
 import dev.marston.randomloot.loot.modifiers.TraitLoader;
 import dev.marston.randomloot.loot.modifiers.TraitSync;
 import dev.marston.randomloot.loot.modifiers.effects.HighlightBlocks;
+import dev.marston.randomloot.network.ServerTraitToggles;
+import dev.marston.randomloot.network.TraitToggleSync;
 import dev.marston.randomloot.recipes.TraitAdditionRecipe;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -44,6 +47,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.storage.loot.LootContext;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The loader hook contract: one method per {@link GameHook}, and the only thing in common
@@ -277,6 +281,7 @@ public final class GameHooks {
 		HolderWatch.forgetGone();
 		AttributeBoost.onServerTick();
 		HighlightBlocks.onServerTick();
+		TraitToggleSync.onServerTick(server);
 	}
 
 	/**
@@ -285,8 +290,8 @@ public final class GameHooks {
 	 * <p><b>Stage</b>: while its levels are still loaded. <b>Side</b>: server.
 	 * <b>Scope</b>: once per server, integrated or dedicated.
 	 *
-	 * <p>The one hook no gametest can see, because a gametest ends before the server
-	 * stops: {@code loader_hooks_all_bound} leaves it out.
+	 * <p>No gametest can see it, because a gametest ends before the server stops:
+	 * {@code loader_hooks_all_bound} leaves it out.
 	 */
 	public static void serverStopping() {
 		delivered(GameHook.SERVER_STOPPING);
@@ -363,6 +368,9 @@ public final class GameHooks {
 	 *
 	 * <p><b>Stage</b>: after {@link Config#SPEC} holds the new values. <b>Side</b>:
 	 * both. <b>Scope</b>: the first load and every reload of {@code randomloot-common.toml}.
+	 * <b>Thread</b>: any. A reload arrives on the config file watcher's own thread on both
+	 * loaders, so nothing here may touch a server or its players; what has to reach them
+	 * waits for the next {@link #serverTick}.
 	 *
 	 * <p><b>The Fabric shim adds its listeners before it registers the config.</b> Forge
 	 * Config API Port reads the file inside {@code ConfigRegistry.register}, so a loading
@@ -375,6 +383,7 @@ public final class GameHooks {
 	public static void config() {
 		delivered(GameHook.CONFIG);
 		Config.onLoad();
+		TraitToggleSync.onConfigLoad();
 	}
 
 	/**
@@ -491,5 +500,50 @@ public final class GameHooks {
 	public static void smithingTake(SmithingMenu menu, Player player) {
 		delivered(GameHook.SMITHING_TAKE);
 		TraitAdditionRecipe.onTake(menu, player);
+	}
+
+	/**
+	 * {@link GameHook#PLAYER_JOIN}: a player joined the server.
+	 *
+	 * <p><b>Stage</b>: after the login packet and before the recipes are sent, so a client
+	 * that draws recipes as they arrive already knows the toggles. <b>Side</b>: server, on its thread. <b>Scope</b>: every player who joins, not one who
+	 * respawns or changes dimension. NeoForge's event also fires for {@code /reload}, with
+	 * no player; a null one is not a join and is ignored.
+	 */
+	public static void playerJoin(@Nullable ServerPlayer player) {
+		if (player == null) {
+			return;
+		}
+		delivered(GameHook.PLAYER_JOIN);
+		TraitToggleSync.sendTo(player);
+	}
+
+	/**
+	 * {@link GameHook#SERVER_TOGGLES}: the server's trait toggles arrived.
+	 *
+	 * <p><b>Stage</b>: on receipt. <b>Side</b>: client, on its main thread, so it stays in
+	 * order with {@link #clientConnection}. <b>Scope</b>: every {@link ServerTraitToggles}.
+	 *
+	 * <p>Client only, so no gametest can see it.
+	 */
+	public static void serverToggles(ServerTraitToggles toggles) {
+		delivered(GameHook.SERVER_TOGGLES);
+		TraitToggleSync.onReceived(toggles);
+	}
+
+	/**
+	 * {@link GameHook#CLIENT_CONNECTION}: the client entered or left a server.
+	 *
+	 * <p><b>Stage</b>: on entering, when the login packet has been handled and before any
+	 * payload sent at {@link #playerJoin} is; on leaving, when the connection ends.
+	 * Entering counts because a proxy can hand a client to another server without a
+	 * disconnect. <b>Side</b>: client; leaving may arrive on the network thread (Fabric).
+	 * <b>Scope</b>: every server, an integrated one included.
+	 *
+	 * <p>Client only, so no gametest can see it.
+	 */
+	public static void clientConnection() {
+		delivered(GameHook.CLIENT_CONNECTION);
+		TraitToggleSync.onClientConnectionChange();
 	}
 }
