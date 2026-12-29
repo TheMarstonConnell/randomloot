@@ -1,0 +1,17 @@
+{
+  "name": "Charged",
+  "color": "yellow",
+  "description": "After {seconds} seconds, hitting and enemy will summon a lightning bolt and empty the charge meter.",
+  "fits": [
+    "#weapons"
+  ],
+  "wiki_groups": [
+    "hurters"
+  ],
+  "effects": [
+    {
+      "type": "lightning",
+      "seconds": 10
+    }
+  ]
+}

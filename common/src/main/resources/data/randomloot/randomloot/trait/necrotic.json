@@ -1,0 +1,26 @@
+{
+  "name": "Necrotic",
+  "color": "red",
+  "description": "Heals {share:percent}% of damage dealt to target.",
+  "fits": [
+    "#weapons"
+  ],
+  "levels": {
+    "min": 2,
+    "max": 10
+  },
+  "wiki_groups": [
+    "hurters"
+  ],
+  "effects": [
+    {
+      "type": "heal",
+      "on": "hit",
+      "target": "holder",
+      "share": {
+        "base": 0.1,
+        "per_level": 0.05
+      }
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "name": "Frozen",
+  "color": "aqua",
+  "description": "Slows enemies on hit. Creates {radius} block radius of frosted ice on water.",
+  "fits": [
+    "#weapons"
+  ],
+  "found_in": {
+    "description": "Cold biomes (temperature <= 0.15)",
+    "any_of": [
+      {
+        "max_temperature": 0.15
+      }
+    ]
+  },
+  "levels": {
+    "min": 0,
+    "max": 2
+  },
+  "wiki_groups": [
+    "hurters"
+  ],
+  "effects": [
+    {
+      "type": "apply_effect",
+      "on": "hit",
+      "effect": "minecraft:slowness",
+      "seconds": 3,
+      "amplifier": {
+        "base": 1,
+        "per_level": 1
+      },
+      "particles": true
+    },
+    {
+      "type": "freeze_water",
+      "radius": {
+        "base": 3,
+        "per_level": 1
+      }
+    }
+  ]
+}

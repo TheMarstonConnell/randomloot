@@ -1,0 +1,40 @@
+{
+  "name": "Fragile",
+  "color": "white",
+  "description": "{share:percent}% more damage and speed, but loses durability {rate:.1}x as fast",
+  "fits": [
+    "#hand_held"
+  ],
+  "levels": {
+    "max": 3
+  },
+  "wiki_groups": [
+    "breakers",
+    "hurters",
+    "stats"
+  ],
+  "effects": [
+    {
+      "type": "bonus_damage",
+      "on": "hit",
+      "share": 0.25
+    },
+    {
+      "type": "damage_item",
+      "on": [
+        "hit",
+        "block_break"
+      ],
+      "target": "holder",
+      "chance": [
+        1,
+        0.6,
+        0.25
+      ]
+    },
+    {
+      "type": "stat_boost",
+      "share": 0.25
+    }
+  ]
+}

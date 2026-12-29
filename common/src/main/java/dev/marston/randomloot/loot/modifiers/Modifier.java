@@ -11,7 +11,11 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 
+import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 import java.util.Random;
+import java.util.Set;
 
 public interface Modifier {
 
@@ -54,7 +58,32 @@ public interface Modifier {
 
 	static final String NAME = "name";
 
+	/** What gear stores the trait under; see {@link ModifierRegistry#tagOf}. */
 	public String tagName();
+
+	/** What the trait does, in the order its definition lists it. */
+	List<TraitEffect> effects();
+
+	/** How likely the trait is to be rolled next to the others the gear could take. 0 is never. */
+	int weight();
+
+	/** The wiki sections the trait is listed under. */
+	Set<TraitDeclaration.Group> wikiGroups();
+
+	/** Where gear has to come from to take the trait, or null for anywhere. */
+	@Nullable
+	Habitat foundIn();
+
+	/** The trait's first effect of a kind - a hook interface or an effect class - or null. */
+	@Nullable
+	default <T> T effect(Class<T> kind) {
+		for (TraitEffect effect : effects()) {
+			if (effect.answers(kind)) {
+				return kind.cast(effect);
+			}
+		}
+		return null;
+	}
 
 	public String description();
 
@@ -70,7 +99,9 @@ public interface Modifier {
 
 	/**
 	 * Translatable display name, keyed {@code modifier.randomloot.<tag>.name} with the
-	 * raw English {@link #name()} as fallback. Use this for anything player-facing.
+	 * raw English {@link #name()} as fallback. A trait from another namespace is keyed
+	 * {@code modifier.<namespace>.<path>.name}, and one whose definition a datapack
+	 * renamed shows the pack's text. Use this for anything player-facing.
 	 */
 	Component displayName();
 
@@ -85,9 +116,7 @@ public interface Modifier {
 	 * their descriptions bake in live power/duration values, so the dynamic English
 	 * fallback is more accurate than a frozen translation.
 	 */
-	default Component displayDescription() {
-		return Component.translatableWithFallback("modifier.randomloot." + tagName() + ".description", description());
-	}
+	Component displayDescription();
 
 	public ChatFormatting color();
 

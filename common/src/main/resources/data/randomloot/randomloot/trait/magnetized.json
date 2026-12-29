@@ -1,0 +1,17 @@
+{
+  "name": "Magnetized",
+  "color": "light_purple",
+  "description": "While worn, nearby items are pulled toward you.",
+  "fits": [
+    "#armor"
+  ],
+  "wiki_groups": [
+    "wearers"
+  ],
+  "effects": [
+    {
+      "type": "pull_items",
+      "radius": 6
+    }
+  ]
+}

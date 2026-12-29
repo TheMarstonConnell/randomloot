@@ -15,11 +15,14 @@ import dev.marston.randomloot.loot.LootItem;
 import dev.marston.randomloot.loot.LootUtils;
 import dev.marston.randomloot.loot.modifiers.ArmorDispatcher;
 import dev.marston.randomloot.loot.modifiers.KillDispatcher;
-import dev.marston.randomloot.loot.modifiers.holders.BlockHighlighter;
-import dev.marston.randomloot.loot.modifiers.hurter.Soulbound;
+import dev.marston.randomloot.loot.modifiers.TraitDispatch;
+import dev.marston.randomloot.loot.modifiers.TraitLoader;
+import dev.marston.randomloot.loot.modifiers.TraitSync;
+import dev.marston.randomloot.loot.modifiers.effects.HighlightBlocks;
 import dev.marston.randomloot.recipes.TraitAdditionRecipe;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.Holder;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
@@ -181,7 +184,8 @@ public final class GameHooks {
 	 */
 	public static float breakSpeed(Player player, float speed) {
 		delivered(GameHook.BREAK_SPEED);
-		return Soulbound.modifyBreakSpeed(player, speed);
+		ItemStack tool = player.getMainHandItem();
+		return tool.is(ModItems.TOOL.get()) ? speed * TraitDispatch.ownerSpeedMultiplier(tool, player) : speed;
 	}
 
 	/**
@@ -215,7 +219,7 @@ public final class GameHooks {
 	 */
 	public static void serverTick() {
 		delivered(GameHook.SERVER_TICK);
-		BlockHighlighter.onServerTick();
+		HighlightBlocks.onServerTick();
 	}
 
 	/**
@@ -229,7 +233,7 @@ public final class GameHooks {
 	 */
 	public static void serverStopping() {
 		delivered(GameHook.SERVER_STOPPING);
-		BlockHighlighter.onServerStopping();
+		HighlightBlocks.onServerStopping();
 	}
 
 	/**
@@ -245,6 +249,39 @@ public final class GameHooks {
 	public static void commands(CommandDispatcher<CommandSourceStack> dispatcher) {
 		delivered(GameHook.COMMANDS);
 		ModCommands.register(dispatcher);
+	}
+
+	/**
+	 * {@link GameHook#TRAIT_RELOAD}: the server is gathering the listeners that read its
+	 * datapacks. Returns the one that reads trait definitions, for the shim to add under
+	 * {@link TraitLoader#ID}.
+	 *
+	 * <p><b>Stage</b>: before the reload starts. <b>Side</b>: server, the integrated one
+	 * included. <b>Scope</b>: startup and every {@code /reload}.
+	 *
+	 * <p>Pinned by {@code datapack_traits_load}.
+	 *
+	 * @param registries the registries this reload reads against
+	 */
+	public static TraitLoader traitLoader(HolderLookup.Provider registries) {
+		delivered(GameHook.TRAIT_RELOAD);
+		return new TraitLoader(registries);
+	}
+
+	/**
+	 * {@link GameHook#TRAIT_SYNC}: players need the server's traits. Returns the packet for
+	 * the shim to send to each of them.
+	 *
+	 * <p><b>Stage</b>: after the datapacks are loaded. <b>Side</b>: server. <b>Scope</b>:
+	 * each player as they join, and everyone after a {@code /reload}.
+	 *
+	 * <p>The receiving end is {@link TraitLoader#receive}, on the client's main thread. A
+	 * client that hosts the world it is in has to skip it: it shares the registry with its
+	 * own server, which already holds the full definitions.
+	 */
+	public static TraitSync traitSync() {
+		delivered(GameHook.TRAIT_SYNC);
+		return TraitLoader.sync();
 	}
 
 	/**

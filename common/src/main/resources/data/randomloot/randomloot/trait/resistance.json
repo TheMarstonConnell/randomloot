@@ -1,0 +1,29 @@
+{
+  "name": "Resistant",
+  "color": "gray",
+  "description": "While holding or wearing this item, get the {effect} {tier:roman} effect.",
+  "fits": [
+    "#mining_tools",
+    "#armor"
+  ],
+  "levels": {
+    "min": 0,
+    "max": 4
+  },
+  "wiki_groups": [
+    "holders"
+  ],
+  "effects": [
+    {
+      "type": "apply_effect",
+      "on": "hold",
+      "effect": "minecraft:resistance",
+      "seconds": 1,
+      "amplifier": {
+        "base": 0,
+        "per_level": 1
+      },
+      "only_if_absent": true
+    }
+  ]
+}

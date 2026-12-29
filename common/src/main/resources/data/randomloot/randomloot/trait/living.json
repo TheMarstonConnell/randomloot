@@ -1,0 +1,25 @@
+{
+  "name": "Living",
+  "color": "green",
+  "description": "While held or worn, {chance:percent.1}% chance per tick to repair itself",
+  "fits": [
+    "#any"
+  ],
+  "levels": {
+    "max": 3
+  },
+  "wiki_groups": [
+    "holders"
+  ],
+  "effects": [
+    {
+      "type": "self_repair",
+      "chance": [
+        0.005,
+        0.01,
+        0.02
+      ],
+      "whispers": true
+    }
+  ]
+}

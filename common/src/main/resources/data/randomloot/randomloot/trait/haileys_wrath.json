@@ -1,0 +1,18 @@
+{
+  "name": "Hailey's Wrath",
+  "color": "gold",
+  "description": "Spawns a bee when the target is killed",
+  "fits": [
+    "#weapons"
+  ],
+  "wiki_groups": [
+    "hurters"
+  ],
+  "effects": [
+    {
+      "type": "summon",
+      "on": "kill",
+      "entity": "minecraft:bee"
+    }
+  ]
+}

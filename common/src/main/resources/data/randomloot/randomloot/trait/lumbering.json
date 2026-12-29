@@ -1,0 +1,18 @@
+{
+  "name": "Lumbering",
+  "color": "dark_green",
+  "description": "Breaking a log fells all connected logs",
+  "fits": [
+    "axe"
+  ],
+  "wiki_groups": [
+    "breakers"
+  ],
+  "effects": [
+    {
+      "type": "fell_tree",
+      "blocks": "#minecraft:logs",
+      "max": 64
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "name": "Feasting",
+  "color": "gold",
+  "description": "Performance scales with hunger level",
+  "fits": [
+    "#hand_held"
+  ],
+  "wiki_groups": [
+    "hurters",
+    "holders"
+  ],
+  "effects": [
+    {
+      "type": "well_fed",
+      "share": 0.1
+    }
+  ]
+}

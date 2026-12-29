@@ -1,0 +1,16 @@
+{
+  "name": "Melting",
+  "color": "red",
+  "description": "Items dropped by blocks broken with this tool will be smelted.",
+  "fits": [
+    "#mining_tools"
+  ],
+  "wiki_groups": [
+    "breakers"
+  ],
+  "effects": [
+    {
+      "type": "smelt_drops"
+    }
+  ]
+}

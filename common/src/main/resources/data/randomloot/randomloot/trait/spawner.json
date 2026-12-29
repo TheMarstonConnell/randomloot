@@ -1,0 +1,17 @@
+{
+  "name": "Tomb Raider",
+  "color": "dark_aqua",
+  "description": "While held or worn, spawners around you will glow.",
+  "fits": [
+    "#any"
+  ],
+  "wiki_groups": [
+    "holders"
+  ],
+  "effects": [
+    {
+      "type": "highlight_blocks",
+      "blocks": "minecraft:spawner"
+    }
+  ]
+}

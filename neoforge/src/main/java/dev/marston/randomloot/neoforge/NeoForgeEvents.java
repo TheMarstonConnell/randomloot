@@ -1,14 +1,18 @@
 package dev.marston.randomloot.neoforge;
 
 import dev.marston.randomloot.RandomLoot;
+import dev.marston.randomloot.loot.modifiers.TraitLoader;
+import dev.marston.randomloot.loot.modifiers.TraitSync;
 import dev.marston.randomloot.platform.GameHooks;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.inventory.SmithingMenu;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.config.ModConfigEvent;
+import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
 import net.neoforged.neoforge.event.AnvilUpdateEvent;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.living.ArmorHurtEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
@@ -16,6 +20,8 @@ import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 import java.util.Map;
 
@@ -108,7 +114,25 @@ public final class NeoForgeEvents {
         GameHooks.commands(event.getDispatcher());
     }
 
+    @SubscribeEvent
+    public static void addTraitLoader(AddServerReloadListenersEvent event) {
+        event.addListener(TraitLoader.ID, GameHooks.traitLoader(event.getServerResources().getRegistryLookup()));
+    }
+
+    @SubscribeEvent
+    public static void onDatapackSync(OnDatapackSyncEvent event) {
+        TraitSync traits = GameHooks.traitSync();
+        event.getRelevantPlayers().filter(player -> player.connection.hasChannel(TraitSync.TYPE))
+                .forEach(player -> PacketDistributor.sendToPlayer(player, traits));
+    }
+
     // Mod-bus events below: @EventBusSubscriber auto-routes by event type in 26.x.
+
+    /** The client's handler is registered in {@link NeoForgeClientEvents}. */
+    @SubscribeEvent
+    public static void registerPayloads(RegisterPayloadHandlersEvent event) {
+        event.registrar("1").playToClient(TraitSync.TYPE, TraitSync.STREAM_CODEC);
+    }
 
     @SubscribeEvent
     public static void onConfigLoad(ModConfigEvent event) {

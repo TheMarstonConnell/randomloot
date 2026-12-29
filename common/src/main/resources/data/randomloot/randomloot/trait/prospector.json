@@ -1,0 +1,28 @@
+{
+  "name": "Prospector",
+  "color": "gold",
+  "description": "Mining stone has a {chance:percent}% chance to discover bonus minerals.",
+  "fits": [
+    "pickaxe"
+  ],
+  "levels": {
+    "max": 10
+  },
+  "wiki_groups": [
+    "breakers"
+  ],
+  "effects": [
+    {
+      "type": "find_loot",
+      "chance": {
+        "base": 0.04,
+        "per_level": 0.01
+      },
+      "blocks": [
+        "#minecraft:base_stone_overworld",
+        "#minecraft:base_stone_nether"
+      ],
+      "loot_table": "randomloot:prospector_drops"
+    }
+  ]
+}

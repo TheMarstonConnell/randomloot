@@ -1,5 +1,9 @@
 package dev.marston.randomloot.gametest;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -9,6 +13,8 @@ import java.util.stream.Stream;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestion;
 
+import org.apache.commons.io.FileUtils;
+import dev.marston.randomloot.loot.modifiers.TraitLoader;
 import dev.marston.randomloot.Config;
 import dev.marston.randomloot.GenWiki;
 import dev.marston.randomloot.RandomLoot;
@@ -55,10 +61,17 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.ServerAdvancementManager;
 import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.packs.PackLocationInfo;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.PathPackResources;
+import net.minecraft.server.packs.repository.PackSource;
+import net.minecraft.server.packs.resources.MultiPackResourceManager;
+import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -2082,7 +2095,7 @@ public final class GameTestBodies {
 	public static void singleLevelEffectsStopAtLevelOne(GameTestHelper helper) {
 		ServerPlayer player = helper.makeMockServerPlayerInLevel();
 
-		for (Modifier trait : List.of(ModifierRegistry.BLINDING, ModifierRegistry.FIRE_RESISTANT)) {
+		for (Modifier trait : List.of(ModifierRegistry.getModifier("blinding"), ModifierRegistry.getModifier("fire_resistance"))) {
 			ItemStack once = previewAdd(helper, player, newTool(gearFor(trait)), trait);
 			helper.assertTrue(hasTrait(once, trait.tagName()), "fresh gear should still take " + trait.name());
 			helper.assertTrue(previewAdd(helper, player, once, trait).isEmpty(),
@@ -2096,7 +2109,7 @@ public final class GameTestBodies {
 					trait.name() + " saved at a higher level should read back at level I, got " + restored.name());
 		}
 
-		for (Modifier trait : List.of(ModifierRegistry.POISONOUS, ModifierRegistry.REGENERATING)) {
+		for (Modifier trait : List.of(ModifierRegistry.getModifier("poison"), ModifierRegistry.getModifier("regeneration"))) {
 			ItemStack once = previewAdd(helper, player, newTool(gearFor(trait)), trait);
 			helper.assertTrue(!previewAdd(helper, player, once, trait).isEmpty(),
 					trait.name() + " should still preview its next level");
@@ -2158,9 +2171,10 @@ public final class GameTestBodies {
 	 * arrived. A hook wired on one loader and forgotten on the other, a mixin dropped from
 	 * the mixins json, a handler deleted from a shim: each leaves its hook undelivered.
 	 *
-	 * <p>COMMANDS and CONFIG arrive while the server starts and SERVER_TICK at the end of
-	 * every tick, so there is no step for them. SERVER_STOPPING is the one hook left out
-	 * for good: nothing can deliver it while the server running this test is still up.
+	 * <p>COMMANDS, CONFIG and TRAIT_RELOAD arrive while the server starts, TRAIT_SYNC when a
+	 * mock player joins and SERVER_TICK at the end of every tick, so there is no step for
+	 * them. SERVER_STOPPING is the one hook left out for good: nothing can deliver it while
+	 * the server running this test is still up.
 	 */
 	public static void loaderHooksAllBound(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
@@ -2209,6 +2223,71 @@ public final class GameTestBodies {
 		helper.assertTrue(undelivered.isEmpty(), "this loader never delivered these hooks: " + undelivered);
 
 		helper.succeed();
+	}
+
+	/**
+	 * A trait that only exists in a datapack works like any other: a real pack over the
+	 * running server's own data adds it, a command puts it on a sword, and a real attack
+	 * sets it off, for the targets its vanilla loot condition lets through and no others.
+	 * The server's own traits are back in play before the test returns, so no other test
+	 * sees the pack.
+	 */
+	public static void datapackTraitsLoad(GameTestHelper helper) {
+		MinecraftServer server = helper.getLevel().getServer();
+		Path root = writePack("ice/randomloot/trait/frostbite.json", """
+				{
+				  "name": "Frostbite",
+				  "description": "Slows zombies for {seconds} seconds.",
+				  "fits": ["#weapons"],
+				  "effects": [
+				    { "type": "apply_effect", "on": "hit", "effect": "minecraft:slowness", "seconds": 5,
+				      "requirements": { "type": "minecraft:entity_properties", "entity": "target_entity",
+				                        "predicate": { "minecraft:entity_type": "minecraft:zombie" } } }
+				  ]
+				}
+				""");
+		ResourceManager running = server.getResourceManager();
+		TraitLoader loader = new TraitLoader(server.registryAccess());
+		try {
+			// Not closed: that would close the server's own packs with it.
+			loader.load(new MultiPackResourceManager(PackType.SERVER_DATA,
+					Stream.concat(running.listPacks(), Stream.of(new PathPackResources(new PackLocationInfo("ice",
+							Component.literal("ice"), PackSource.WORLD, Optional.empty()), root))).toList()));
+
+			ItemStack sword = newTool(ToolType.SWORD);
+			ServerPlayer player = survivalPlayerHolding(helper, sword);
+			helper.assertTrue(run(server.getCommands(), player.createCommandSourceStack()
+					.withPermission(PermissionSet.ALL_PERMISSIONS), "randomloot trait add ice:frostbite") == 1,
+					"the command should take a datapack trait by its id");
+			helper.assertTrue(LootUtils.getModifiers(sword).stream().anyMatch(t -> t.name().equals("Frostbite")),
+					"the sword should carry the datapack trait");
+
+			LivingEntity zombie = helper.spawn(EntityTypes.ZOMBIE, new BlockPos(1, 2, 1));
+			LivingEntity cow = helper.spawn(EntityTypes.COW, new BlockPos(2, 2, 1));
+			player.attack(zombie);
+			player.attack(cow);
+			helper.assertTrue(zombie.hasEffect(MobEffects.SLOWNESS), "the zombie should be slowed");
+			helper.assertFalse(cow.hasEffect(MobEffects.SLOWNESS), "the condition should spare the cow");
+		} finally {
+			loader.load(running);
+			FileUtils.deleteQuietly(root.toFile());
+		}
+
+		helper.assertTrue(ModifierRegistry.getModifier("ice:frostbite") == null, "the pack should be gone again");
+		helper.succeed();
+	}
+
+	/** A datapack folder holding one file under {@code data/}. */
+	private static Path writePack(String path, String json) {
+		try {
+			Path root = Files.createTempDirectory("randomloot-pack");
+			Path file = root.resolve("data").resolve(path);
+			Files.createDirectories(file.getParent());
+			Files.writeString(file, json);
+			return root;
+		} catch (IOException e) {
+			throw new UncheckedIOException(e);
+		}
 	}
 
 	/**
@@ -2334,7 +2413,7 @@ public final class GameTestBodies {
 		raw.setUnlimitedLifetime();
 		helper.getLevel().addFreshEntity(raw);
 
-		((BlockBreakModifier) ModifierRegistry.getModifier("melting")).startBreak(pick,
+		ModifierRegistry.getModifier("melting").effect(BlockBreakModifier.class).startBreak(pick,
 				Blocks.COPPER_ORE.defaultBlockState(), absolute, player);
 
 		// Melting runs a moment after the break so the drops exist; poll for it.
@@ -2399,7 +2478,7 @@ public final class GameTestBodies {
 		player.setPos(helper.absoluteVec(new Vec3(1.5, 2.0, 1.5)));
 
 		ServerLevel level = helper.getLevel();
-		HoldModifier detecting = (HoldModifier) ModifierRegistry.getModifier("detecting");
+		HoldModifier detecting = ModifierRegistry.getModifier("detecting").effect(HoldModifier.class);
 		boolean[] scanning = { true };
 		// hold() only scans on every 20th game tick, so offer it every tick.
 		helper.onEachTick(() -> {
@@ -2523,7 +2602,7 @@ public final class GameTestBodies {
 		ItemStack sword = newTool(ToolType.SWORD);
 		LootUtils.setStats(sword, 4.0f);
 		ServerPlayer player = survivalPlayerHolding(helper, sword);
-		EntityHurtModifier earlyBird = (EntityHurtModifier) ModifierRegistry.getModifier("early_bird");
+		EntityHurtModifier earlyBird = ModifierRegistry.getModifier("early_bird").effect(EntityHurtModifier.class);
 
 		// Untouched target, hit for far more than the tool's own base damage.
 		LivingEntity fresh = helper.spawn(EntityTypes.ZOMBIE, new BlockPos(1, 2, 1));
@@ -2569,7 +2648,7 @@ public final class GameTestBodies {
 		for (String trait : new String[] { "fragile", "munchies" }) {
 			LivingEntity zombie = helper.spawn(EntityTypes.ZOMBIE, new BlockPos(1, 2, 1));
 			float before = zombie.getHealth();
-			((EntityHurtModifier) ModifierRegistry.getModifier(trait)).hurtEnemy(sword, zombie, player);
+			ModifierRegistry.getModifier(trait).effect(EntityHurtModifier.class).hurtEnemy(sword, zombie, player);
 			helper.assertTrue(zombie.getHealth() < before, trait + " should add melee damage on a sword");
 		}
 

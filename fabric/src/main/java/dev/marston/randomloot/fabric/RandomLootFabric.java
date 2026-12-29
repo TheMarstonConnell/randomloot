@@ -3,6 +3,8 @@ package dev.marston.randomloot.fabric;
 import dev.marston.randomloot.Config;
 import dev.marston.randomloot.RandomLoot;
 import dev.marston.randomloot.items.ModItems;
+import dev.marston.randomloot.loot.modifiers.TraitLoader;
+import dev.marston.randomloot.loot.modifiers.TraitSync;
 import dev.marston.randomloot.platform.GameHooks;
 import fuzs.forgeconfigapiport.fabric.api.v6.ConfigRegistry;
 import fuzs.forgeconfigapiport.fabric.api.v6.ModConfigEvents;
@@ -15,6 +17,9 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.item.v1.EnchantmentEvents;
 import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.fabric.api.resource.v1.DataResourceLoader;
 import net.fabricmc.fabric.api.util.TriState;
 
 /**
@@ -65,6 +70,17 @@ public class RandomLootFabric implements ModInitializer {
 
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
                 GameHooks.commands(dispatcher));
+
+        DataResourceLoader.get().registerReloadListener(TraitLoader.ID, GameHooks::traitLoader);
+
+        // Fires for a player who joins and, after a /reload, for everyone.
+        PayloadTypeRegistry.clientboundPlay().registerLarge(TraitSync.TYPE, TraitSync.STREAM_CODEC, TraitSync.MAX_BYTES);
+        ServerLifecycleEvents.SYNC_DATA_PACK_CONTENTS.register((player, joined) -> {
+            TraitSync traits = GameHooks.traitSync();
+            if (ServerPlayNetworking.canSend(player, TraitSync.TYPE)) {
+                ServerPlayNetworking.send(player, traits);
+            }
+        });
 
         CreativeModeTabEvents.modifyOutputEvent(ModItems.CREATIVE_TAB).register(output ->
                 GameHooks.creativeTab(ModItems.CREATIVE_TAB, output::accept));

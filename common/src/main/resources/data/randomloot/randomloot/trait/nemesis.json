@@ -1,0 +1,23 @@
+{
+  "name": "Nemesis",
+  "color": "dark_red",
+  "description": "Tracks mob kills and deals {share:percent}% bonus damage to your most killed mob type.",
+  "fits": [
+    "#weapons"
+  ],
+  "levels": {
+    "max": 3
+  },
+  "wiki_groups": [
+    "hurters"
+  ],
+  "effects": [
+    {
+      "type": "most_killed_bonus",
+      "share": {
+        "base": 0.05,
+        "per_level": 0.05
+      }
+    }
+  ]
+}

@@ -70,6 +70,7 @@ Operators (permission level 2, the same as `/give`) get a `/randomloot` command 
 
 - [Modifier List](https://github.com/TheMarstonConnell/randomloot/blob/26.x/MODIFIERS.md) - All available modifiers and recipes
 - [Biome-Specific Traits](https://github.com/TheMarstonConnell/randomloot/blob/26.x/BIOMES.md) - Traits tied to specific biomes
+- [Making Traits](https://github.com/TheMarstonConnell/randomloot/blob/26.x/TRAITS.md) - Adding and changing traits with a datapack
 - [Configuration Guide](https://github.com/TheMarstonConnell/randomloot/blob/26.x/CONFIG.md) - Server/modpack configuration options
 - [Tool Progression](https://github.com/TheMarstonConnell/randomloot/blob/26.x/PROGRESSION.md) - Leveling, stats, and advancement
 - [Name Generation](https://github.com/TheMarstonConnell/randomloot/blob/26.x/NAMES.md) - How tool names are created

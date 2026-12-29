@@ -1,0 +1,17 @@
+{
+  "name": "Excavator",
+  "color": "green",
+  "description": "Breaking blocks while crouching mines a 3x3 area perpendicular to the surface.",
+  "fits": [
+    "#mining_tools"
+  ],
+  "wiki_groups": [
+    "breakers"
+  ],
+  "effects": [
+    {
+      "type": "mine_area",
+      "radius": 1
+    }
+  ]
+}

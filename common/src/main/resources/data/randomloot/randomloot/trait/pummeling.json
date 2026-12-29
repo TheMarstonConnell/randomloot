@@ -1,0 +1,16 @@
+{
+  "name": "Pummeling",
+  "color": "dark_red",
+  "description": "Slams enemies into the ground",
+  "fits": [
+    "#weapons"
+  ],
+  "wiki_groups": [
+    "hurters"
+  ],
+  "effects": [
+    {
+      "type": "slam"
+    }
+  ]
+}

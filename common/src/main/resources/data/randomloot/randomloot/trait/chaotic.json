@@ -1,0 +1,19 @@
+{
+  "name": "Chaotic",
+  "color": "dark_purple",
+  "description": "Melee damage bonus randomly fluctuates every {seconds} seconds, up to +{max:percent}%",
+  "fits": [
+    "#hand_held"
+  ],
+  "wiki_groups": [
+    "hurters",
+    "stats"
+  ],
+  "effects": [
+    {
+      "type": "fluctuating_damage",
+      "max": 0.5,
+      "seconds": 5
+    }
+  ]
+}

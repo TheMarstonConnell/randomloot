@@ -13,6 +13,6 @@ import net.minecraft.world.item.ItemStack;
  * {@link EntityHurtModifier#hurtEnemy} can't see any of the indirect paths and
  * depends on modifier iteration order for the rest.
  */
-public interface EntityKillModifier extends Modifier {
+public interface EntityKillModifier {
 	void onKill(ItemStack itemstack, LivingEntity victim, LivingEntity killer);
 }

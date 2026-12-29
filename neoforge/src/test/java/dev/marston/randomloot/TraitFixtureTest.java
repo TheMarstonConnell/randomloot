@@ -25,9 +25,9 @@ import dev.marston.randomloot.loot.ToolType;
 import dev.marston.randomloot.loot.TraitEligibility;
 import dev.marston.randomloot.loot.TraitEligibility.GearContext;
 import dev.marston.randomloot.loot.TraitGrant;
-import dev.marston.randomloot.loot.modifiers.BiomeRestrictedModifier;
 import dev.marston.randomloot.loot.modifiers.Modifier;
 import dev.marston.randomloot.loot.modifiers.ModifierRegistry;
+import dev.marston.randomloot.loot.modifiers.TraitDeclaration.Group;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.TagParser;
 import net.minecraft.network.chat.Component;
@@ -250,14 +250,14 @@ class TraitFixtureTest {
 			}
 			line.append(' ');
 			for (String[] place : PLACES.values()) {
-				if (trait instanceof BiomeRestrictedModifier restricted) {
-					line.append(restricted.canSpawnInBiome(place[0], Float.parseFloat(place[1]), place[2]) ? 'Y' : '.');
+				if (trait.foundIn() != null) {
+					line.append(trait.foundIn().includes(place[0], Float.parseFloat(place[1]), place[2]) ? 'Y' : '.');
 				} else {
 					line.append('-');
 				}
 			}
-			if (trait instanceof BiomeRestrictedModifier restricted) {
-				line.append(' ').append(restricted.describeRestriction());
+			if (trait.foundIn() != null) {
+				line.append(' ').append(trait.foundIn().description());
 			}
 			lines.add(line.toString());
 		}
@@ -272,13 +272,13 @@ class TraitFixtureTest {
 		lines.add("traits " + registry().keySet());
 
 		Map<String, Set<Modifier>> groups = new LinkedHashMap<>();
-		groups.put("BREAKERS", ModifierRegistry.BREAKERS);
-		groups.put("USERS", ModifierRegistry.USERS);
-		groups.put("HURTERS", ModifierRegistry.HURTERS);
-		groups.put("HOLDERS", ModifierRegistry.HOLDERS);
-		groups.put("STATS", ModifierRegistry.STATS);
-		groups.put("WEARERS", ModifierRegistry.WEARERS);
-		groups.put("MISC", ModifierRegistry.MISC);
+		groups.put("BREAKERS", ModifierRegistry.inGroup(Group.BREAKERS));
+		groups.put("USERS", ModifierRegistry.inGroup(Group.USERS));
+		groups.put("HURTERS", ModifierRegistry.inGroup(Group.HURTERS));
+		groups.put("HOLDERS", ModifierRegistry.inGroup(Group.HOLDERS));
+		groups.put("STATS", ModifierRegistry.inGroup(Group.STATS));
+		groups.put("WEARERS", ModifierRegistry.inGroup(Group.WEARERS));
+		groups.put("MISC", ModifierRegistry.inGroup(Group.MISC));
 		for (Map.Entry<String, Set<Modifier>> group : groups.entrySet()) {
 			Set<String> tags = new TreeSet<>();
 			for (Modifier member : group.getValue()) {

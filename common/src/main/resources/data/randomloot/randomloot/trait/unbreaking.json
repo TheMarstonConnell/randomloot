@@ -1,0 +1,25 @@
+{
+  "name": "Unbreaking",
+  "color": "aqua",
+  "description": "This tool has a {chance:percent}% chance of not taking damage.",
+  "fits": [
+    "#any"
+  ],
+  "levels": {
+    "min": 0,
+    "max": 4
+  },
+  "maxed_name": "Unbreakable",
+  "wiki_groups": [
+    "misc"
+  ],
+  "effects": [
+    {
+      "type": "unbreaking",
+      "chance": {
+        "base": 0.2,
+        "per_level": 0.2
+      }
+    }
+  ]
+}

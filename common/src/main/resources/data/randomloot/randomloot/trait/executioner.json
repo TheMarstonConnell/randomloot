@@ -1,0 +1,23 @@
+{
+  "name": "Executioner",
+  "color": "dark_red",
+  "description": "Instantly kills mobs below {below:percent}% health",
+  "fits": [
+    "#weapons"
+  ],
+  "levels": {
+    "max": 5
+  },
+  "wiki_groups": [
+    "hurters"
+  ],
+  "effects": [
+    {
+      "type": "execute",
+      "below": {
+        "base": 0.2,
+        "per_level": 0.05
+      }
+    }
+  ]
+}

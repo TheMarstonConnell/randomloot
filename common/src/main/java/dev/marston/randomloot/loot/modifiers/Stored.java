@@ -3,20 +3,20 @@ package dev.marston.randomloot.loot.modifiers;
 import net.minecraft.nbt.CompoundTag;
 
 /**
- * One field a trait keeps on gear, declared where the field is: the key it is stored
+ * One field a trait effect keeps on gear, declared where the field is: the key it is stored
  * under and the value a fresh trait starts with.
  *
  * <pre>
  * private final Stored&lt;Integer&gt; points = stored("points", 10);
  * </pre>
  *
- * <p>That line is the whole of the field's persistence. {@link AbstractModifier} writes
+ * <p>That line is the whole of the field's persistence. {@link Trait} writes
  * every declared field when the trait is saved and reads it back when the trait is
  * loaded; a key missing from the gear leaves the starting value in place. So a value
  * that is on old gear stays what it is, whatever the starting value becomes later.
  *
  * @param <T> the field's type: an int, a long or a float through
- *            {@link AbstractModifier#stored}, anything else with a reader and writer
+ *            {@link TraitEffect#stored}, anything else with a reader and writer
  */
 public final class Stored<T> {
 
@@ -42,6 +42,10 @@ public final class Stored<T> {
 		this.value = initial;
 		this.reader = reader;
 		this.writer = writer;
+	}
+
+	String key() {
+		return this.key;
 	}
 
 	public T get() {

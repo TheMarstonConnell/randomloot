@@ -19,7 +19,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-public interface BlockBreakModifier extends Modifier {
+public interface BlockBreakModifier {
 	/**
 	 * Called by {@link TraitDispatch#blockBroken} when the tool breaks a block, on the
 	 * server only. The block's durability is the dispatch's to spend, and so is saving

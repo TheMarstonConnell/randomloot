@@ -1,13 +1,17 @@
 package dev.marston.randomloot.loot.modifiers;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.function.Supplier;
+import java.util.function.Consumer;
+import java.util.function.Function;
 
 import org.jetbrains.annotations.Nullable;
 
 import dev.marston.randomloot.loot.GearTags;
 import dev.marston.randomloot.loot.LootUtils;
+import dev.marston.randomloot.loot.modifiers.effects.OwnerBonus;
+import dev.marston.randomloot.loot.modifiers.effects.Unbreaking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -27,12 +31,12 @@ import net.minecraft.world.level.block.state.BlockState;
  * Trait dispatch: carries a game event to the traits on a piece of gear.
  *
  * <p>A caller names the event and hands over its arguments. What the events have in
- * common is decided here, once, so a trait class states only its own rule:
+ * common is decided here, once, so an effect class states only its own rule:
  * <ul>
  * <li>the gear's traits are loaded once for an event's hooks and the durability the event
  * itself costs, without the config-disabled ones;
  * <li>gear still in its reveal roll is inert, worn or held;
- * <li>a hit trait that reads pre-hit state ({@link PreHitModifier}) runs before the rest;
+ * <li>a hit effect that reads pre-hit state ({@link PreHitModifier}) runs before the rest;
  * <li>hooks that change the world run on the server only;
  * <li>a trait whose stored state changed in its hook is written back to the gear, and a
  * trait that changed nothing writes nothing;
@@ -52,16 +56,12 @@ public final class TraitDispatch {
 		}
 
 		List<Modifier> traits = traitsOf(weapon);
-		if (traits.size() > 1) {
-			// Another trait's bonus damage is a hit too and would overwrite the note a
-			// pre-hit trait is about to read. The sort is stable: the rest keep their order.
-			traits.sort(Comparator.comparing(trait -> !(trait instanceof PreHitModifier)));
-		}
-
-		for (Modifier trait : traits) {
-			if (trait instanceof EntityHurtModifier onHit) {
-				run(weapon, trait, level, () -> onHit.hurtEnemy(weapon, target, attacker));
-			}
+		List<Hook<EntityHurtModifier>> hooks = hooks(traits, EntityHurtModifier.class);
+		// Another effect's bonus damage is a hit too and would overwrite the note a pre-hit
+		// effect is about to read. The sort is stable: the rest keep their order.
+		hooks.sort(Comparator.comparing(hook -> !(hook.effect() instanceof PreHitModifier)));
+		for (Hook<EntityHurtModifier> hook : hooks) {
+			hook.run(weapon, level, onHit -> onHit.hurtEnemy(weapon, target, attacker));
 		}
 
 		spend(weapon, traits, 1, attacker, EquipmentSlot.MAINHAND);
@@ -79,10 +79,8 @@ public final class TraitDispatch {
 		}
 
 		List<Modifier> traits = traitsOf(tool);
-		for (Modifier trait : traits) {
-			if (trait instanceof BlockBreakModifier onBreak) {
-				run(tool, trait, level, () -> onBreak.startBreak(tool, broken, pos, breaker));
-			}
+		for (Hook<BlockBreakModifier> hook : hooks(traits, BlockBreakModifier.class)) {
+			hook.run(tool, level, onBreak -> onBreak.startBreak(tool, broken, pos, breaker));
 		}
 
 		spend(tool, traits, 1, breaker, EquipmentSlot.MAINHAND);
@@ -99,12 +97,10 @@ public final class TraitDispatch {
 			return InteractionResult.PASS;
 		}
 
-		for (Modifier trait : traitsOf(tool)) {
-			if (trait instanceof UseModifier onUse) {
-				InteractionResult result = call(tool, trait, ctx.getLevel(), () -> onUse.use(ctx));
-				if (result.consumesAction()) {
-					return result;
-				}
+		for (Hook<UseModifier> hook : hooks(traitsOf(tool), UseModifier.class)) {
+			InteractionResult result = hook.call(tool, ctx.getLevel(), onUse -> onUse.use(ctx));
+			if (result.consumesAction()) {
+				return result;
 			}
 		}
 		return InteractionResult.PASS;
@@ -116,9 +112,8 @@ public final class TraitDispatch {
 			return false;
 		}
 
-		for (Modifier trait : traitsOf(tool)) {
-			if (trait instanceof UseModifier onUse && onUse.useAnywhere()
-					&& call(tool, trait, level, () -> onUse.use(level, player, hand))) {
+		for (Hook<UseModifier> hook : hooks(traitsOf(tool), UseModifier.class)) {
+			if (hook.effect().useAnywhere() && hook.call(tool, level, onUse -> onUse.use(level, player, hand))) {
 				return true;
 			}
 		}
@@ -131,8 +126,8 @@ public final class TraitDispatch {
 			return false;
 		}
 
-		for (Modifier trait : traitsOf(tool)) {
-			if (trait instanceof UseModifier onUse && onUse.useAnywhere()) {
+		for (Hook<UseModifier> hook : hooks(traitsOf(tool), UseModifier.class)) {
+			if (hook.effect().useAnywhere()) {
 				return true;
 			}
 		}
@@ -145,10 +140,8 @@ public final class TraitDispatch {
 			return;
 		}
 
-		for (Modifier trait : traitsOf(gear)) {
-			if (trait instanceof HoldModifier onHold) {
-				run(gear, trait, level, () -> onHold.hold(gear, level, living));
-			}
+		for (Hook<HoldModifier> hook : hooks(traitsOf(gear), HoldModifier.class)) {
+			hook.run(gear, level, onHold -> onHold.hold(gear, level, living));
 		}
 	}
 
@@ -159,10 +152,8 @@ public final class TraitDispatch {
 			return;
 		}
 
-		for (Modifier trait : traitsOf(weapon)) {
-			if (trait instanceof EntityKillModifier onKill) {
-				run(weapon, trait, level, () -> onKill.onKill(weapon, victim, killer));
-			}
+		for (Hook<EntityKillModifier> hook : hooks(traitsOf(weapon), EntityKillModifier.class)) {
+			hook.run(weapon, level, onKill -> onKill.onKill(weapon, victim, killer));
 		}
 	}
 
@@ -172,8 +163,8 @@ public final class TraitDispatch {
 	 * clear the note, so it always describes the latest one.
 	 */
 	public static void beforeDamage(LivingEntity victim) {
-		for (PreHitModifier trait : PreHit.TRAITS) {
-			trait.beforeDamage(victim);
+		for (PreHitModifier effect : ModifierRegistry.preHitEffects()) {
+			effect.beforeDamage(victim);
 		}
 	}
 
@@ -187,11 +178,9 @@ public final class TraitDispatch {
 			return damage;
 		}
 
-		for (Modifier trait : traitsOf(armor)) {
-			if (trait instanceof WearerHurtModifier onHurt) {
-				float incoming = damage;
-				damage = call(armor, trait, level, () -> onHurt.onWearerHurt(armor, wearer, source, incoming));
-			}
+		for (Hook<WearerHurtModifier> hook : hooks(traitsOf(armor), WearerHurtModifier.class)) {
+			float incoming = damage;
+			damage = hook.call(armor, level, onHurt -> onHurt.onWearerHurt(armor, wearer, source, incoming));
 		}
 		return damage;
 	}
@@ -203,10 +192,23 @@ public final class TraitDispatch {
 		}
 
 		float multiplier = 1.0f;
-		for (Modifier trait : traitsOf(gear)) {
-			if (trait instanceof StatsModifier stats) {
-				multiplier *= stats.getStats(gear);
-			}
+		for (Hook<StatsModifier> hook : hooks(traitsOf(gear), StatsModifier.class)) {
+			multiplier *= hook.effect().getStats(gear);
+		}
+		return multiplier;
+	}
+
+	/** What the holder's mining speed with this tool is multiplied by for being its owner. Either side. */
+	public static float ownerSpeedMultiplier(ItemStack tool, LivingEntity holder) {
+		// This runs on every destroy-speed query while mining, so ask for the keys first
+		// instead of deserializing the whole trait list.
+		if (!ModifierRegistry.hasOwnerBonus(tool) || !OwnerBonus.isOwner(tool, holder)) {
+			return 1.0f;
+		}
+
+		float multiplier = 1.0f;
+		for (Hook<OwnerBonus> hook : hooks(traitsOf(tool), OwnerBonus.class)) {
+			multiplier *= hook.effect().speedMultiplier();
 		}
 		return multiplier;
 	}
@@ -242,8 +244,8 @@ public final class TraitDispatch {
 			return durabilityDamage;
 		}
 
-		Unbreaking unbreaking = unbreakingOn(traitsOf(armor));
-		return unbreaking == null ? durabilityDamage : unbreaking.remaining((int) durabilityDamage, level);
+		List<Hook<Unbreaking>> unbreaking = hooks(traitsOf(armor), Unbreaking.class);
+		return unbreaking.isEmpty() ? durabilityDamage : remaining(unbreaking, (int) durabilityDamage, level);
 	}
 
 	/** The gear's traits. {@link LootUtils#getModifiers} leaves out the config-disabled ones. */
@@ -253,30 +255,51 @@ public final class TraitDispatch {
 		return GearTags.has(gear, Modifier.MODTAG) ? LootUtils.getModifiers(gear) : List.of();
 	}
 
-	private static void run(ItemStack gear, Modifier trait, Level level, Runnable hook) {
-		call(gear, trait, level, () -> {
-			hook.run();
-			return null;
-		});
+	/** The effects among {@code traits} that answer an event, in the order the gear carries them. */
+	private static <H> List<Hook<H>> hooks(List<Modifier> traits, Class<H> kind) {
+		List<Hook<H>> hooks = new ArrayList<>();
+		for (Modifier trait : traits) {
+			for (TraitEffect effect : trait.effects()) {
+				if (effect.answers(kind)) {
+					hooks.add(new Hook<>(trait, kind.cast(effect), !effect.stored.isEmpty()));
+				}
+			}
+		}
+		return hooks;
 	}
 
 	/**
-	 * Runs one trait's hook and, on the server, writes the trait back to the gear if the
-	 * hook changed what it stores. Comparing what the trait would store before and after
-	 * keeps an untouched trait from writing: a write to a held stack resets the block
-	 * its holder is mining, and would rewrite legacy keys the trait still reads.
+	 * One effect about to be asked, and the trait it belongs to.
+	 *
+	 * @param stores whether the effect keeps anything on gear, and so could change it
 	 */
-	private static <R> R call(ItemStack gear, Modifier trait, Level level, Supplier<R> hook) {
-		if (level.isClientSide()) {
-			return hook.get();
+	private record Hook<H>(Modifier trait, H effect, boolean stores) {
+
+		void run(ItemStack gear, Level level, Consumer<H> action) {
+			call(gear, level, effect -> {
+				action.accept(effect);
+				return null;
+			});
 		}
 
-		CompoundTag before = trait.toNBT();
-		R result = hook.get();
-		if (!before.equals(trait.toNBT())) {
-			LootUtils.updateModifier(gear, trait);
+		/**
+		 * Runs the effect's hook and, on the server, writes the trait back to the gear if the
+		 * hook changed what it stores. Comparing what the trait would store before and after
+		 * keeps an untouched trait from writing: a write to a held stack resets the block
+		 * its holder is mining, and would rewrite legacy keys the trait still reads.
+		 */
+		<R> R call(ItemStack gear, Level level, Function<H, R> action) {
+			if (!this.stores || level.isClientSide()) {
+				return action.apply(this.effect);
+			}
+
+			CompoundTag before = this.trait.toNBT();
+			R result = action.apply(this.effect);
+			if (!before.equals(this.trait.toNBT())) {
+				LootUtils.updateModifier(gear, this.trait);
+			}
+			return result;
 		}
-		return result;
 	}
 
 	private static void spend(ItemStack gear, List<Modifier> traits, int points, LivingEntity holder,
@@ -286,30 +309,17 @@ public final class TraitDispatch {
 			return;
 		}
 
-		Unbreaking unbreaking = unbreakingOn(traits);
-		if (unbreaking != null) {
-			points = unbreaking.remaining(points, holder.level());
-		}
-
+		points = remaining(hooks(traits, Unbreaking.class), points, holder.level());
 		if (points > 0) {
 			gear.hurtAndBreak(points, holder, slot);
 		}
 	}
 
-	/** The gear's Unbreaking trait, or null. A trait appears at most once on a piece of gear. */
-	@Nullable
-	private static Unbreaking unbreakingOn(List<Modifier> traits) {
-		for (Modifier trait : traits) {
-			if (trait instanceof Unbreaking unbreaking) {
-				return unbreaking;
-			}
+	/** What is left of {@code points} once each Unbreaking effect has had its rolls. */
+	private static int remaining(List<Hook<Unbreaking>> unbreaking, int points, Level level) {
+		for (Hook<Unbreaking> hook : unbreaking) {
+			points = hook.effect().remaining(points, level);
 		}
-		return null;
-	}
-
-	/** The registry's pre-hit traits, found once: {@link #beforeDamage} runs for every damage event on the server. */
-	private static final class PreHit {
-		static final List<PreHitModifier> TRAITS = ModifierRegistry.getModifiers().values().stream()
-				.filter(PreHitModifier.class::isInstance).map(PreHitModifier.class::cast).toList();
+		return points;
 	}
 }

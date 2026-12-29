@@ -1,0 +1,22 @@
+{
+  "name": "Hunter",
+  "color": "dark_red",
+  "description": "Nearby hostile mobs get the glowing effect",
+  "fits": [
+    "sword",
+    "#armor"
+  ],
+  "wiki_groups": [
+    "holders"
+  ],
+  "effects": [
+    {
+      "type": "apply_effect",
+      "on": "hold",
+      "target": "nearby_monsters",
+      "radius": 10,
+      "effect": "minecraft:glowing",
+      "seconds": 2
+    }
+  ]
+}

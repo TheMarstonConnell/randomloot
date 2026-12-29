@@ -1,0 +1,40 @@
+{
+  "name": "Stench",
+  "color": "yellow",
+  "description": "Hostile mobs within {radius} blocks are afflicted with Slowness and Weakness.",
+  "fits": [
+    "#any"
+  ],
+  "levels": {
+    "max": 3
+  },
+  "wiki_groups": [
+    "holders"
+  ],
+  "effects": [
+    {
+      "type": "apply_effect",
+      "on": "hold",
+      "target": "nearby_monsters",
+      "radius": {
+        "base": 6,
+        "per_level": 2
+      },
+      "effect": "minecraft:slowness",
+      "seconds": 2,
+      "particles": true
+    },
+    {
+      "type": "apply_effect",
+      "on": "hold",
+      "target": "nearby_monsters",
+      "radius": {
+        "base": 6,
+        "per_level": 2
+      },
+      "effect": "minecraft:weakness",
+      "seconds": 2,
+      "particles": true
+    }
+  ]
+}

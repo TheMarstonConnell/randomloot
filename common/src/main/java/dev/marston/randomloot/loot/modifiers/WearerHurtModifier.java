@@ -12,7 +12,7 @@ import net.minecraft.world.item.ItemStack;
  * NeoForge's {@code LivingDamageEvent.Pre}, and the same point by mixin on Fabric. So
  * {@code damage} is what is about to be taken, not the hit that was dealt.
  */
-public interface WearerHurtModifier extends Modifier {
+public interface WearerHurtModifier {
 
 	/**
 	 * Reacts to the wearer being hurt and returns the (possibly reduced) damage that

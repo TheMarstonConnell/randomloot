@@ -113,6 +113,7 @@ public final class GameTestTable {
 			row("single_level_effects_stop_at_level_one", GameTestBodies::singleLevelEffectsStopAtLevelOne),
 			row("clone_preserves_enchantments", GameTestBodies::clonePreservesEnchantments),
 			row("loader_hooks_all_bound", GameTestBodies::loaderHooksAllBound),
+			row("datapack_traits_load", GameTestBodies::datapackTraitsLoad),
 			row("lumbering_fells_tree", GameTestBodies::lumberingFellsTree),
 			row("veiny_breaks_vein", GameTestBodies::veinyBreaksVein),
 			row("melting_keeps_stack_count", GameTestBodies::meltingKeepsStackCount),

@@ -1,0 +1,47 @@
+{
+  "name": "Aquatic",
+  "color": "aqua",
+  "description": "Grants water breathing and Haste {1.tier:roman} when underwater.",
+  "fits": [
+    "#mining_tools",
+    "#armor"
+  ],
+  "found_in": {
+    "description": "Ocean and river biomes",
+    "any_of": [
+      {
+        "biome_contains": "ocean"
+      },
+      {
+        "biome_contains": "river"
+      }
+    ]
+  },
+  "levels": {
+    "min": 0,
+    "max": 2
+  },
+  "wiki_groups": [
+    "holders"
+  ],
+  "effects": [
+    {
+      "type": "apply_effect",
+      "on": "hold",
+      "effect": "minecraft:water_breathing",
+      "seconds": 2
+    },
+    {
+      "type": "apply_effect",
+      "on": "hold",
+      "when": "underwater",
+      "effect": "minecraft:haste",
+      "seconds": 2,
+      "amplifier": {
+        "base": 1,
+        "per_level": 1
+      },
+      "ambient": true
+    }
+  ]
+}

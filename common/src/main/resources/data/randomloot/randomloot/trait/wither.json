@@ -1,0 +1,27 @@
+{
+  "name": "Withering",
+  "color": "dark_gray",
+  "description": "When attacking with tool, apply the {effect} {tier:roman} effect to the target for {seconds} seconds.",
+  "fits": [
+    "#weapons"
+  ],
+  "levels": {
+    "min": 0,
+    "max": 4
+  },
+  "wiki_groups": [
+    "hurters"
+  ],
+  "effects": [
+    {
+      "type": "apply_effect",
+      "on": "hit",
+      "effect": "minecraft:wither",
+      "seconds": 3,
+      "amplifier": {
+        "base": 0,
+        "per_level": 1
+      }
+    }
+  ]
+}

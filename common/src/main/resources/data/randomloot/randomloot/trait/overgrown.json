@@ -1,0 +1,59 @@
+{
+  "name": "Overgrown",
+  "color": "green",
+  "description": "Grants poison immunity. Deals {amount:.1} bonus damage to arthropods.",
+  "fits": [
+    "shovel",
+    "axe",
+    "sword"
+  ],
+  "found_in": {
+    "description": "Jungle, swamp and bamboo biomes",
+    "any_of": [
+      {
+        "biome_contains": "jungle"
+      },
+      {
+        "biome_contains": "swamp"
+      },
+      {
+        "biome_contains": "bamboo"
+      }
+    ]
+  },
+  "levels": {
+    "min": 0,
+    "max": 2
+  },
+  "wiki_groups": [
+    "hurters"
+  ],
+  "effects": [
+    {
+      "type": "bonus_damage",
+      "on": "hit",
+      "target_type": "#minecraft:arthropod",
+      "amount": {
+        "base": 2.5,
+        "per_level": 2.5
+      }
+    },
+    {
+      "type": "apply_effect",
+      "on": "hit",
+      "target_type": "#minecraft:arthropod",
+      "effect": "minecraft:slowness",
+      "seconds": 3,
+      "amplifier": {
+        "base": 0,
+        "per_level": 1
+      },
+      "particles": true
+    },
+    {
+      "type": "remove_effect",
+      "on": "hold",
+      "effect": "minecraft:poison"
+    }
+  ]
+}

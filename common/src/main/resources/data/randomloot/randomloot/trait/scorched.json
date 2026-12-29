@@ -1,0 +1,42 @@
+{
+  "name": "Scorched",
+  "color": "gold",
+  "description": "Sets enemies on fire for {seconds} seconds. Grants fire resistance while held.",
+  "fits": [
+    "#weapons"
+  ],
+  "found_in": {
+    "description": "Hot biomes (temperature >= 1.0) or the Nether",
+    "any_of": [
+      {
+        "min_temperature": 1.0
+      },
+      {
+        "dimension": "minecraft:the_nether"
+      }
+    ]
+  },
+  "levels": {
+    "min": 0,
+    "max": 2
+  },
+  "wiki_groups": [
+    "hurters"
+  ],
+  "effects": [
+    {
+      "type": "ignite",
+      "on": "hit",
+      "seconds": {
+        "base": 4,
+        "per_level": 2
+      }
+    },
+    {
+      "type": "apply_effect",
+      "on": "hold",
+      "effect": "minecraft:fire_resistance",
+      "seconds": 3
+    }
+  ]
+}

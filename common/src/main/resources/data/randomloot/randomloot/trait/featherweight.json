@@ -1,0 +1,26 @@
+{
+  "name": "Featherweight",
+  "color": "white",
+  "description": "Reduces fall damage by {share:percent}%.",
+  "fits": [
+    "boots"
+  ],
+  "levels": {
+    "min": 0,
+    "max": 3
+  },
+  "maxed_name": "Weightless",
+  "wiki_groups": [
+    "wearers"
+  ],
+  "effects": [
+    {
+      "type": "reduce_damage",
+      "share": {
+        "base": 0.25,
+        "per_level": 0.25
+      },
+      "damage_type": "#minecraft:is_fall"
+    }
+  ]
+}

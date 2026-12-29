@@ -1,0 +1,39 @@
+{
+  "name": "Munchies",
+  "color": "yellow",
+  "description": "{share:percent}% stat boost, but {1.chance:percent}% chance to consume hunger on use",
+  "fits": [
+    "#hand_held"
+  ],
+  "levels": {
+    "max": 5
+  },
+  "wiki_groups": [
+    "breakers",
+    "hurters",
+    "stats"
+  ],
+  "effects": [
+    {
+      "type": "bonus_damage",
+      "on": "hit",
+      "share": 0.15
+    },
+    {
+      "type": "drain_food",
+      "on": [
+        "hit",
+        "block_break"
+      ],
+      "target": "holder",
+      "chance": {
+        "base": 0.1,
+        "per_level": -0.02
+      }
+    },
+    {
+      "type": "stat_boost",
+      "share": 0.15
+    }
+  ]
+}

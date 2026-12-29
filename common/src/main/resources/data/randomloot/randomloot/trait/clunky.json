@@ -1,0 +1,26 @@
+{
+  "name": "Clunky",
+  "color": "dark_gray",
+  "description": "Applies slowness to holder but extra knockback on hit",
+  "fits": [
+    "#weapons"
+  ],
+  "wiki_groups": [
+    "hurters",
+    "holders"
+  ],
+  "effects": [
+    {
+      "type": "knockback",
+      "on": "hit",
+      "strength": 0.4,
+      "lift": 0.3
+    },
+    {
+      "type": "apply_effect",
+      "on": "hold",
+      "effect": "minecraft:slowness",
+      "seconds": 2
+    }
+  ]
+}

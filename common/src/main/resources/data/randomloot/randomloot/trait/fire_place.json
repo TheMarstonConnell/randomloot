@@ -1,0 +1,17 @@
+{
+  "name": "Fire Starter",
+  "color": "red",
+  "description": "Right clicking on the top of a block while crouching with the tool in hand will start a fire and use {cost} durability points.",
+  "fits": [
+    "#hand_held"
+  ],
+  "wiki_groups": [
+    "users"
+  ],
+  "effects": [
+    {
+      "type": "light_fire",
+      "cost": 2
+    }
+  ]
+}

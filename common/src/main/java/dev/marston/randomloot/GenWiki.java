@@ -8,9 +8,9 @@ import dev.marston.randomloot.loot.NameGenerator;
 import dev.marston.randomloot.loot.GearStats;
 import dev.marston.randomloot.loot.LootUtils;
 import dev.marston.randomloot.loot.ToolType;
-import dev.marston.randomloot.loot.modifiers.BiomeRestrictedModifier;
 import dev.marston.randomloot.loot.modifiers.Modifier;
 import dev.marston.randomloot.loot.modifiers.ModifierRegistry;
+import dev.marston.randomloot.loot.modifiers.TraitDeclaration.Group;
 import dev.marston.randomloot.recipes.TraitAdditionRecipe;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.crafting.RecipeHolder;
@@ -126,13 +126,13 @@ public final class GenWiki {
         write("# Modifiers", f);
         write("This is a full list of modifiers in the game and a description of what they do.", f);
 
-        writeMods("## Breakers", "These effects are applied when breaking blocks.", ModifierRegistry.BREAKERS, f);
-        writeMods("## Holders", "These effects are applied when holding the tool.", ModifierRegistry.HOLDERS, f);
-        writeMods("## Users", "These effects are applied when right clicking.", ModifierRegistry.USERS, f);
-        writeMods("## Hurters", "These effects are applied when hurting enemies.", ModifierRegistry.HURTERS, f);
-        writeMods("## Wearers", "These effects are exclusive to armor and trigger while worn.", ModifierRegistry.WEARERS, f);
-        writeMods("## Stats", "These effects are used to calculate stats for tools.", ModifierRegistry.STATS, f);
-        writeMods("## Misc.", "These effects are general and don't fit into any other categories.", ModifierRegistry.MISC, f);
+        writeMods("## Breakers", "These effects are applied when breaking blocks.", ModifierRegistry.inGroup(Group.BREAKERS), f);
+        writeMods("## Holders", "These effects are applied when holding the tool.", ModifierRegistry.inGroup(Group.HOLDERS), f);
+        writeMods("## Users", "These effects are applied when right clicking.", ModifierRegistry.inGroup(Group.USERS), f);
+        writeMods("## Hurters", "These effects are applied when hurting enemies.", ModifierRegistry.inGroup(Group.HURTERS), f);
+        writeMods("## Wearers", "These effects are exclusive to armor and trigger while worn.", ModifierRegistry.inGroup(Group.WEARERS), f);
+        writeMods("## Stats", "These effects are used to calculate stats for tools.", ModifierRegistry.inGroup(Group.STATS), f);
+        writeMods("## Misc.", "These effects are general and don't fit into any other categories.", ModifierRegistry.inGroup(Group.MISC), f);
     }
 
     /** One CONFIG.md table: a row per setting of the group, rendered from its declaration rather than restated. */
@@ -335,8 +335,8 @@ public final class GenWiki {
         // Every biome-restricted trait in the registry describes its own restriction, so
         // a sixth one shows up here without an edit.
         for (Modifier mod : traitsByTag()) {
-            if (mod instanceof BiomeRestrictedModifier restricted) {
-                write("| " + modLink(mod) + " | " + restricted.describeRestriction() + " | " + mod.description() + " |", f);
+            if (mod.foundIn() != null) {
+                write("| " + modLink(mod) + " | " + mod.foundIn().description() + " | " + mod.description() + " |", f);
             }
         }
         write("", f);

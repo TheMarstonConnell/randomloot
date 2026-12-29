@@ -20,7 +20,6 @@ import dev.marston.randomloot.loot.ToolType;
 import dev.marston.randomloot.loot.TraitEligibility;
 import dev.marston.randomloot.loot.TraitEligibility.GearContext;
 import dev.marston.randomloot.loot.TraitGrant;
-import dev.marston.randomloot.loot.modifiers.BiomeRestrictedModifier;
 import dev.marston.randomloot.loot.modifiers.Modifier;
 import dev.marston.randomloot.loot.modifiers.ModifierRegistry;
 import net.minecraft.nbt.CompoundTag;
@@ -149,8 +148,8 @@ class GearRollTest {
 			for (int i = 0; i < 600; i++) {
 				GearRoll.Rolled rolled = GearRoll.roll(12.0f, scene(place), 0.15, random);
 				for (Modifier trait : LootUtils.getModifiers(rolled.traits())) {
-					if (trait instanceof BiomeRestrictedModifier restricted) {
-						assertTrue(restricted.canSpawnInBiome(place.biomeKey(), place.temperature(),
+					if (trait.foundIn() != null) {
+						assertTrue(trait.foundIn().includes(place.biomeKey(), place.temperature(),
 								place.dimension()), trait.tagName() + " rolled in " + place);
 						biomeTraitsSeen.merge(place, 1, Integer::sum);
 					}

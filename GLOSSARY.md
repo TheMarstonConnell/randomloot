@@ -48,12 +48,24 @@ _Avoid_: event API, hook registry, bindings
 The one list of the gametests that both loaders run. A shared gametest exists by having a row in it, so it cannot be present on one loader and missing on the other.
 _Avoid_: test registry, test list, test manifest
 
-**Trait declaration**:
-The one statement of what a trait is apart from its rule: the tag gear stores it under, its name and colour, the gear types it fits, the traits it will not share gear with, how far it levels and which wiki groups it sits in. Whatever needs one of those facts reads it from there.
-_Avoid_: trait definition, trait config (config is the toml file), registration
+**Trait definition**:
+The JSON file that says everything about one trait: its name and colour, the gear it fits, how far it levels, how often it rolls and which trait effects it has. The mod ships one for each of its traits, and a datapack can add more or replace them. In code, a definition that has been read is a trait declaration.
+_Avoid_: trait config (config is the toml file), registration
+
+**Trait effect**:
+One thing a trait does, such as mining a vein or giving a potion effect. The rule is code and its numbers come from the trait definition, so many traits can use the same one and a trait can have several.
+_Avoid_: ability, component, behaviour, effect on its own where a potion effect could be meant
+
+**Trait loader**:
+The module that reads trait definitions from the mod and from datapacks, and sends the server's to its players.
+_Avoid_: trait parser, reload listener
+
+**Trait weight**:
+How likely a random pick is to land on a trait, next to the others that fit the gear. A trait of weight 0 is never picked but can still be crafted.
+_Avoid_: rarity, chance
 
 **Trait registry**:
-The module that holds every trait declaration and makes trait instances from them, a new one for each grant and for each trait read off gear. It owns how a trait is stored and read back, the one levelling scheme, and it applies a declared conflict to both traits of the pair.
+The module that holds the traits in play and makes trait instances from them, a new one for each grant and for each trait read off gear. It owns how a trait is stored and read back, the one levelling scheme, and it applies a declared conflict to both traits of the pair. A reload replaces everything in it at once.
 _Avoid_: modifier list, role sets, prototype (the registry's own instance of a trait is never put on gear)
 
 **Trait grant**:

@@ -1,0 +1,277 @@
+package dev.marston.randomloot.loot.modifiers;
+
+import com.google.gson.JsonParser;
+import com.mojang.serialization.JsonOps;
+import dev.marston.randomloot.loot.GearRoll;
+import dev.marston.randomloot.loot.ToolType;
+import dev.marston.randomloot.loot.TraitEligibility.GearContext;
+import io.netty.buffer.Unpooled;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.packs.PackLocationInfo;
+import net.minecraft.server.packs.PackResources;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.PathPackResources;
+import net.minecraft.server.packs.repository.PackSource;
+import net.minecraft.server.packs.resources.MultiPackResourceManager;
+import net.minecraft.resources.RegistryOps;
+import net.minecraft.util.RandomSource;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** Trait definitions: the mod's own files, and what a datapack can and cannot do with them. */
+class TraitDefinitionTest {
+
+	private static final Path OWN = repo().resolve("common/src/main/resources");
+	private static final RegistryAccess REGISTRIES = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+
+	@TempDir
+	Path packs;
+
+	private static Path repo() {
+		Path dir = Path.of("").toAbsolutePath();
+		while (!Files.exists(dir.resolve("settings.gradle"))) {
+			dir = dir.getParent();
+		}
+		return dir;
+	}
+
+	@AfterEach
+	void restore() {
+		ModifierRegistry.replace(ModifierRegistry.builtIn().values());
+	}
+
+	/** Writes one file of a pack. */
+	private void file(String pack, String path, String json) throws IOException {
+		Path file = this.packs.resolve(pack).resolve("data").resolve(path);
+		Files.createDirectories(file.getParent());
+		Files.writeString(file, json);
+	}
+
+	private static PackResources pack(String name, Path root) {
+		return new PathPackResources(
+				new PackLocationInfo(name, Component.literal(name), PackSource.WORLD, Optional.empty()), root);
+	}
+
+	/** Loads the mod's own data with the named packs on top, the last one highest. */
+	private void load(String... names) {
+		List<PackResources> stack = new ArrayList<>(List.of(pack("randomloot", OWN)));
+		for (String name : names) {
+			stack.add(pack(name, this.packs.resolve(name)));
+		}
+		try (MultiPackResourceManager resources = new MultiPackResourceManager(PackType.SERVER_DATA, stack)) {
+			new TraitLoader(REGISTRIES).load(resources);
+		}
+	}
+
+	private static final String FROSTBITE = """
+			{
+			  "name": "Frostbite",
+			  "color": "aqua",
+			  "description": "{chance:percent}% chance to freeze for {seconds} seconds ({tier:roman}).",
+			  "fits": ["#weapons"],
+			  "levels": { "max": 3 },
+			  "excludes": ["randomloot:flaming"],
+			  "effects": [
+			    {
+			      "type": "randomloot:apply_effect",
+			      "on": "hit",
+			      "chance": [0.25, 0.5],
+			      "effect": "minecraft:slowness",
+			      "seconds": { "base": 2, "per_level": 0.5 },
+			      "amplifier": 1,
+			      "requirements": {
+			        "type": "minecraft:entity_properties",
+			        "entity": "target_entity",
+			        "predicate": { "minecraft:entity_type": "minecraft:zombie" }
+			      }
+			    }
+			  ]
+			}
+			""";
+
+	@Test
+	void theBuiltInListMatchesTheFolder() throws IOException {
+		try (Stream<Path> files = Files.list(OWN.resolve("data/randomloot/randomloot/trait"))) {
+			Set<String> inFolder = files.map(file -> file.getFileName().toString().replace(".json", ""))
+					.collect(Collectors.toCollection(TreeSet::new));
+			assertEquals(inFolder, new TreeSet<>(ModifierRegistry.builtInTags()));
+		}
+	}
+
+	@Test
+	void loadingTheModsOwnDataChangesNothing() {
+		Map<String, String> before = shown();
+		load();
+		assertEquals(before, shown());
+	}
+
+	/** What every trait in play looks like, by tag. */
+	private static Map<String, String> shown() {
+		return ModifierRegistry.getModifiers().values().stream().collect(Collectors.toMap(Modifier::tagName,
+				trait -> trait.displayName() + "|" + trait.displayDescription() + "|" + trait.color() + "|" + trait.toNBT()));
+	}
+
+	@Test
+	void aPackAddsATrait() throws IOException {
+		file("ice", "ice/randomloot/trait/frostbite.json", FROSTBITE);
+		load("ice");
+
+		assertEquals(ModifierRegistry.builtInTags().size() + 1, ModifierRegistry.getModifiers().size());
+		Modifier trait = ModifierRegistry.getModifier("ice:frostbite");
+		assertNotNull(trait);
+		assertEquals("25% chance to freeze for 2 seconds (II).", trait.description());
+		assertTrue(trait.displayName().toString().contains("modifier.ice.frostbite.name"));
+		assertTrue(trait.forTool(ToolType.AXE));
+		assertFalse(trait.forTool(ToolType.HELMET));
+		assertFalse(ModifierRegistry.getModifier("flaming").compatible(trait), "excludes should hold both ways");
+
+		// Stored under its whole id, and back off gear at the level it was left at.
+		trait = trait.granted(RandomSource.create(1));
+		trait.levelUp();
+		CompoundTag stored = trait.toNBT();
+		Modifier onGear = ModifierRegistry.loadModifier("ice:frostbite", stored);
+		assertEquals("Frostbite II", onGear.name());
+		assertEquals("50% chance to freeze for 2.5 seconds (II).", onGear.description());
+	}
+
+	@Test
+	void aPackReplacesABuiltInTraitAndOldGearKeepsItsLevel() throws IOException {
+		file("tweaks", "randomloot/randomloot/trait/poison.json", """
+				{
+				  "name": "Venomous",
+				  "color": "green",
+				  "description": "{seconds}s of {effect} {tier:roman}",
+				  "fits": ["sword"],
+				  "levels": { "min": 0, "max": 6 },
+				  "effects": [{ "type": "apply_effect", "on": "hit", "effect": "minecraft:poison", "seconds": 9,
+				                "amplifier": { "base": 0, "per_level": 1 } }]
+				}
+				""");
+		load("tweaks");
+
+		Modifier poison = ModifierRegistry.getModifier("poison");
+		assertFalse(poison.forTool(ToolType.AXE));
+		assertFalse(poison.displayName().toString().contains("modifier.randomloot"),
+				"the mod's translation must not hide the pack's name");
+
+		// Shipped gear stores this trait's level as "power".
+		CompoundTag old = new CompoundTag();
+		old.putString("name", "Poisonous");
+		old.putInt("power", 2);
+		Modifier onGear = ModifierRegistry.loadModifier("poison", old);
+		assertTrue(onGear.description().endsWith("III"), onGear.description());
+		assertTrue(onGear.canLevel());
+	}
+
+	@Test
+	void aBrokenFileCostsOnlyItself() throws IOException {
+		file("broken", "randomloot/randomloot/trait/critical.json", "{ \"name\": \"Oops\" }");
+		file("broken", "broken/randomloot/trait/not_json.json", "{ nope");
+		file("broken", "broken/randomloot/trait/frostbite.json", FROSTBITE);
+		load("broken");
+
+		assertEquals("Critical", ModifierRegistry.getModifier("critical").name(), "the mod's own should stay in play");
+		assertNull(ModifierRegistry.getModifier("broken:not_json"));
+		assertNotNull(ModifierRegistry.getModifier("broken:frostbite"));
+	}
+
+	@Test
+	void aBadDefinitionSaysWhichFieldIsWrong() {
+		assertProblem("chanse", FROSTBITE.replace("\"chance\":", "\"chanse\":"));
+		assertProblem("effects[0].effect", FROSTBITE.replace("minecraft:slowness", "minecraft:sloth"));
+		assertProblem("effects[0].type", FROSTBITE.replace("randomloot:apply_effect", "apply_affect"));
+		assertProblem("effects[0].on", FROSTBITE.replace("\"on\": \"hit\"", "\"on\": \"hitt\""));
+		assertProblem("effects[0].seconds", FROSTBITE.replace("\"per_level\"", "\"perlevel\""));
+		assertProblem("{sekonds}", FROSTBITE.replace("{seconds}", "{sekonds}"));
+		assertProblem("fits", FROSTBITE.replace("#weapons", "#wands"));
+		assertProblem("color", FROSTBITE.replace("aqua", "bold"));
+		assertProblem("requirements", FROSTBITE.replace("target_entity", "the_target"));
+		assertProblem("have a target", FROSTBITE.replace("\"on\": \"hit\"", "\"on\": \"hold\", \"target\": \"target\""));
+		// Both keep "points" on the gear.
+		assertProblem("cannot share", """
+				{ "name": "Both", "description": "x", "fits": ["sword"],
+				  "effects": [{ "type": "combo", "share": 1 }, { "type": "lightning" }] }""");
+	}
+
+	private static void assertProblem(String mention, String json) {
+		RuntimeException problem = assertThrows(RuntimeException.class,
+				() -> TraitDeclaration.read("ice:frostbite", JsonParser.parseString(json),
+						RegistryOps.create(JsonOps.INSTANCE, REGISTRIES), false));
+		assertTrue(problem.getMessage().contains(mention), "should mention " + mention + ": " + problem.getMessage());
+	}
+
+	@Test
+	void weightsMergeAcrossPacksAndZeroIsNeverRolled() throws IOException {
+		file("low", "randomloot/randomloot/trait_weights.json", "{ \"critical\": 0, \"combo\": 0, \"randomloot:flaming\": 500 }");
+		file("high", "randomloot/randomloot/trait_weights.json", "{ \"combo\": 30 }");
+		load("low", "high");
+
+		assertEquals(0, ModifierRegistry.getModifier("critical").weight());
+		assertEquals(30, ModifierRegistry.getModifier("combo").weight());
+		assertEquals(500, ModifierRegistry.getModifier("flaming").weight());
+		assertEquals(TraitDeclaration.DEFAULT_WEIGHT, ModifierRegistry.getModifier("necrotic").weight());
+
+		GearContext sword = GearContext.of(ToolType.SWORD, List.of());
+		RandomSource random = RandomSource.create(3);
+		int flaming = 0;
+		int combo = 0;
+		int necrotic = 0;
+		for (int i = 0; i < 20000; i++) {
+			String picked = GearRoll.pickTrait(sword, random).tagName();
+			assertFalse(picked.equals("critical"), "weight 0 should never roll");
+			flaming += picked.equals("flaming") ? 1 : 0;
+			combo += picked.equals("combo") ? 1 : 0;
+			necrotic += picked.equals("necrotic") ? 1 : 0;
+		}
+		assertEquals(50.0, (double) flaming / necrotic, 15.0);
+		assertEquals(3.0, (double) combo / necrotic, 1.0);
+	}
+
+	@Test
+	void aClientEndsUpWithTheServersTraits() throws IOException {
+		file("ice", "ice/randomloot/trait/frostbite.json", FROSTBITE);
+		load("ice");
+		Map<String, String> server = shown();
+
+		RegistryFriendlyByteBuf wire = new RegistryFriendlyByteBuf(Unpooled.buffer(), REGISTRIES);
+		TraitSync.STREAM_CODEC.encode(wire, TraitLoader.sync());
+		assertTrue(wire.readableBytes() < TraitSync.MAX_BYTES);
+		restore();
+		assertNull(ModifierRegistry.getModifier("ice:frostbite"));
+
+		TraitLoader.receive(TraitSync.STREAM_CODEC.decode(wire), REGISTRIES);
+		assertEquals(server, shown());
+	}
+
+	@Test
+	void everyEffectTypeIsDocumented() throws IOException {
+		String guide = Files.readString(repo().resolve("TRAITS.md"));
+		for (String type : TraitEffectTypes.names()) {
+			assertTrue(guide.contains("| `" + type + "` |"), "TRAITS.md has no row for " + type);
+		}
+	}
+}

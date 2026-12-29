@@ -1,0 +1,18 @@
+{
+  "name": "Dexterous",
+  "color": "yellow",
+  "description": "Hitting enemies within {seconds} seconds after hitting them deals an extra {share:percent}% damage.",
+  "fits": [
+    "#weapons"
+  ],
+  "wiki_groups": [
+    "hurters"
+  ],
+  "effects": [
+    {
+      "type": "combo",
+      "share": 0.25,
+      "seconds": 2
+    }
+  ]
+}

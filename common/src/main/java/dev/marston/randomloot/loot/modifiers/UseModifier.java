@@ -6,7 +6,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 
-public interface UseModifier extends Modifier {
+public interface UseModifier {
 	/**
 	 * The gear was right-clicked on a block ({@link TraitDispatch#useOn}). Runs on the
 	 * client as well as the server, so a placing trait can predict its block.

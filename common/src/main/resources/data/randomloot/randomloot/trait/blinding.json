@@ -1,0 +1,27 @@
+{
+  "name": "Blinding",
+  "color": "blue",
+  "description": "When attacking with tool, apply the {effect} {tier:roman} effect to the target for {seconds} seconds.",
+  "fits": [
+    "#weapons"
+  ],
+  "levels": {
+    "min": 0,
+    "max": 0
+  },
+  "wiki_groups": [
+    "hurters"
+  ],
+  "effects": [
+    {
+      "type": "apply_effect",
+      "on": "hit",
+      "effect": "minecraft:blindness",
+      "seconds": 4,
+      "amplifier": {
+        "base": 0,
+        "per_level": 1
+      }
+    }
+  ]
+}

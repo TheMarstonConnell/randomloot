@@ -1,0 +1,17 @@
+{
+  "name": "Bezerk",
+  "color": "gold",
+  "description": "Deals more damage at lower player health.",
+  "fits": [
+    "#weapons"
+  ],
+  "wiki_groups": [
+    "hurters"
+  ],
+  "effects": [
+    {
+      "type": "low_health_bonus",
+      "scale": 0.05
+    }
+  ]
+}

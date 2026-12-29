@@ -66,6 +66,7 @@ public class ModCommands {
 
 	/** Registers /randomloot; called from each loader's command-registration hook. */
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+		// A trait from a datapack is named by its id, and a word argument takes no colon.
 		dispatcher.register(Commands.literal("randomloot")
 				.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
 				.then(Commands.literal("give")
@@ -74,12 +75,12 @@ public class ModCommands {
 								.executes(ctx -> give(ctx.getSource(), StringArgument.getString(ctx, "type")))))
 				.then(Commands.literal("trait")
 						.then(Commands.literal("add")
-								.then(Commands.argument("trait", StringArgument.word())
+								.then(Commands.argument("trait", StringArgument.greedyString())
 										.suggests(ADDABLE_TRAITS)
 										.executes(ctx -> addTrait(ctx.getSource(),
 												StringArgument.getString(ctx, "trait")))))
 						.then(Commands.literal("remove")
-								.then(Commands.argument("trait", StringArgument.word())
+								.then(Commands.argument("trait", StringArgument.greedyString())
 										.suggests(HELD_TRAITS)
 										.executes(ctx -> removeTrait(ctx.getSource(),
 												StringArgument.getString(ctx, "trait"))))))

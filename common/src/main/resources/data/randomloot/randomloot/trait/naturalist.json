@@ -1,0 +1,25 @@
+{
+  "name": "Naturalist",
+  "color": "green",
+  "description": "Bone meals nearby crops and saplings every {seconds} seconds",
+  "fits": [
+    "#any"
+  ],
+  "levels": {
+    "max": 3
+  },
+  "wiki_groups": [
+    "holders"
+  ],
+  "effects": [
+    {
+      "type": "bone_meal",
+      "seconds": {
+        "base": 10,
+        "per_level": -3
+      },
+      "radius": 5,
+      "blocks": "#randomloot:naturalist_targets"
+    }
+  ]
+}

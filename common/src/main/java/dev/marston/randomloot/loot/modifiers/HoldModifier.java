@@ -4,7 +4,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 
-public interface HoldModifier extends Modifier {
+public interface HoldModifier {
 	/**
 	 * Called by {@link TraitDispatch#tick} every server tick the gear is held, or worn in
 	 * its own slot. Pace anything slower off the game clock, not off state stored on the
