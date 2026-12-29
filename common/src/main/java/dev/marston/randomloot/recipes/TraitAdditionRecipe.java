@@ -44,6 +44,9 @@ public class TraitAdditionRecipe implements SmithingRecipe {
 	final Optional<Ingredient> template;
 	final Optional<Ingredient> base;
 	final String trait;
+	/** The server's config toggle for the trait, on a recipe a client was sent; null on the server's own. */
+	@Nullable
+	private final Boolean enabledOnServer;
 	@Nullable
 	private PlacementInfo placementInfo;
 	/**
@@ -87,10 +90,19 @@ public class TraitAdditionRecipe implements SmithingRecipe {
 			c -> c.additionCount,
 			ByteBufCodecs.STRING_UTF8,
 			c -> c.trait,
+			// The config is a local file on each side, so a client can only learn the server's toggle here.
+			ByteBufCodecs.BOOL,
+			TraitAdditionRecipe::canAdd,
 			TraitAdditionRecipe::new
 	);
 
 	public TraitAdditionRecipe(Holder<Item> additionItem, int additionCount, String traitIn) {
+		this(additionItem, additionCount, traitIn, null);
+	}
+
+	private TraitAdditionRecipe(Holder<Item> additionItem, int additionCount, String traitIn,
+			@Nullable Boolean enabledOnServer) {
+		this.enabledOnServer = enabledOnServer;
 		this.additionItem = additionItem;
 		this.additionCount = additionCount;
 		this.trait = ModifierRegistry.tagOf(traitIn);
@@ -100,6 +112,14 @@ public class TraitAdditionRecipe implements SmithingRecipe {
 
 	public Holder<Item> additionItem() {
 		return this.additionItem;
+	}
+
+	/**
+	 * Whether the server's config lets this recipe add its trait, on either side. A client
+	 * knows the answer as of the last recipe sync: joining, or {@code /reload}.
+	 */
+	public boolean canAdd() {
+		return this.enabledOnServer != null ? this.enabledOnServer : TraitEligibility.enabled(this.trait);
 	}
 
 	/** The count from the recipe JSON: what adding the trait costs. */

@@ -23,6 +23,33 @@ repositories {
         name = 'Fuzs Mod Resources'
         url = 'https://raw.githubusercontent.com/Fuzss/modresources/main/maven/'
     }
+    // Recipe viewer APIs
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'BlameJared'
+                url = 'https://maven.blamejared.com/'
+            }
+        }
+        filter { includeGroup('mezz.jei') }
+    }
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'Shedaniel'
+                url = 'https://maven.shedaniel.me/'
+            }
+        }
+        filter { includeGroup('me.shedaniel') }
+    }
+}
+
+// The viewer plugins live in common, which each loader project compiles from source, so
+// every project needs these. Nothing here ships or runs: the viewers load the plugins.
+dependencies {
+    compileOnly "mezz.jei:jei-${jei_minecraft_version}-common-api:${jei_version}"
+    compileOnly("me.shedaniel:RoughlyEnoughItems-api:${rei_version}") { transitive = false }
+    compileOnly("me.shedaniel:RoughlyEnoughItems-default-plugin:${rei_version}") { transitive = false }
 }
 
 processResources {
