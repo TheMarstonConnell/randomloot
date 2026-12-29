@@ -35,15 +35,13 @@ Everything below the line is the page body.
 
 ---
 
-**Find a loot case. Open it. Get a tool, weapon, or armor piece that nobody else has.**
+Random Loot adds loot cases to structure chests all over your world. Each one opens into a randomly generated pickaxe, axe, shovel, sword, or piece of armor with its own name, look, and stats. The gear gets stronger as you use it, and the more cases you open, the better your next one will be.
 
 ![Opening a loot case](https://raw.githubusercontent.com/TheMarstonConnell/randomloot/26.x/.github/assets/randomlootgif.gif)
 
-Random Loot hides loot cases in structure chests all over your world. Each one opens into a randomly generated pickaxe, axe, shovel, sword, or piece of armor with its own name, look, and stats. The gear gets stronger as you use it, and the more cases you open, the better your next one will be.
-
 ## What you get
 
-- **60 traits**, from handy to ridiculous
+- **60 traits**
 - **129 tool and weapon looks** and **19 armor sets**
 - **Gear that levels up**, with a 10% stat boost each level and a chance at a bonus trait
 - **Names and traits shaped by the biome** where you open the case
@@ -74,8 +72,8 @@ See the [full trait list](https://github.com/TheMarstonConnell/randomloot/blob/2
 1. **Explore.** Each structure chest has a 25% chance to hold a loot case.
 2. **Open it.** Right-click the case. Your first few give simple gear, and traits start to appear as you open more.
 3. **Use it.** Mining and fighting earn XP for the gear you're using.
-4. **Make it yours.** Trait Templates, also found in chests, add or remove a trait of your choice at a smithing table.
-5. **Recycle.** Smelt gear you don't want into Random Essence. Nine Essence make a new case, and one Essence changes the look of a piece you love.
+4. **Change its traits.** Trait Templates, also found in chests, add or remove a trait of your choice at a smithing table.
+5. **Recycle.** Smelt gear you don't want into Random Essence. Nine Essence make a new case, and one Essence changes the look of a piece you want to keep.
 
 ![Adding a trait at a smithing table](https://raw.githubusercontent.com/TheMarstonConnell/randomloot/26.x/.github/assets/smithing_addition.png)
 
