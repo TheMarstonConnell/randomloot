@@ -1,5 +1,12 @@
 package dev.marston.randomloot.gametest;
 
+import net.minecraft.world.entity.Entity;
+import java.util.stream.Collectors;
+import java.util.function.Function;
+import java.util.Map;
+import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
+import com.google.gson.JsonObject;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -2471,6 +2478,237 @@ public final class GameTestBodies {
 					"one charge should strike every pig nearby");
 		});
 		helper.succeed();
+	}
+
+	/** A find used to throw while the block was being broken, so breaking stone with Prospector crashed the server. */
+	public static void prospectorFinds(GameTestHelper helper) {
+		ItemStack pickaxe = newTool(ToolType.PICKAXE, "prospector");
+		ServerPlayer player = survivalPlayerHolding(helper, pickaxe);
+		BlockPos stone = helper.absolutePos(new BlockPos(1, 1, 1));
+		for (int i = 0; i < 1000 && helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(stone)).isEmpty(); i++) {
+			TraitDispatch.blockBroken(pickaxe, Blocks.STONE.defaultBlockState(), stone, player);
+			pickaxe.setDamageValue(0);
+		}
+		helper.assertFalse(helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(stone)).isEmpty(),
+				"a thousand stones should hold a find");
+		helper.succeed();
+	}
+
+	/** Definitions a fuzz test makes up, each of which gets a piece of gear. {@code RL_FUZZ_ROUNDS} sets another number. */
+	private static final int FUZZ_ROUNDS = Integer.parseInt(System.getenv().getOrDefault("RL_FUZZ_ROUNDS", "400"));
+
+	/**
+	 * Puts random traits together on real gear and sends every event through the game's own
+	 * entry points. Nothing may throw, and gear and players have to stay in a sane state. A
+	 * failure prints the definitions involved. {@code RL_FUZZ_SEED} picks other definitions.
+	 */
+	public static void traitFuzz(GameTestHelper helper) {
+		long seed = Long.parseLong(System.getenv().getOrDefault("RL_FUZZ_SEED", "1"));
+		RandomSource random = RandomSource.create(seed);
+		Map<String, String> definitions = fuzzTraits(random, TraitFuzz::definition);
+		List<String> tags = List.copyOf(definitions.keySet());
+
+		withPack(helper, fuzzPack(definitions), () -> {
+			ServerPlayer player = null;
+			ServerPlayer other = null;
+			for (int round = 0; round < FUZZ_ROUNDS; round++) {
+				ToolType type = ToolType.values()[random.nextInt(ToolType.values().length)];
+				ItemStack gear = type.isArmor() ? newArmor(type) : newTool(type);
+				// Every definition gets a turn, together with up to two others.
+				Set<String> used = new LinkedHashSet<>(List.of(tags.get(round)));
+				for (int i = random.nextInt(3); i > 0; i--) {
+					used.add(tags.get(random.nextInt(tags.size())));
+				}
+				for (String tag : used) {
+					helper.assertTrue(ModifierRegistry.getModifier(tag) != null, "refused " + definitions.get(tag));
+					for (int i = random.nextInt(3); i >= 0; i--) {
+						withTraits(gear, tag);
+					}
+				}
+
+				BlockPos floor = resetFuzzArena(helper);
+				player = fuzzPlayer(helper, player, floor.offset(0, 1, 0));
+				other = fuzzPlayer(helper, other, floor.offset(2, 1, 0));
+				FuzzEvent event = null;
+				try {
+					for (int i = 0; i < 8; i++) {
+						event = FuzzEvent.values()[random.nextInt(FuzzEvent.values().length)];
+						fuzzEvent(helper, event, gear, player, other, floor);
+						checkFuzzed(helper, gear, player);
+					}
+				} catch (RuntimeException | StackOverflowError e) {
+					throw new IllegalStateException("seed " + seed + ", " + event + " with a " + type + ": " + e + "\n"
+							+ used.stream().map(definitions::get).collect(Collectors.joining("\n")), e);
+				}
+			}
+			clearFuzzArena(helper);
+			player.discard();
+			other.discard();
+		});
+		helper.succeed();
+	}
+
+	/** Random effects whose conditions never hold leave every event as it would be without the trait. */
+	public static void traitFuzzConditionsHoldBack(GameTestHelper helper) {
+		Map<String, String> definitions = fuzzTraits(RandomSource.create(1), TraitFuzz::inertDefinition);
+		withPack(helper, fuzzPack(definitions), () -> {
+			BlockPos floor = resetFuzzArena(helper);
+			ServerLevel level = helper.getLevel();
+			ServerPlayer player = fuzzPlayer(helper, null, floor.above());
+			player.removeAllEffects();
+			LivingEntity cow = fuzzMob(helper, floor.offset(1, 1, 0));
+			AABB arena = new AABB(floor).inflate(16);
+			int entities = level.getEntities(null, arena).size();
+			for (Map.Entry<String, String> definition : definitions.entrySet()) {
+				ItemStack tool = newTool(ToolType.PICKAXE, definition.getKey());
+				ItemStack armor = newArmor(ToolType.CHESTPLATE, definition.getKey());
+				player.setItemInHand(InteractionHand.MAIN_HAND, tool);
+				String made = definition.getValue();
+
+				TraitDispatch.hit(tool, cow, player);
+				TraitDispatch.kill(tool, cow, player);
+				TraitDispatch.blockBroken(tool, Blocks.COAL_ORE.defaultBlockState(), floor, player);
+				TraitDispatch.tick(tool, level, player);
+				helper.assertFalse(TraitDispatch.use(tool, level, player, InteractionHand.MAIN_HAND), made);
+				helper.assertFalse(TraitDispatch.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND,
+						new BlockHitResult(Vec3.atCenterOf(floor), Direction.UP, floor, false))).consumesAction(), made);
+				float damage = TraitDispatch.wearerHurt(armor, player, player.damageSources().mobAttack(cow), 4.0f);
+
+				helper.assertTrue(damage == 4.0f, "damage became " + damage + ": " + made);
+				// The hit and the block cost a point each whatever the traits are.
+				helper.assertTrue(tool.getDamageValue() == 2 && armor.getDamageValue() == 0, "durability: " + made);
+				helper.assertTrue(cow.getHealth() == cow.getMaxHealth() && player.getHealth() == player.getMaxHealth()
+						&& cow.getActiveEffects().isEmpty() && player.getActiveEffects().isEmpty(), made);
+				helper.assertTrue(level.getEntities(null, arena).size() == entities, "it made an entity: " + made);
+			}
+			clearFuzzArena(helper);
+			player.discard();
+		});
+		helper.succeed();
+	}
+
+	private static Map<String, String> fuzzTraits(RandomSource random, Function<RandomSource, JsonObject> maker) {
+		Map<String, String> definitions = new LinkedHashMap<>();
+		for (int i = 0; i < FUZZ_ROUNDS; i++) {
+			definitions.put("fuzz:t" + i, maker.apply(random).toString());
+		}
+		return definitions;
+	}
+
+	private static Path fuzzPack(Map<String, String> definitions) {
+		return writePack(definitions.entrySet().stream()
+				.flatMap(e -> Stream.of(e.getKey().replace(":", "/randomloot/trait/") + ".json", e.getValue()))
+				.toArray(String[]::new));
+	}
+
+	/** Out of reach of the other tests, which run next to this one. */
+	private static BlockPos fuzzFloor(GameTestHelper helper) {
+		return helper.absolutePos(BlockPos.ZERO).above(60);
+	}
+
+	/** Removes what a round left behind, before it gets to tick. */
+	private static void clearFuzzArena(GameTestHelper helper) {
+		BlockPos floor = fuzzFloor(helper);
+		for (BlockPos pos : BlockPos.betweenClosed(floor.offset(-7, -5, -7), floor.offset(7, 8, 7))) {
+			helper.getLevel().setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+		}
+		helper.getLevel().getEntities((Entity) null, new AABB(floor).inflate(24), e -> !(e instanceof ServerPlayer))
+				.forEach(Entity::discard);
+	}
+
+	private static BlockPos resetFuzzArena(GameTestHelper helper) {
+		clearFuzzArena(helper);
+		BlockPos floor = fuzzFloor(helper);
+		for (BlockPos pos : BlockPos.betweenClosed(floor.offset(-4, 0, -4), floor.offset(4, 0, 4))) {
+			helper.getLevel().setBlock(pos, Blocks.STONE.defaultBlockState(), 2);
+		}
+		// Something to freeze, and something to grow.
+		helper.getLevel().setBlock(floor.offset(-1, 0, 0), Blocks.WATER.defaultBlockState(), 2);
+		helper.getLevel().setBlock(floor.offset(0, 0, -1), Blocks.FARMLAND.defaultBlockState(), 2);
+		helper.getLevel().setBlock(floor.offset(0, 1, -1), Blocks.WHEAT.defaultBlockState(), 2);
+		return floor;
+	}
+
+	/** {@code old}, or somebody new if they did not live through the last round. */
+	private static ServerPlayer fuzzPlayer(GameTestHelper helper, @Nullable ServerPlayer old, BlockPos feet) {
+		ServerPlayer player = old;
+		if (old == null || !old.isAlive()) {
+			if (old != null) {
+				old.discard();
+			}
+			player = mockVulnerablePlayer(helper);
+			player.gameMode.changeGameModeForPlayer(GameType.SURVIVAL);
+		}
+		player.getInventory().clearContent();
+		player.removeAllEffects();
+		player.addEffect(new MobEffectInstance(MobEffects.SPEED, 200));
+		player.setHealth(player.getMaxHealth());
+		player.setPos(Vec3.atBottomCenterOf(feet));
+		return player;
+	}
+
+	private static LivingEntity fuzzMob(GameTestHelper helper, BlockPos feet) {
+		LivingEntity cow = helper.spawn(EntityTypes.COW, BlockPos.ZERO);
+		cow.setPos(Vec3.atBottomCenterOf(feet));
+		return cow;
+	}
+
+	private enum FuzzEvent {
+		HIT, KILL, BLOCK_BREAK, HOLD, HURT, USE, USE_ON_BLOCK
+	}
+
+	/** Sends one event to the gear, if both it and the player are still there. */
+	private static void fuzzEvent(GameTestHelper helper, FuzzEvent event, ItemStack gear, ServerPlayer player,
+			ServerPlayer other, BlockPos floor) {
+		ServerLevel level = helper.getLevel();
+		if (!player.isAlive() || gear.isEmpty()) {
+			return;
+		}
+		EquipmentSlot slot = player.getEquipmentSlotForItem(gear);
+		player.setItemSlot(slot, gear);
+		player.setPos(Vec3.atBottomCenterOf(floor.above()));
+		boolean crouch = helper.getLevel().getRandom().nextBoolean();
+		player.setShiftKeyDown(crouch);
+		player.setPose(crouch ? Pose.CROUCHING : Pose.STANDING);
+		BlockPos block = floor.offset(1, 0, 1);
+
+		switch (event) {
+		case HIT, KILL -> {
+			LivingEntity mob = fuzzMob(helper, floor.offset(1, 1, 0));
+			if (event == FuzzEvent.KILL) {
+				mob.setHealth(0.1f);
+			}
+			player.attack(mob);
+		}
+		case BLOCK_BREAK -> {
+			level.setBlock(block, Blocks.COAL_ORE.defaultBlockState(), 2);
+			level.setBlock(block.above(), Blocks.OAK_LOG.defaultBlockState(), 2);
+			player.gameMode.destroyBlock(block.above());
+			player.gameMode.destroyBlock(block);
+		}
+		case HOLD -> gear.inventoryTick(level, player, slot);
+		case HURT -> freshHit(helper, player, player.damageSources().playerAttack(other), 4.0f);
+		case USE -> player.gameMode.useItem(player, level, player.getMainHandItem(), InteractionHand.MAIN_HAND);
+		case USE_ON_BLOCK -> player.gameMode.useItemOn(player, level, player.getMainHandItem(), InteractionHand.MAIN_HAND,
+				new BlockHitResult(Vec3.atCenterOf(block), Direction.UP, block, false));
+		}
+	}
+
+	private static void checkFuzzed(GameTestHelper helper, ItemStack gear, ServerPlayer player) {
+		helper.assertTrue(Float.isFinite(player.getHealth()) && Float.isFinite(player.getAbsorptionAmount()),
+				"health is " + player.getHealth());
+		helper.assertTrue(Double.isFinite(player.position().lengthSqr())
+				&& Double.isFinite(player.getDeltaMovement().lengthSqr()), "position is " + player.position());
+		if (gear.isEmpty()) {
+			return;
+		}
+		helper.assertTrue(gear.getDamageValue() >= 0 && gear.getDamageValue() < gear.getMaxDamage(),
+				"durability is " + gear.getDamageValue() + " of " + gear.getMaxDamage());
+		for (Modifier trait : LootUtils.getModifiers(gear)) {
+			CompoundTag saved = trait.toNBT();
+			helper.assertTrue(saved.equals(ModifierRegistry.loadModifier(trait.tagName(), saved).toNBT()),
+					"it does not load as it was saved: " + saved);
+		}
 	}
 
 	/** Conditions on a right-click, and one that replaces the crouch a vein needs by default. */

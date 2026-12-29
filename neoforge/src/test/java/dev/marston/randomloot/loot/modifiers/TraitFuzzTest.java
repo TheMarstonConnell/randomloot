@@ -1,0 +1,112 @@
+package dev.marston.randomloot.loot.modifiers;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonNull;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
+import com.google.gson.JsonPrimitive;
+import com.mojang.serialization.JsonOps;
+import dev.marston.randomloot.gametest.TraitFuzz;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.RegistryOps;
+import net.minecraft.util.RandomSource;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** Made-up trait definitions: valid ones have to load and survive being saved, broken ones have to say what is wrong. */
+class TraitFuzzTest {
+
+	private static final int DEFINITIONS = 5000;
+	private static final RegistryOps<JsonElement> OPS = RegistryOps.create(JsonOps.INSTANCE,
+			RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY));
+
+	@AfterEach
+	void restore() {
+		ModifierRegistry.replace(ModifierRegistry.builtIn().values());
+	}
+
+	@Test
+	void theGeneratorKnowsEveryEffectType() {
+		assertEquals(TraitEffectTypes.names(), TraitFuzz.types());
+	}
+
+	@Test
+	void validDefinitionsLoadAndSurviveBeingSaved() {
+		RandomSource random = RandomSource.create(1);
+		List<JsonObject> definitions = new ArrayList<>();
+		List<TraitDeclaration> declarations = new ArrayList<>();
+		for (int i = 0; i < DEFINITIONS; i++) {
+			JsonObject json = TraitFuzz.definition(random);
+			definitions.add(json);
+			try {
+				declarations.add(TraitDeclaration.read("fuzz:" + i, json, OPS, false));
+			} catch (RuntimeException e) {
+				throw new AssertionError("refused: " + e.getMessage() + "\n" + json, e);
+			}
+		}
+		ModifierRegistry.replace(declarations);
+
+		for (int i = 0; i < DEFINITIONS; i++) {
+			String tag = "fuzz:" + i;
+			String json = definitions.get(i).toString();
+			Modifier client = TraitDeclaration.read(tag, definitions.get(i), OPS, true).create();
+			Modifier trait = ModifierRegistry.getModifier(tag).granted(random);
+			while (true) {
+				CompoundTag saved = trait.toNBT();
+				Modifier loaded = ModifierRegistry.loadModifier(tag, saved);
+				assertEquals(saved, loaded.toNBT(), json);
+				assertEquals(trait.name(), loaded.name(), json);
+				assertEquals(trait.description(), loaded.description(), json);
+				assertEquals(trait.description(), client.fromNBT(saved).description(), json);
+				assertFalse(trait.description().contains("{"), json);
+				if (!trait.canLevel()) {
+					break;
+				}
+				trait.levelUp();
+			}
+		}
+	}
+
+	@Test
+	void brokenDefinitionsNameTheEffect() {
+		RandomSource random = RandomSource.create(2);
+		List<JsonElement> junk = List.of(JsonNull.INSTANCE, new JsonPrimitive("nonsense"), new JsonPrimitive(-1),
+				new JsonPrimitive(1e30), new JsonPrimitive(true), new JsonArray(), new JsonObject());
+		int refused = 0;
+		for (int i = 0; i < DEFINITIONS; i++) {
+			JsonObject json = TraitFuzz.definition(random);
+			JsonArray effects = json.getAsJsonArray("effects");
+			int index = random.nextInt(effects.size());
+			JsonObject effect = effects.get(index).getAsJsonObject();
+			List<String> fields = List.copyOf(effect.keySet());
+			String field = fields.get(random.nextInt(fields.size()));
+			// So that a missing placeholder is not what is wrong.
+			json.addProperty("description", "Fuzz.");
+			if (random.nextInt(4) == 0) {
+				effect.remove(field);
+			} else {
+				effect.add(field, junk.get(random.nextInt(junk.size())));
+			}
+
+			try {
+				TraitDeclaration.read("fuzz:" + i, json, OPS, false);
+			} catch (JsonParseException e) {
+				refused++;
+				assertTrue(e.getMessage().contains("effects[" + index + "]"), e.getMessage() + "\n" + json);
+			} catch (RuntimeException | StackOverflowError e) {
+				throw new AssertionError(field + " of effect " + index + " got past the checks\n" + json, e);
+			}
+		}
+		assertTrue(refused > DEFINITIONS / 2, "most should be refused, not " + refused);
+	}
+}

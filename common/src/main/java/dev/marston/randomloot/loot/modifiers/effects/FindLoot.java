@@ -38,12 +38,13 @@ public class FindLoot extends TraitAction {
 		this.lootTable = lootTable;
 	}
 
-	private List<ItemStack> getDropsFromLootTable(ServerLevel serverLevel, Vec3 pos) {
+	private List<ItemStack> getDropsFromLootTable(ServerLevel serverLevel, Vec3 pos, LivingEntity holder) {
 		LootTable table = serverLevel.getServer().reloadableRegistries().getLootTable(this.lootTable);
 
 		LootParams params = new LootParams.Builder(serverLevel)
 				.withParameter(LootContextParams.ORIGIN, pos)
-				.create(LootContextParamSets.EMPTY);
+				.withParameter(LootContextParams.THIS_ENTITY, holder)
+				.create(LootContextParamSets.CHEST);
 
 		return table.getRandomItems(params);
 	}
@@ -56,7 +57,7 @@ public class FindLoot extends TraitAction {
 
 		ServerLevel level = event.serverLevel();
 		Vec3 pos = event.at(subject).add(0, 0.5, 0);
-		List<ItemStack> drops = getDropsFromLootTable(level, pos);
+		List<ItemStack> drops = getDropsFromLootTable(level, pos, event.holder());
 		for (ItemStack drop : drops) {
 			if (!drop.isEmpty()) {
 				level.addFreshEntity(new ItemEntity(level, pos.x, pos.y, pos.z, drop));
