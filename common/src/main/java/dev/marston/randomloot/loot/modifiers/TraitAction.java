@@ -84,6 +84,20 @@ public abstract class TraitAction extends TraitEffect implements EntityHurtModif
 	/** Does the thing to {@code subject}, on the server. False when there was nothing to do. */
 	protected abstract boolean act(TraitEvent event, LivingEntity subject);
 
+	/** Whether the action may run at all, asked once however many subjects there are. */
+	protected boolean ready(TraitEvent event) {
+		return true;
+	}
+
+	/** Called once after a run that did something. */
+	protected void ran(TraitEvent event) {
+	}
+
+	/** Whether the definition names {@code on}. */
+	final boolean happensOn(On on) {
+		return this.trigger.on().contains(on);
+	}
+
 	/** The durability a run costs. */
 	protected int cost() {
 		return Math.round(at(this.trigger.cost()));
@@ -127,7 +141,7 @@ public abstract class TraitAction extends TraitEffect implements EntityHurtModif
 
 	@Override
 	public final boolean useAnywhere() {
-		return this.trigger.on().contains(On.USE);
+		return happensOn(On.USE);
 	}
 
 	@Override
@@ -135,13 +149,9 @@ public abstract class TraitAction extends TraitEffect implements EntityHurtModif
 		return run(TraitEvent.use(player.getItemInHand(hand), player));
 	}
 
-	/** The client swings and leaves the rest to the server: it cannot tell whether there is something to do. */
 	@Override
 	public final InteractionResult use(UseOnContext ctx) {
-		if (!this.trigger.on().contains(On.USE_ON_BLOCK)) {
-			return InteractionResult.PASS;
-		}
-		return ctx.getLevel().isClientSide() || run(TraitEvent.useOnBlock(ctx)) ? InteractionResult.SUCCESS
+		return happensOn(On.USE_ON_BLOCK) && run(TraitEvent.useOnBlock(ctx)) ? InteractionResult.SUCCESS
 				: InteractionResult.PASS;
 	}
 
@@ -151,11 +161,15 @@ public abstract class TraitAction extends TraitEffect implements EntityHurtModif
 			return false;
 		}
 		try {
+			if (!ready(event)) {
+				return false;
+			}
 			boolean acted = false;
 			for (LivingEntity subject : subjects(event)) {
 				acted |= act(event, subject);
 			}
 			if (acted) {
+				ran(event);
 				TraitDispatch.spendDurability(event.gear(), cost(), event.holder(),
 						event.holder().getEquipmentSlotForItem(event.gear()));
 				startCooldown(event);

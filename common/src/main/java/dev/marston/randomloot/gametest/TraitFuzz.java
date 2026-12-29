@@ -82,8 +82,9 @@ public final class TraitFuzz {
 		TYPES.put("execute", new Type(ANY, Kind.ACTION_ON_OTHERS, Set.of(), e -> e.level("below", 0, 1)));
 		action("lightning", Set.of("charged", "points"), e -> e.maybe(() -> e.whole("seconds", 1, 3)));
 		action("slam", e -> { });
-		action("block_experience", Set.of("count", "points"),
-				e -> e.maybe(() -> e.whole("blocks", 1, 4)).maybe(() -> e.whole("experience", 0, 5)));
+		TYPES.put("block_experience", new Type(EnumSet.complementOf(EnumSet.of(On.HOLD)), Kind.ACTION,
+				Set.of("count", "points"),
+				e -> e.maybe(() -> e.whole("blocks", 1, 4)).maybe(() -> e.whole("experience", 0, 5))));
 		action("explode", Set.of("power"), e -> e.number("power", 0, 1.5f));
 		action("find_loot", Set.of("totalFinds"), e -> e.pick("loot_table", "minecraft:blocks/stone",
 				"minecraft:entities/cow", "fuzz:missing").maybe(() -> e.blocks("blocks")));
@@ -227,9 +228,9 @@ public final class TraitFuzz {
 		private void pickEvents() {
 			EnumSet<On> events = EnumSet.noneOf(On.class);
 			JsonArray names = new JsonArray();
-			for (int i = this.random.nextInt(3); i >= 0; i--) {
+			for (int i = this.random.nextInt(3); i >= 0 || events.isEmpty(); i--) {
 				On event = On.values()[this.random.nextInt(On.values().length)];
-				if (events.add(event)) {
+				if (this.on.contains(event) && events.add(event)) {
 					names.add(event.name().toLowerCase(Locale.ROOT));
 				}
 			}

@@ -40,16 +40,21 @@ public class Lightning extends TraitAction {
 	}
 
 	@Override
+	protected boolean ready(TraitEvent event) {
+		return ChargeTracker.getCharge(event.level(), charged.get(), points.get()) >= 1.0f;
+	}
+
+	/** One charge strikes everybody the run is for. */
+	@Override
+	protected void ran(TraitEvent event) {
+		this.charged.set(event.level().getGameTime());
+	}
+
+	@Override
 	protected boolean act(TraitEvent event, LivingEntity hurtee) {
 		LivingEntity hurter = event.holder();
 		ServerLevel level = event.serverLevel();
 
-		long time = level.getGameTime();
-
-		// A charge spent this very tick still strikes: it is the same run, on its next target.
-		if (charged.get() != time && ChargeTracker.getCharge(level, charged.get(), points.get()) < 1.0f) {
-			return false;
-		}
 		LightningBolt lb = new LightningBolt(EntityTypes.LIGHTNING_BOLT, level);
 		lb.setPos(hurtee.position());
 		if (hurter instanceof ServerPlayer) {
@@ -66,8 +71,6 @@ public class Lightning extends TraitAction {
 		hurtee.thunderHit(level, lb);
 
 		ModCriteria.traitUsed(hurter, trait());
-
-		this.charged.set(time);
 		return true;
 	}
 }

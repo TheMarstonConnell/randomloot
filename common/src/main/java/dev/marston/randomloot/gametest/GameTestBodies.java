@@ -2476,6 +2476,10 @@ public final class GameTestBodies {
 			TraitDispatch.hit(storm, cow, player);
 			helper.assertTrue(pigs.stream().allMatch(pig -> pig.isRemoved() || pig.getHealth() < pig.getMaxHealth()),
 					"one charge should strike every pig nearby");
+			LivingEntity late = helper.spawn(EntityTypes.PIG, new BlockPos(0, 2, 1));
+			TraitDispatch.hit(storm, cow, player);
+			helper.assertTrue(late.isAlive() && late.getHealth() == late.getMaxHealth(),
+					"a second hit in the same tick has no charge left");
 		});
 		helper.succeed();
 	}

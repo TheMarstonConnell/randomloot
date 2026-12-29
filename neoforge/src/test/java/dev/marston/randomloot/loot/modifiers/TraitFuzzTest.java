@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
+import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import com.mojang.serialization.JsonOps;
 import dev.marston.randomloot.gametest.TraitFuzz;
@@ -21,6 +22,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Made-up trait definitions: valid ones have to load and survive being saved, broken ones have to say what is wrong. */
@@ -74,6 +76,22 @@ class TraitFuzzTest {
 				}
 				trait.levelUp();
 			}
+		}
+	}
+
+	@Test
+	void numbersThatMakeNoSenseAreRefused() {
+		for (String[] wrong : new String[][] {
+				{ "cost", "'type': 'teleport', 'distance': 5, 'cost': -1" },
+				{ "cost", "'type': 'heal', 'on': 'hit', 'amount': 1, 'cost': { 'base': 1, 'per_level': -1 }" },
+				{ "cooldown", "'type': 'heal', 'on': 'hit', 'amount': 1, 'cooldown': -1" },
+				{ "interval", "'type': 'heal', 'on': 'hold', 'amount': 1, 'interval': -1" },
+				{ "on", "'type': 'block_experience', 'on': 'hold'" } }) {
+			JsonElement json = JsonParser.parseString(("{ 'name': 'X', 'description': 'x', 'fits': ['#any'],"
+					+ " 'levels': { 'max': 3 }, 'effects': [{ " + wrong[1] + " }] }").replace('\'', '"'));
+			String message = assertThrows(JsonParseException.class,
+					() -> TraitDeclaration.read("fuzz:x", json, OPS, false), wrong[1]).getMessage();
+			assertTrue(message.contains("effects[0]." + wrong[0]), message);
 		}
 	}
 

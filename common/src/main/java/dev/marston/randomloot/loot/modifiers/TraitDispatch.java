@@ -110,6 +110,14 @@ public final class TraitDispatch {
 			if (!hook.allowed(event)) {
 				continue;
 			}
+			if (ctx.getLevel().isClientSide() && hook.base() instanceof TraitAction action) {
+				// The client swings and leaves the rest to the server: it cannot tell whether there
+				// is something to do.
+				if (action.happensOn(TraitEvent.On.USE_ON_BLOCK)) {
+					return InteractionResult.SUCCESS;
+				}
+				continue;
+			}
 			InteractionResult result = hook.call(event, onUse -> onUse.use(ctx));
 			if (result.consumesAction()) {
 				hook.happened(event);

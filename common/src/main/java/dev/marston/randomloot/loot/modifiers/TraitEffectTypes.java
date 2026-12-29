@@ -117,7 +117,7 @@ public final class TraitEffectTypes {
 				throw new JsonParseException(f.at("target") + " should be holder, whose own gear pays");
 			}
 			LevelValue points = f.level("points", 1);
-			LevelValue chance = chance(f);
+			LevelValue chance = f.numbers.getOrDefault("chance", LevelValue.constant(1));
 			f.numbers.put("rate", step -> 1 + chance.at(step) * points.at(step));
 			return () -> new DamageItem(trigger, points);
 		});
@@ -187,6 +187,10 @@ public final class TraitEffectTypes {
 
 		// ---- when a block breaks ----
 		action("block_experience", On.BLOCK_BREAK, Target.HOLDER, 0, (f, trigger) -> {
+			if (trigger.on().contains(On.HOLD)) {
+				// It counts on the gear, and writing to held gear every tick resets the block being mined.
+				throw new JsonParseException(f.at("on") + " cannot be hold here");
+			}
 			int blocks = f.whole("blocks", 10, 1);
 			int experience = f.whole("experience", 3, 0);
 			return () -> new BlockExperience(trigger, blocks, experience);
@@ -343,7 +347,9 @@ public final class TraitEffectTypes {
 	private static void action(String name, @Nullable On on, @Nullable Target target, int cost, ActionReader reader) {
 		TYPES.put(name, f -> {
 			Trigger trigger = trigger(f, on, target, cost);
-			return declare(f, reader.read(f, trigger), conditions(f, trigger.on(), When.ALWAYS));
+			// First, so that a reader can use the chance.
+			Conditions conditions = conditions(f, trigger.on(), When.ALWAYS);
+			return declare(f, reader.read(f, trigger), conditions);
 		});
 	}
 
@@ -369,7 +375,11 @@ public final class TraitEffectTypes {
 		}
 		LevelValue radius = nearby ? f.level("radius") : LevelValue.constant(0);
 		List<TagOrElementLocation> nearbyType = nearby ? f.decode("nearby_type", IDS_OR_TAGS, List.of()) : List.of();
-		LevelValue cost = defaultCost == 0 ? f.optionalLevel("cost", 0) : f.level("cost", defaultCost);
+		LevelValue cost = f.amount("cost", defaultCost);
+		if (defaultCost != 0) {
+			// A cost the type sets is for descriptions too.
+			f.numbers.putIfAbsent("cost", cost);
+		}
 		try {
 			return new Trigger(on, target, radius, nearbyType, cost);
 		} catch (JsonParseException e) {
@@ -388,7 +398,7 @@ public final class TraitEffectTypes {
 		only(f, "interval", on.contains(On.HOLD), "hold");
 		only(f, "target_type", Trigger.WITH_TARGET.containsAll(on), "hit, kill and hurt");
 		only(f, "block_type", Set.of(On.BLOCK_BREAK, On.USE_ON_BLOCK).containsAll(on), "block_break and use_on_block");
-		return new Conditions(when, chance(f), f.optionalLevel("interval", 0), f.optionalLevel("cooldown", 0),
+		return new Conditions(when, chance(f), f.amount("interval", 0), f.amount("cooldown", 0),
 				f.decode("target_type", IDS_OR_TAGS, List.of()), f.has("block_type") ? blocks(f, "block_type") : null,
 				f.serverOnly("requirements", REQUIREMENTS));
 	}

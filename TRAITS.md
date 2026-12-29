@@ -219,7 +219,7 @@ An effect never sets itself off again. If armor hurts an attacker whose armor do
 | `execute` | Kills anyone but the holder who is below a share of their health. | `below` ↑ | `hit` |
 | `lightning` | Charges up, then strikes with lightning. | `seconds` (10) | `hit` |
 | `slam` | Slams into the ground. | | `hit` |
-| `block_experience` | Gives a player experience every few times it happens. | `blocks` (10), `experience` (3) | `block_break` |
+| `block_experience` | Gives a player experience every few times it happens. Not with `hold`. | `blocks` (10), `experience` (3) | `block_break` |
 | `explode` | Explodes at the block, or at the target. | `power` (4) | `block_break` |
 | `find_loot` | Drops loot from a table. | `loot_table`, `blocks` (any) | `block_break` |
 | `teleport` | Teleports in the direction of their look. | `distance` ↑, `cost` ↑ (10) | `use` |
