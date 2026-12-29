@@ -14,7 +14,7 @@ on:
         description: "Seed to repeat (empty for a new one)"
       rounds:
         description: "Rounds"
-        default: "2500"
+        default: "5000"
 
 permissions:
   contents: read
@@ -35,7 +35,7 @@ jobs:
     name: Fuzz (${{ matrix.loader }})
     env:
       RL_FUZZ_SEED: ${{ inputs.seed || github.run_id }}
-      RL_FUZZ_ROUNDS: ${{ inputs.rounds || '2500' }}
+      RL_FUZZ_ROUNDS: ${{ inputs.rounds || '5000' }}
     steps:
     - uses: actions/checkout@v7
     - name: Set up JDK 25
