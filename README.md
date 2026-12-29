@@ -44,6 +44,8 @@ Trait Addition/Subtraction Templates are items that allow you to add and remove 
 
 You can find Trait Addition Templates in dungeon chests similarly to loot cases (15% chance by default). To get Subtraction Templates, right click with an addition template in your hand. They can be swapped back and forth as many times as you'd like but once you use them they're gone.
 
+With [JEI](https://modrinth.com/mod/jei) or [REI](https://modrinth.com/mod/rei) installed, every trait's recipe is listed under the Smithing Table: what it costs to add, what it costs to remove, and which gear it fits.
+
 In this example, we're adding `Living` to the tool using an addition template.
 
 ![smithing table addition](https://raw.githubusercontent.com/TheMarstonConnell/randomloot/26.x/.github/assets/smithing_addition.png)

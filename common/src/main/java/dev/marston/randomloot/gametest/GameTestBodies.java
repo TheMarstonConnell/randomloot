@@ -32,10 +32,12 @@ import dev.marston.randomloot.loot.modifiers.EntityHurtModifier;
 import dev.marston.randomloot.loot.modifiers.HoldModifier;
 import dev.marston.randomloot.loot.modifiers.Modifier;
 import dev.marston.randomloot.loot.modifiers.ModifierConstants;
+import dev.marston.randomloot.loot.modifiers.BiomeRestrictedModifier;
 import dev.marston.randomloot.loot.modifiers.ModifierRegistry;
 import dev.marston.randomloot.platform.GameHook;
 import dev.marston.randomloot.platform.GameHooks;
 import dev.marston.randomloot.recipes.TraitAdditionRecipe;
+import dev.marston.randomloot.recipes.TraitRecipeExample;
 import dev.marston.randomloot.loot.modifiers.TraitDispatch;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
@@ -1887,6 +1889,48 @@ public final class GameTestBodies {
 			}
 		}
 
+		helper.succeed();
+	}
+
+	/**
+	 * What recipe viewers show for every loaded trait recipe is something the smithing
+	 * table does: each example matches its recipe, at the count shown, and turns the gear
+	 * shown into the result shown.
+	 */
+	public static void traitRecipeExamples(GameTestHelper helper) {
+		int recipes = 0;
+		for (var holder : helper.getLevel().recipeAccess().getRecipes()) {
+			if (!(holder.value() instanceof TraitAdditionRecipe recipe)) {
+				continue;
+			}
+			recipes++;
+			String id = holder.id().identifier().toString();
+			String tag = id.substring(id.indexOf("trait_") + "trait_".length());
+			List<TraitRecipeExample> examples = TraitRecipeExample.of(recipe);
+
+			helper.assertTrue(examples.stream().anyMatch(TraitRecipeExample::adds), id + " should show adding");
+			helper.assertTrue(examples.stream().anyMatch(e -> !e.adds()), id + " should show removing");
+
+			for (TraitRecipeExample example : examples) {
+				helper.assertTrue(example.addition().getCount() == (example.adds() ? recipe.additionCount() : 1),
+						id + " shows the wrong cost");
+				helper.assertTrue(LootUtils.hasRawTrait(example.result(), tag) == example.adds()
+						&& LootUtils.hasRawTrait(example.base(), tag) != example.adds(),
+						id + " should show gear without the trait on one side and with it on the other");
+				// Example gear comes from no biome, so only a biome trait may refuse it.
+				boolean biomeTrait = ModifierRegistry.getModifier(tag) instanceof BiomeRestrictedModifier;
+				helper.assertTrue(example.adds() && biomeTrait
+						|| recipe.matches(new SmithingRecipeInput(example.template(), example.base(), example.addition()),
+								helper.getLevel()),
+						id + " shows inputs the recipe does not accept");
+			}
+		}
+		helper.assertTrue(recipes > 0, "trait recipes should be loaded");
+
+		try (Config.Substitution off = Config.traitToggle("critical").substitute(false)) {
+			helper.assertFalse(TraitRecipeExample.of(traitRecipe(helper, "critical")).stream()
+					.anyMatch(TraitRecipeExample::adds), "a disabled trait should not show as addable");
+		}
 		helper.succeed();
 	}
 
