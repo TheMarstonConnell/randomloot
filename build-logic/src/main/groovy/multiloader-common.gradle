@@ -22,6 +22,11 @@ repositories {
     maven {
         name = 'Fuzs Mod Resources'
         url = 'https://raw.githubusercontent.com/Fuzss/modresources/main/maven/'
+        // Only ask this host for what it serves. Unfiltered, Gradle also looks here for
+        // loom's locally generated mappings, so a 5xx from GitHub fails the whole build.
+        content {
+            includeGroup('fuzs.forgeconfigapiport')
+        }
     }
 }
 
