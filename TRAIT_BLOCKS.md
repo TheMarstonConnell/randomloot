@@ -29,9 +29,11 @@ Together: half the time, a hit at night sets every monster near you on fire.
 { "type": "ignite", "on": "hit", "target": "nearby_monsters", "radius": 5, "chance": 0.5, "when": "night", "seconds": 4 }
 ```
 
-Save the trait as `data/mypack/randomloot/trait/mytrait.json` in a datapack and run `/reload`. Then `/randomloot trait add mypack:mytrait` puts it on the gear in your hand.
+An effect goes inside the `effects` list of a trait, like the ones below.
 
 ## Whole traits to start from
+
+Save one as `data/mypack/randomloot/trait/mytrait.json` in a datapack and run `/reload`. Then `/randomloot trait add mypack:mytrait` puts it on the gear in your hand.
 
 `fits` says which gear can have the trait: `pickaxe`, `axe`, `shovel`, `sword`, `helmet`, `chestplate`, `leggings`, `boots`, or a group: `#weapons`, `#mining_tools`, `#hand_held`, `#armor`, `#any`.
 
@@ -130,6 +132,8 @@ Use these for `target`. Left out, it is whoever you hit or killed, and otherwise
 | `nearby_players` | Every other player near you. |
 | `nearby_entities` | Every other living thing near you. |
 
+Some effects are choosy. `bonus_damage` and `execute` never happen to you, so on an event such as `jump` give them a nearby target. A `share` of the weapon's damage only works with `hit` and `kill`; elsewhere, use `amount`. `count`, `damage_item` and `break_blocks` are always about you and your gear.
+
 ## Only if: conditions
 
 Add any of these to an effect. All of them have to hold. `stat_boost` and `unbreaking` take none, and `attribute` takes only `when` and `requirements`.
@@ -143,6 +147,7 @@ Add any of these to an effect. All of them have to hold. `stat_boost` and `unbre
 | `target_type` | Only for these mobs. | `"target_type": "minecraft:zombie"` |
 | `block_type` | Only for these blocks. | `"block_type": "#minecraft:logs"` |
 | `when` | Only in one of the states below. | `"when": "crouching"` |
+| `requirements` | Any vanilla [loot condition](https://minecraft.wiki/w/Predicate). | `"requirements": { "type": "minecraft:weather_check", "thundering": true }` |
 
 | `when` | It holds when |
 |---|---|
@@ -171,7 +176,7 @@ Add any of these to an effect. All of them have to hold. `stat_boost` and `unbre
 | `{ "chance": 0.5 }` | A roll succeeds. |
 | `{ "target_type": "minecraft:zombie" }` | The mob is of that kind. |
 | `{ "block_type": "minecraft:stone" }` | The block is of that kind. |
-| `{ "requirements": … }` | A vanilla [loot condition](https://minecraft.wiki/w/Predicate) passes. |
+| `{ "requirements": { "type": "minecraft:weather_check", "thundering": true } }` | The loot condition passes. This one needs a thunderstorm. |
 
 ## Numbers
 
@@ -183,6 +188,8 @@ Most numbers can be written in any of these ways:
 | `{ "base": 5, "per_level": 2 }` | 5 at the first level, then 7, 9 and so on. |
 | `[5, 8, 20]` | One number for each level. |
 | `{ "from": "missing_health", "times": 0.5, "max": 5 }` | Follows the game: here, more the more you are hurt, up to 5. |
+| `{ "from": "nearby_monsters", "radius": 10 }` | Counts what is near you. |
+| `{ "from": "trait_level", "trait": "veiny" }` | Reads another trait on the same gear. Without `trait`, it is this one. |
 
 These are the numbers `from` can follow. The `target_` ones and `damage` need another entity, as with `hit`.
 
@@ -200,7 +207,7 @@ These are the numbers `from` can follow. The `target_` ones and `damage` need an
 | `fall_distance` | How far you have fallen. |
 | `durability` | The durability the gear has left. |
 | `durability_used` | How worn the gear is, from 0 to 1. |
-| `trait_level` | The trait's level. |
+| `trait_level` | The trait's level, or that of another one named by `trait`. |
 | `random` | A random number from 0 to 1. |
 | `damage` | The damage of the hit. |
 | `target_health` | The target's health. |
@@ -213,7 +220,7 @@ These are the numbers `from` can follow. The `target_` ones and `damage` need an
 | `nearby_players` | How many other players are near you. Add a `radius`. |
 | `nearby_entities` | How many living things are near you. Add a `radius`. |
 | `counter` | A number that `count` remembers. Name it with `counter`. |
-| `trait_pieces` | How many of your pieces have the trait. |
+| `trait_pieces` | How many of your pieces have the trait, or the one named by `trait`. |
 | `trait_levels` | The trait's levels on all your pieces, added up. |
 
 ## What: effects
@@ -588,10 +595,9 @@ If the example has an `on`, you can pick another event, unless it says otherwise
 
 ### Shapes for `break_blocks`
 
-| `shape` | What it breaks |
+| What it breaks | Write |
 |---|---|
-| `vein` | Connected blocks of the same kind. Set how far with `reach`. |
-| `tree` | Connected logs, upwards. Set how far with `reach`. |
-| `area` | A square in front of you. Set the size with `radius` and `depth`. |
-| `line` | A straight tunnel. Set how far with `length`. |
-
+| Connected blocks of the same kind. | `"shape": "vein", "reach": 5` |
+| Connected logs, upwards. | `"shape": "tree", "reach": 32` |
+| A square in front of you, here 3x3 and 2 deep. | `"shape": "area", "radius": 1, "depth": 2` |
+| A straight tunnel. | `"shape": "line", "length": 5` |

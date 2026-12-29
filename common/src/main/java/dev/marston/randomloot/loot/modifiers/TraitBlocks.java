@@ -8,12 +8,14 @@ import dev.marston.randomloot.loot.modifiers.effects.BreakBlocks.Shape;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -23,16 +25,20 @@ import java.util.stream.Collectors;
  *
  * <p>The words are here, and what there is to describe comes from the game. {@link #render}
  * fails on a block without an entry or an entry without a block, and the
- * {@code trait_blocks_load} gametest loads every example.
+ * {@code trait_blocks_load} gametest loads every example and every value in the tables.
  */
 public final class TraitBlocks {
 	private static final String TRAIT_FOLDER = "common/src/main/resources/data/randomloot/randomloot/trait/";
+
+	/** One that needs no other entity, so that it works on any event. */
+	private static final String REQUIREMENT = "{ \"type\": \"minecraft:weather_check\", \"thundering\": true }";
 
 	private record Effect(String text, String example) {
 	}
 
 	private final Map<String, Map<String, Effect>> effects = new LinkedHashMap<>();
 	private final Map<String, String> traits = new LinkedHashMap<>();
+	private final Map<String, String> examples = new LinkedHashMap<>();
 	private final StringBuilder page = new StringBuilder();
 	private Map<String, Effect> section = Map.of();
 
@@ -192,16 +198,25 @@ public final class TraitBlocks {
 		this.traits.put(text, definition);
 	}
 
-	/** A definition for every example on the page, by what it is an example of. */
+	/** A definition for every example and every value on the page, by a name for it. */
 	public static Map<String, String> examples() {
 		TraitBlocks blocks = new TraitBlocks();
-		Map<String, String> examples = new LinkedHashMap<>();
-		blocks.effects.values().forEach(section -> section.forEach((type, effect) -> examples.put(type,
-				"{ \"name\": \"X\", \"description\": \"x\", \"fits\": [\"#any\"], \"effects\": [" + effect.example() + "] }")));
-		for (String definition : blocks.traits.values()) {
-			examples.put("trait" + examples.size(), definition);
-		}
-		return examples;
+		blocks.write(Modifier::name);
+		return blocks.examples;
+	}
+
+	/** Keeps {@code effect} for {@link #examples}, in a trait of its own. */
+	private void loads(String effect) {
+		loadsTrait("{ \"name\": \"X\", \"description\": \"x\", \"fits\": [\"#any\"], \"effects\": [" + effect + "] }");
+	}
+
+	private void loadsTrait(String definition) {
+		this.examples.put("example" + this.examples.size(), definition);
+	}
+
+	/** Keeps {@code fields} as part of an effect that can happen on {@code on}. */
+	private void loadsWith(String on, String fields) {
+		loads("{ \"type\": \"heal\", \"on\": \"" + on + "\", \"target\": \"holder\", " + fields + " }");
 	}
 
 	/**
@@ -245,17 +260,20 @@ public final class TraitBlocks {
 		line("");
 		line("Together: half the time, a hit at night sets every monster near you on fire.");
 		line("");
-		code("{ \"type\": \"ignite\", \"on\": \"hit\", \"target\": \"nearby_monsters\", \"radius\": 5, \"chance\": 0.5, \"when\": \"night\", \"seconds\": 4 }");
-		line("Save the trait as `data/mypack/randomloot/trait/mytrait.json` in a datapack and run `/reload`. Then `/randomloot trait add mypack:mytrait` puts it on the gear in your hand.");
+		effectCode("{ \"type\": \"ignite\", \"on\": \"hit\", \"target\": \"nearby_monsters\", \"radius\": 5, \"chance\": 0.5, \"when\": \"night\", \"seconds\": 4 }");
+		line("An effect goes inside the `effects` list of a trait, like the ones below.");
 		line("");
 
 		line("## Whole traits to start from");
+		line("");
+		line("Save one as `data/mypack/randomloot/trait/mytrait.json` in a datapack and run `/reload`. Then `/randomloot trait add mypack:mytrait` puts it on the gear in your hand.");
 		line("");
 		line("`fits` says which gear can have the trait: `pickaxe`, `axe`, `shovel`, `sword`, `helmet`, `chestplate`, `leggings`, `boots`, or a group: `#weapons`, `#mining_tools`, `#hand_held`, `#armor`, `#any`.");
 		line("");
 		this.traits.forEach((text, definition) -> {
 			line(text);
 			line("");
+			loadsTrait(definition);
 			code(definition);
 		});
 
@@ -277,7 +295,8 @@ public final class TraitBlocks {
 				Map.entry("sneak", "You start to sneak."),
 				Map.entry("unsneak", "You stop sneaking."),
 				Map.entry("eat", "You finish eating or drinking."),
-				Map.entry("equip", "You take the gear in hand or put it on.")));
+				Map.entry("equip", "You take the gear in hand or put it on.")),
+				value -> loadsWith(value, "\"amount\": 1"));
 
 		line("## Who: targets");
 		line("");
@@ -288,7 +307,11 @@ public final class TraitBlocks {
 				"target", "Whoever you hit or killed, or who hurt you.",
 				"nearby_monsters", "Every monster near you.",
 				"nearby_players", "Every other player near you.",
-				"nearby_entities", "Every other living thing near you."));
+				"nearby_entities", "Every other living thing near you."),
+				value -> loads("{ \"type\": \"ignite\", \"on\": \"hit\", \"seconds\": 4, \"target\": \"" + value + "\""
+						+ (value.startsWith("nearby") ? ", \"radius\": 5" : "") + " }"));
+		line("Some effects are choosy. `bonus_damage` and `execute` never happen to you, so on an event such as `jump` give them a nearby target. A `share` of the weapon's damage only works with `hit` and `kill`; elsewhere, use `amount`. `count`, `damage_item` and `break_blocks` are always about you and your gear.");
+		line("");
 
 		line("## Only if: conditions");
 		line("");
@@ -296,13 +319,15 @@ public final class TraitBlocks {
 		line("");
 		line("| Field | What it does | Example |");
 		line("|---|---|---|");
-		line("| `chance` | Happens only some of the time. | `\"chance\": 0.25` is 25% |");
-		line("| `cooldown` | Waits this many seconds before it can happen again. | `\"cooldown\": 10` |");
-		line("| `interval` | With `hold`: happens once in this many seconds. | `\"interval\": 5` |");
-		line("| `every` | Happens every so many times. | `\"every\": 10` is every 10th hit |");
-		line("| `target_type` | Only for these mobs. | `\"target_type\": \"minecraft:zombie\"` |");
-		line("| `block_type` | Only for these blocks. | `\"block_type\": \"#minecraft:logs\"` |");
-		line("| `when` | Only in one of the states below. | `\"when\": \"crouching\"` |");
+		condition("chance", "Happens only some of the time.", "hit", "\"chance\": 0.25", " is 25%");
+		condition("cooldown", "Waits this many seconds before it can happen again.", "hit", "\"cooldown\": 10", "");
+		condition("interval", "With `hold`: happens once in this many seconds.", "hold", "\"interval\": 5", "");
+		condition("every", "Happens every so many times.", "hit", "\"every\": 10", " is every 10th hit");
+		condition("target_type", "Only for these mobs.", "hit", "\"target_type\": \"minecraft:zombie\"", "");
+		condition("block_type", "Only for these blocks.", "block_break", "\"block_type\": \"#minecraft:logs\"", "");
+		condition("when", "Only in one of the states below.", "hit", "\"when\": \"crouching\"", "");
+		condition("requirements", "Any vanilla [loot condition](https://minecraft.wiki/w/Predicate).", "hit",
+				"\"requirements\": " + REQUIREMENT, "");
 		line("");
 		table("`when`", "It holds when", Conditions.When.values(), Map.ofEntries(
 				Map.entry("always", "Always."),
@@ -316,7 +341,8 @@ public final class TraitBlocks {
 				Map.entry("in_rain", "Rain falls on you."),
 				Map.entry("day", "It is day."),
 				Map.entry("night", "It is night."),
-				Map.entry("first_of_set", "This is the first of your pieces with the trait. Use it so a set bonus comes once.")));
+				Map.entry("first_of_set", "This is the first of your pieces with the trait. Use it so a set bonus comes once.")),
+				value -> loadsWith("hit", "\"amount\": 1, \"when\": \"" + value + "\""));
 		line("`when` can also ask a question:");
 		line("");
 		line("| Write | It holds when |");
@@ -330,9 +356,12 @@ public final class TraitBlocks {
 		questions.put("chance", new String[] { "{ \"chance\": 0.5 }", "A roll succeeds." });
 		questions.put("target_type", new String[] { "{ \"target_type\": \"minecraft:zombie\" }", "The mob is of that kind." });
 		questions.put("block_type", new String[] { "{ \"block_type\": \"minecraft:stone\" }", "The block is of that kind." });
-		questions.put("requirements", new String[] { "{ \"requirements\": … }", "A vanilla [loot condition](https://minecraft.wiki/w/Predicate) passes." });
+		questions.put("requirements", new String[] { "{ \"requirements\": " + REQUIREMENT + " }", "The loot condition passes. This one needs a thunderstorm." });
 		same("questions for when", Check.KINDS, questions.keySet());
-		questions.values().forEach(question -> line("| `" + question[0] + "` | " + question[1] + " |"));
+		questions.forEach((kind, question) -> {
+			line("| `" + question[0] + "` | " + question[1] + " |");
+			loadsWith(kind.equals("block_type") ? "block_break" : "hit", "\"amount\": 1, \"when\": " + question[0]);
+		});
 		line("");
 
 		line("## Numbers");
@@ -341,10 +370,12 @@ public final class TraitBlocks {
 		line("");
 		line("| Write | What you get |");
 		line("|---|---|");
-		line("| `5` | Always 5. |");
-		line("| `{ \"base\": 5, \"per_level\": 2 }` | 5 at the first level, then 7, 9 and so on. |");
-		line("| `[5, 8, 20]` | One number for each level. |");
-		line("| `{ \"from\": \"missing_health\", \"times\": 0.5, \"max\": 5 }` | Follows the game: here, more the more you are hurt, up to 5. |");
+		number("5", "Always 5.");
+		number("{ \"base\": 5, \"per_level\": 2 }", "5 at the first level, then 7, 9 and so on.");
+		number("[5, 8, 20]", "One number for each level.");
+		number("{ \"from\": \"missing_health\", \"times\": 0.5, \"max\": 5 }", "Follows the game: here, more the more you are hurt, up to 5.");
+		number("{ \"from\": \"nearby_monsters\", \"radius\": 10 }", "Counts what is near you.");
+		number("{ \"from\": \"trait_level\", \"trait\": \"veiny\" }", "Reads another trait on the same gear. Without `trait`, it is this one.");
 		line("");
 		line("These are the numbers `from` can follow. The `target_` ones and `damage` need another entity, as with `hit`.");
 		line("");
@@ -361,8 +392,8 @@ public final class TraitBlocks {
 				Map.entry("fall_distance", "How far you have fallen."),
 				Map.entry("durability", "The durability the gear has left."),
 				Map.entry("durability_used", "How worn the gear is, from 0 to 1."),
-				Map.entry("trait_level", "The trait's level."),
-				Map.entry("trait_pieces", "How many of your pieces have the trait."),
+				Map.entry("trait_level", "The trait's level, or that of another one named by `trait`."),
+				Map.entry("trait_pieces", "How many of your pieces have the trait, or the one named by `trait`."),
 				Map.entry("trait_levels", "The trait's levels on all your pieces, added up."),
 				Map.entry("random", "A random number from 0 to 1."),
 				Map.entry("damage", "The damage of the hit."),
@@ -375,7 +406,9 @@ public final class TraitBlocks {
 				Map.entry("nearby_monsters", "How many monsters are near you. Add a `radius`."),
 				Map.entry("nearby_players", "How many other players are near you. Add a `radius`."),
 				Map.entry("nearby_entities", "How many living things are near you. Add a `radius`."),
-				Map.entry("counter", "A number that `count` remembers. Name it with `counter`.")));
+				Map.entry("counter", "A number that `count` remembers. Name it with `counter`.")),
+				value -> loadsWith("hit", "\"amount\": { \"from\": \"" + value + "\"" + (value.startsWith("nearby") ? ", \"radius\": 5" : "")
+						+ (value.equals("counter") ? ", \"counter\": \"x\" } }, { \"type\": \"count\", \"on\": \"hit\", \"counter\": \"x\"" : " }")));
 
 		line("## What: effects");
 		line("");
@@ -397,18 +430,40 @@ public final class TraitBlocks {
 				line("**`" + type + "`**: " + effect.text()
 						+ (uses.containsKey(type) ? " See it in " + String.join(", ", uses.get(type)) + "." : ""));
 				line("");
-				code(effect.example());
+				effectCode(effect.example());
 			});
 		});
 		same("effect types", TraitEffectTypes.names(), described);
 
 		line("### Shapes for `break_blocks`");
 		line("");
-		table("`shape`", "What it breaks", Shape.values(), Map.of(
-				"vein", "Connected blocks of the same kind. Set how far with `reach`.",
-				"tree", "Connected logs, upwards. Set how far with `reach`.",
-				"area", "A square in front of you. Set the size with `radius` and `depth`.",
-				"line", "A straight tunnel. Set how far with `length`."));
+		Map<String, String[]> shapes = new LinkedHashMap<>();
+		shapes.put("vein", new String[] { "\"reach\": 5", "Connected blocks of the same kind." });
+		shapes.put("tree", new String[] { "\"reach\": 32", "Connected logs, upwards." });
+		shapes.put("area", new String[] { "\"radius\": 1, \"depth\": 2", "A square in front of you, here 3x3 and 2 deep." });
+		shapes.put("line", new String[] { "\"length\": 5", "A straight tunnel." });
+		same("shapes", names(Shape.values()), shapes.keySet());
+		line("| What it breaks | Write |");
+		line("|---|---|");
+		shapes.forEach((shape, text) -> {
+			String fields = "\"shape\": \"" + shape + "\", " + text[0];
+			line("| " + text[1] + " | `" + fields + "` |");
+			loads("{ \"type\": \"break_blocks\", \"on\": \"block_break\", " + fields + " }");
+		});
+	}
+
+	private void condition(String field, String text, String on, String example, String after) {
+		line("| `" + field + "` | " + text + " | `" + example + "`" + after + " |");
+		loadsWith(on, "\"amount\": 1, " + example);
+	}
+
+	private void number(String example, String text) {
+		line("| `" + example + "` | " + text + " |");
+		loadsWith("hit", "\"amount\": " + example);
+	}
+
+	private static Set<String> names(Enum<?>[] values) {
+		return Arrays.stream(values).map(value -> value.name().toLowerCase(Locale.ROOT)).collect(Collectors.toCollection(LinkedHashSet::new));
 	}
 
 	/** The mod's own traits that use each effect type, as links to their files. */
@@ -434,12 +489,15 @@ public final class TraitBlocks {
 	}
 
 	/** One row for each of the game's values, in the game's order. */
-	private void table(String heading, String meaning, Enum<?>[] values, Map<String, String> texts) {
-		List<String> names = Arrays.stream(values).map(value -> value.name().toLowerCase(Locale.ROOT)).toList();
-		same(heading, Set.copyOf(names), texts.keySet());
+	private void table(String heading, String meaning, Enum<?>[] values, Map<String, String> texts, Consumer<String> loads) {
+		Set<String> names = names(values);
+		same(heading, names, texts.keySet());
 		line("| " + heading + " | " + meaning + " |");
 		line("|---|---|");
-		names.forEach(value -> line("| `" + value + "` | " + texts.get(value) + " |"));
+		names.forEach(value -> {
+			line("| `" + value + "` | " + texts.get(value) + " |");
+			loads.accept(value);
+		});
 		line("");
 	}
 
@@ -456,6 +514,11 @@ public final class TraitBlocks {
 	private static String anchor(String heading) {
 		return heading.toLowerCase(Locale.ROOT).chars().filter(c -> Character.isLetterOrDigit(c) || c == ' ' || c == '-')
 				.mapToObj(c -> c == ' ' ? "-" : String.valueOf((char) c)).collect(Collectors.joining());
+	}
+
+	private void effectCode(String effect) {
+		loads(effect);
+		code(effect);
 	}
 
 	private void code(String json) {
