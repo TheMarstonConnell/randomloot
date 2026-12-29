@@ -218,12 +218,15 @@ class TraitDefinitionTest {
 		assertEquals(4, growing("'per_level': [" + half + ", " + twice + "]").at(999));
 
 		// Far past any float, and still a number.
-		LevelValue huge = growing("'per_level': 1e30, 'operation': 'add_multiplied_total'");
+		LevelValue huge = growing("'per_level': 1e6, 'operation': 'add_multiplied_total'");
 		assertEquals(Float.MAX_VALUE, huge.at(999));
 
 		assertProblem("effects[0].seconds.operation", FROSTBITE.replace("\"per_level\": 0.5", "\"per_level\": 0.5, \"operation\": \"times\""));
 		assertProblem("effects[0].seconds.per_level[0].amount is missing", FROSTBITE.replace("\"per_level\": 0.5", "\"per_level\": [{}]"));
 		assertProblem("effects[0].seconds.min should not be above max", FROSTBITE.replace("\"per_level\": 0.5", "\"per_level\": 0.5, \"min\": 3, \"max\": 2"));
+		assertProblem("effects[0].seconds.per_level should be from", FROSTBITE.replace("\"per_level\": 0.5", "\"per_level\": 1e30"));
+		assertProblem("effects[0].seconds.per_level should have 1 to 16", FROSTBITE.replace("\"per_level\": 0.5", "\"per_level\": []"));
+		assertProblem("effects[0].seconds.per_level[0] should be an object", FROSTBITE.replace("\"per_level\": 0.5", "\"per_level\": [1, 2]"));
 		// One operation for a whole list would be ignored, so it is refused.
 		assertProblem("effects[0].seconds.operation", FROSTBITE.replace("\"per_level\": 0.5",
 				"\"per_level\": [{ \"amount\": 1 }], \"operation\": \"add_value\""));

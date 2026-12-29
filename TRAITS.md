@@ -116,7 +116,7 @@ Wherever a table below marks a field with ↑, you can write:
 
 A negative number makes it shrink: `-0.5` with `add_multiplied_total` halves it each level. `min` and `max` keep it in bounds.
 
-For several at once, make `per_level` a list. As with attributes, the order in the list does not matter: first everything that adds, then the shares of that sum, then the multiplying. This gives 4, 7.5, 12, and stops at 20:
+For several at once, make `per_level` a list of up to 16. As with attributes, the order in the list does not matter: first everything that adds, then the shares of that sum, then the multiplying. This gives 4, 7.5, 12, and stops at 20:
 
 ```json
 "amount": {

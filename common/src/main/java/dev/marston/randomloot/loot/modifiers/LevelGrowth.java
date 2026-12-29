@@ -19,6 +19,10 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation;
  */
 record LevelGrowth(float base, List<PerLevel> perLevel, float min, float max) implements LevelValue {
 
+	/** Far beyond anything useful, and small enough that no order of the changes can overflow. */
+	private static final float MAX_AMOUNT = 1_000_000;
+	private static final int MAX_CHANGES = 16;
+
 	record PerLevel(float amount, Operation operation) {
 	}
 
@@ -26,6 +30,9 @@ record LevelGrowth(float base, List<PerLevel> perLevel, float min, float max) im
 		float base = f.decode("base", Codec.FLOAT);
 		List<PerLevel> perLevel = new ArrayList<>();
 		if (f.require("per_level") instanceof JsonArray list) {
+			if (list.isEmpty() || list.size() > MAX_CHANGES) {
+				throw new JsonParseException(f.at("per_level") + " should have 1 to " + MAX_CHANGES + " changes, not " + list.size());
+			}
 			for (int i = 0; i < list.size(); i++) {
 				JsonFields change = f.child(list.get(i), "per_level[" + i + "]");
 				perLevel.add(change(change, "amount"));
@@ -43,7 +50,11 @@ record LevelGrowth(float base, List<PerLevel> perLevel, float min, float max) im
 	}
 
 	private static PerLevel change(JsonFields f, String amount) {
-		return new PerLevel(f.decode(amount, Codec.FLOAT), f.decode("operation", Operation.CODEC, Operation.ADD_VALUE));
+		float value = f.decode(amount, Codec.FLOAT);
+		if (!(Math.abs(value) <= MAX_AMOUNT)) {
+			throw new JsonParseException(f.at(amount) + " should be from -1000000 to 1000000, not " + value);
+		}
+		return new PerLevel(value, f.decode("operation", Operation.CODEC, Operation.ADD_VALUE));
 	}
 
 	@Override
@@ -56,15 +67,11 @@ record LevelGrowth(float base, List<PerLevel> perLevel, float min, float max) im
 			case ADD_VALUE -> sum += step * change.amount();
 			case ADD_MULTIPLIED_BASE -> share += (double) step * change.amount();
 			// One factor for a level, raised once: factors that cancel out do so at any level, in any order.
-			case ADD_MULTIPLIED_TOTAL -> factor = finite(factor * (1.0 + change.amount()));
+			case ADD_MULTIPLIED_TOTAL -> factor *= 1.0 + change.amount();
 			}
 		}
-		double total = finite(Math.pow(factor, step));
+		// Kept finite, so that a number too large to use, times 0, is not NaN.
+		double total = Math.clamp(Math.pow(factor, step), -Double.MAX_VALUE, Double.MAX_VALUE);
 		return (float) Math.clamp(sum * share * total, this.min, this.max);
-	}
-
-	/** So that a number too large to use, times 0, is not NaN. */
-	private static double finite(double value) {
-		return Math.clamp(value, -Double.MAX_VALUE, Double.MAX_VALUE);
 	}
 }
