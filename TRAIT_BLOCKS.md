@@ -51,7 +51,7 @@ The simplest kind: one event, one effect.
 }
 ```
 
-With levels, a chance and a condition. It gets better each level, and only works at night.
+With levels, a chance and a condition. It only works at night, and the chance doubles each level: 10%, 20%, 40%. The `operation` says how a level changes the number, and without one it adds. See [numbers](#numbers).
 
 ```json
 {
@@ -62,7 +62,7 @@ With levels, a chance and a condition. It gets better each level, and only works
   "levels": { "max": 3 },
   "effects": [
     { "type": "heal", "on": "hit", "target": "holder", "amount": 2, "when": "night",
-      "chance": { "base": 0.1, "per_level": 0.1 } }
+      "chance": { "base": 0.1, "per_level": 1, "operation": "add_multiplied_total" } }
   ]
 }
 ```
@@ -185,7 +185,7 @@ Most numbers can be written in any of these ways:
 | Write | What you get |
 |---|---|
 | `5` | Always 5. |
-| `{ "base": 5, "per_level": 2 }` | 5 at the first level, then 7, 9 and so on. |
+| `{ "base": 5, "per_level": 2 }` | Each level adds 2: 5, 7, 9. The same as `"operation": "add_value"`. |
 | `{ "base": 4, "per_level": 0.5, "operation": "add_multiplied_base" }` | Each level adds half of the base: 4, 6, 8. |
 | `{ "base": 4, "per_level": 0.5, "operation": "add_multiplied_total", "max": 20 }` | Each level is half more than the last: 4, 6, 9, 13.5, and never above 20. |
 | `{ "base": 4, "per_level": [{ "amount": 1 }, { "amount": 0.5, "operation": "add_multiplied_base" }] }` | Both at once: add 1, then half more: 4, 7.5, 12. |

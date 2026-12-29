@@ -145,7 +145,7 @@ public final class TraitBlocks {
 				    { "type": "apply_effect", "on": "hit", "effect": "minecraft:poison", "seconds": 4 }
 				  ]
 				}""");
-		trait("With levels, a chance and a condition. It gets better each level, and only works at night.", """
+		trait("With levels, a chance and a condition. It only works at night, and the chance doubles each level: 10%, 20%, 40%. The `operation` says how a level changes the number, and without one it adds. See [numbers](#numbers).", """
 				{
 				  "name": "Moonlit",
 				  "color": "blue",
@@ -154,7 +154,7 @@ public final class TraitBlocks {
 				  "levels": { "max": 3 },
 				  "effects": [
 				    { "type": "heal", "on": "hit", "target": "holder", "amount": 2, "when": "night",
-				      "chance": { "base": 0.1, "per_level": 0.1 } }
+				      "chance": { "base": 0.1, "per_level": 1, "operation": "add_multiplied_total" } }
 				  ]
 				}""");
 		trait("Two effects that work together. Kills build up a charge, and your next hit after a jump spends it.", """
@@ -375,7 +375,7 @@ public final class TraitBlocks {
 		line("| Write | What you get |");
 		line("|---|---|");
 		number("5", "Always 5.");
-		number("{ \"base\": 5, \"per_level\": 2 }", "5 at the first level, then 7, 9 and so on.");
+		number("{ \"base\": 5, \"per_level\": 2 }", "Each level adds 2: 5, 7, 9. The same as `\"operation\": \"add_value\"`.");
 		number("{ \"base\": 4, \"per_level\": 0.5, \"operation\": \"add_multiplied_base\" }", "Each level adds half of the base: 4, 6, 8.");
 		number("{ \"base\": 4, \"per_level\": 0.5, \"operation\": \"add_multiplied_total\", \"max\": 20 }", "Each level is half more than the last: 4, 6, 9, 13.5, and never above 20.");
 		number("{ \"base\": 4, \"per_level\": [{ \"amount\": 1 }, { \"amount\": 0.5, \"operation\": \"add_multiplied_base\" }] }", "Both at once: add 1, then half more: 4, 7.5, 12.");
