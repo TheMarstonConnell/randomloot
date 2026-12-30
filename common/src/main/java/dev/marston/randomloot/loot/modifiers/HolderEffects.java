@@ -26,6 +26,7 @@ import java.util.Random;
 import java.util.Set;
 import java.util.function.ToDoubleFunction;
 import java.util.function.ToLongFunction;
+import java.util.function.UnaryOperator;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -411,9 +412,13 @@ final class HolderEffects {
 					long time = level == null ? 0 : level.getGameTime();
 					String most = perType ? fx.trait.mostCounted(counter, time) : null;
 					int count = fx.trait.counter(most == null ? counter : Counters.of(counter, most), time);
-					String text = count == 0 ? tooltipZero : tooltip;
-					return text == null ? null : Modifier.makeComp(TraitText.fill(text.replace("{count}", Integer.toString(count))
-							.replace("{most}", most == null ? "" : LootUtils.titleCase(most)), fx.trait.effects()), ChatFormatting.GRAY);
+					UnaryOperator<String> fill = text -> text == null ? null : TraitText.fill(text.replace("{count}", Integer.toString(count))
+							.replace("{most}", most == null ? "" : LootUtils.titleCase(most)), fx.trait.effects());
+					// Both of them each time, so that loading the trait finds what is wrong with either.
+					String zero = fill.apply(tooltipZero);
+					String counted = fill.apply(tooltip);
+					String text = count == 0 ? zero : counted;
+					return text == null ? null : Modifier.makeComp(text, ChatFormatting.GRAY);
 				};
 				fx.act = (event, subject) -> {
 					if (perType && event.other() == null) {

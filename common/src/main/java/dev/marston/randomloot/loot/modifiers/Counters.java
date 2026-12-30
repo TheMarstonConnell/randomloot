@@ -1,10 +1,8 @@
 package dev.marston.randomloot.loot.modifiers;
 
-import com.google.common.collect.Maps;
 import dev.marston.randomloot.loot.GearTags;
 import dev.marston.randomloot.loot.LootUtils;
 import java.util.Comparator;
-import java.util.List;
 import java.util.Map;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.EntityType;
@@ -28,14 +26,14 @@ final class Counters {
 	/** After a counter's name: the game time it runs out at. */
 	private static final String UNTIL = ".until";
 
-	/** Where gear already had a counter before there were any: the trait, its counter and the key next to its name. */
-	private record Shipped(String trait, String counter, String key) {
+	/** Where gear already had a counter before there were any: the counter and the key next to its name. */
+	private record Shipped(String counter, String key) {
 	}
 
-	/** The last one has a number for each kind of entity. */
-	private static final Map<String, Shipped> SHIPPED = Maps.uniqueIndex(List.of(
-			new Shipped("learning", "every.0", "count"), new Shipped("prospector", "finds", "totalFinds"),
-			new Shipped("nemesis", "kills" + PER_TYPE, "killCounts")), Shipped::trait);
+	/** By trait. The last one has a number for each kind of entity. */
+	private static final Map<String, Shipped> SHIPPED = Map.of(
+			"learning", new Shipped("every.0", "count"), "prospector", new Shipped("finds", "totalFinds"),
+			"nemesis", new Shipped("kills" + PER_TYPE, "killCounts"));
 
 	private Counters() {
 	}

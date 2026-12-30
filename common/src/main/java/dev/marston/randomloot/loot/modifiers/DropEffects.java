@@ -13,9 +13,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
-import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
-import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 import net.minecraft.core.registries.Registries;
@@ -35,7 +33,6 @@ import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import org.jetbrains.annotations.Nullable;
 
 /** Effects that change what blocks and mobs drop. */
 final class DropEffects {
@@ -68,22 +65,6 @@ final class DropEffects {
 				.create(LootContextParamSets.CHEST));
 	}
 
-	/**
-	 * Each drop that {@code items} and {@code except} let through becomes what {@code change}
-	 * makes of it, or stays for null. Items with data of their own, such as a full shulker
-	 * box, always stay: a changed one would lose it, or copy it.
-	 */
-	private static Function<BiFunction<TraitEvent, ItemStack, @Nullable List<ItemStack>>, TraitEffect.Change<List<ItemStack>>> eachDrop(
-			JsonFields f) {
-		Predicate<ItemStack> items = items(f, "items", true);
-		Predicate<ItemStack> except = items(f, "except", false);
-		return change -> (event, drops) -> drops.stream().flatMap(drop -> {
-			List<ItemStack> instead = !drop.isEmpty() && drop.getComponentsPatch().isEmpty() && items.test(drop)
-					&& !except.test(drop) ? change.apply(event, drop) : null;
-			return instead == null ? Stream.of(drop) : instead.stream();
-		}).toList();
-	}
-
 	static void register() {
 		choosing("change_drops", WITH_DROPS, null, (f, trigger) -> {
 			boolean smelted = f.flag("smelted", false);
@@ -95,11 +76,16 @@ final class DropEffects {
 			}
 			Item with = f.decode("with", ITEM, null);
 			LevelValue times = f.notNegative("times", f.optionalLevel("times", 1));
-			var each = eachDrop(f);
-			return fx -> fx.drops = each.apply((event, drop) -> {
+			Predicate<ItemStack> items = items(f, "items", true);
+			Predicate<ItemStack> except = items(f, "except", false);
+			return fx -> fx.drops = (event, drops) -> drops.stream().flatMap(drop -> {
+				// What has data of its own, such as a full shulker box, stays: changed, it would lose or copy it.
+				if (drop.isEmpty() || !drop.getComponentsPatch().isEmpty() || !items.test(drop) || except.test(drop)) {
+					return Stream.of(drop);
+				}
 				ItemStack into = smelted ? smelted(event.serverLevel(), drop) : with != null ? new ItemStack(with) : drop.copyWithCount(1);
 				if (into.isEmpty()) {
-					return null;
+					return Stream.of(drop);
 				}
 				double count = (double) into.getCount() * drop.getCount() * fx.at(times);
 				// What is left over is a chance of one more: 1.5 of one item is one or two.
@@ -107,8 +93,8 @@ final class DropEffects {
 				if (event.level().getRandom().nextDouble() < count - whole) {
 					whole++;
 				}
-				return whole == drop.getCount() && drop.is(into.getItem()) ? null : stacksOf(into, whole);
-			});
+				return whole == drop.getCount() && drop.is(into.getItem()) ? Stream.of(drop) : stacksOf(into, whole).stream();
+			}).toList();
 		});
 		action("drop", (f, trigger) -> {
 			if (f.has("item") == f.has("loot_table")) {

@@ -305,9 +305,11 @@ class TraitDefinitionTest {
 		assertProblem("effects[0].cooldown is not a known field", """
 				{ "name": "Fast", "description": "x", "fits": ["pickaxe"],
 				  "effects": [{ "type": "stat_boost", "share": 1, "cooldown": 5 }] }""");
-		assertProblem("tooltip: {nothing}", """
-				{ "name": "Tally", "description": "x", "fits": ["sword"],
-				  "effects": [{ "type": "count", "on": "hit", "counter": "x", "tooltip": "a", "tooltip_zero": "{nothing}" }] }""");
+		for (String tooltips : List.of("\"tooltip\": \"a\", \"tooltip_zero\": \"{nothing}\"", "\"tooltip\": \"{nothing}\", \"tooltip_zero\": \"a\"")) {
+			assertProblem("tooltip: {nothing}", """
+					{ "name": "Tally", "description": "x", "fits": ["sword"],
+					  "effects": [{ "type": "count", "on": "hit", "counter": "x", %s }] }""".formatted(tooltips));
+		}
 		// Both keep "points" on the gear.
 		assertProblem("cannot share", """
 				{ "name": "Both", "description": "x", "fits": ["sword"],

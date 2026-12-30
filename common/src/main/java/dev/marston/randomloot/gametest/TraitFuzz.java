@@ -10,12 +10,12 @@ import dev.marston.randomloot.loot.modifiers.Trigger.Target;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.TreeSet;
 import java.util.function.Consumer;
 import net.minecraft.util.RandomSource;
 
@@ -256,7 +256,7 @@ public final class TraitFuzz {
 		JsonArray effects = new JsonArray();
 		StringBuilder description = new StringBuilder("Fuzz.");
 		Set<String> kept = new HashSet<>();
-		Set<String> counted = new TreeSet<>();
+		Set<Counter> counted = new LinkedHashSet<>();
 		List<String> names = List.copyOf(TYPES.keySet());
 		int count = 1 + random.nextInt(4);
 		while (effects.size() < count) {
@@ -280,6 +280,10 @@ public final class TraitFuzz {
 		return trait;
 	}
 
+	/** What a {@code count} keeps, for all or for each kind of entity. */
+	private record Counter(String name, boolean perType) {
+	}
+
 	/** One effect being made up. */
 	private static final class Effect {
 		private final RandomSource random;
@@ -289,13 +293,13 @@ public final class TraitFuzz {
 		private Set<On> on = Set.of();
 		/** What the trait stores already, and the counters it has, shared by its effects. */
 		private final Set<String> kept;
-		private final Set<String> counted;
+		private final Set<Counter> counted;
 		private boolean forTools;
 		private boolean inGroup;
 		private boolean inert;
 		private boolean lasting;
 
-		private Effect(RandomSource random, Set<String> kept, Set<String> counted) {
+		private Effect(RandomSource random, Set<String> kept, Set<Counter> counted) {
 			this.random = random;
 			this.kept = kept;
 			this.counted = counted;
@@ -427,11 +431,11 @@ public final class TraitFuzz {
 			}
 			case 4 -> {
 				if (WITH_TARGET.containsAll(this.on) && this.random.nextBoolean()) {
-					List<String> perType = this.counted.stream().filter(name -> name.endsWith("/")).toList();
+					List<Counter> perType = this.counted.stream().filter(Counter::perType).toList();
 					if (perType.isEmpty() || this.random.nextBoolean()) {
 						made.addProperty("target", STATES.get(this.random.nextInt(STATES.size())));
 					} else {
-						made.addProperty("most_counted", perType.getFirst().replace("/", ""));
+						made.addProperty("most_counted", perType.getFirst().name());
 					}
 				} else if (this.random.nextInt(4) == 0) {
 					made.addProperty("holder", holderState());
@@ -475,9 +479,9 @@ public final class TraitFuzz {
 			String source = sources.get(this.random.nextInt(sources.size()));
 			into.addProperty("from", source);
 			if (source.equals("counter")) {
-				String counter = List.copyOf(this.counted).get(this.random.nextInt(this.counted.size()));
-				into.addProperty("counter", counter.replace("/", ""));
-				if (counter.endsWith("/")) {
+				Counter counter = List.copyOf(this.counted).get(this.random.nextInt(this.counted.size()));
+				into.addProperty("counter", counter.name());
+				if (counter.perType()) {
 					into.addProperty("per_type", true);
 				}
 			} else if (source.startsWith("trait_")) {
@@ -504,7 +508,7 @@ public final class TraitFuzz {
 			maybe(() -> level("max", 0, 9)).maybe(() -> level("expires_after", 0, 2));
 			maybe(() -> pick("tooltip", "{count} counted", "{most}: {count}")).maybe(() -> pick("tooltip_zero", "nothing yet"));
 			paced();
-			this.counted.add(perType ? name + "/" : name);
+			this.counted.add(new Counter(name, perType));
 		}
 
 		/** What writes to the gear cannot do so on every tick. */
