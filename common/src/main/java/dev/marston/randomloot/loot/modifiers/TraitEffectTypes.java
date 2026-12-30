@@ -15,6 +15,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Consumer;
@@ -22,6 +23,7 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.ToDoubleFunction;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
@@ -142,12 +144,15 @@ public final class TraitEffectTypes {
 		}
 		LevelValue charge = f.count("charge", 1, 1);
 		return setup.andThen(fx -> {
-			LevelValue seconds = fx.keptWhole("charge", ModifierConstants.POINTS, charge);
-			Stored<Long> last = fx.stored(ModifierConstants.CHARGED, 0L);
+			// Some effects keep something of their own under the usual names.
+			boolean taken = fx.stored.stream().anyMatch(field -> Set.of(ModifierConstants.POINTS, ModifierConstants.CHARGED).contains(field.key()));
+			LevelValue seconds = fx.keptWhole("charge", taken ? "charge" : ModifierConstants.POINTS, charge);
+			Stored<Long> last = fx.stored(taken ? "chargedAt" : ModifierConstants.CHARGED, 0L);
 			ToDoubleFunction<Level> full = level -> ChargeTracker.getCharge(level, last.get(), fx.whole(seconds));
 			Function<Level, Component> own = fx.lore;
-			fx.lore = level -> own.apply(level) != null || level == null || fx.unknown(seconds) ? own.apply(level)
-					: Modifier.makeComp(String.format("%.0f%% Charged", full.applyAsDouble(level) * 100), ChatFormatting.GREEN);
+			fx.lore = level -> TraitText.join(Stream.of(Optional.ofNullable(own.apply(level)),
+					level == null || fx.unknown(seconds) ? Optional.<Component>empty() : Optional.of(Modifier.makeComp(
+							String.format("%.0f%% Charged", full.applyAsDouble(level) * 100), ChatFormatting.GREEN))).flatMap(Optional::stream));
 			fx.ready = event -> full.applyAsDouble(event.level()) >= 1;
 			fx.ran = event -> last.set(event.level().getGameTime());
 		});
@@ -206,7 +211,7 @@ public final class TraitEffectTypes {
 				throw new JsonParseException(f.at("effects") + " should have at least one weight above 0");
 			}
 			List<EffectDeclaration> declared = List.copyOf(effects);
-			return declare(f, trigger, fx -> EffectGroup.setUp(fx, declared, weights), conditions);
+			return declare(f, trigger, charging(f, fx -> EffectGroup.setUp(fx, declared, weights)), conditions);
 		});
 	}
 

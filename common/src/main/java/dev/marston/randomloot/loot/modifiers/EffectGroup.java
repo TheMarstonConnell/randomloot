@@ -1,9 +1,8 @@
 package dev.marston.randomloot.loot.modifiers;
 
 import java.util.List;
-import net.minecraft.network.chat.Component;
 import net.minecraft.util.RandomSource;
-import org.jspecify.annotations.Nullable;
+import org.jetbrains.annotations.Nullable;
 
 /** Several effects that share one event, one set of conditions and one cost: all of them happen, or one picked by weight. */
 final class EffectGroup {
@@ -15,8 +14,7 @@ final class EffectGroup {
 		List<TraitEffect> effects = declarations.stream().map(each -> new TraitEffect(group.trait, each, group)).toList();
 		group.children = effects;
 		group.granted = random -> effects.forEach(effect -> effect.granted.accept(random));
-		group.lore = level -> effects.stream().map(effect -> effect.writeDetailsToLore(level)).filter(line -> line != null)
-				.reduce((lines, line) -> Component.empty().append(lines).append(", ").append(line)).orElse(null);
+		group.lore = level -> TraitText.details(effects, level);
 		group.act = (event, subject) -> {
 			if (weights != null) {
 				int[] odds = new int[weights.length];

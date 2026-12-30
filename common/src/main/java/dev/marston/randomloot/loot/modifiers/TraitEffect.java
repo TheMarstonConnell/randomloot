@@ -238,9 +238,17 @@ public final class TraitEffect {
 		}
 		Later.run(() -> {
 			if (change.getAsBoolean()) {
-				for (TraitEffect effect = this; effect != null; effect = effect.group) {
-					effect.finish(event);
+				TraitEffect outer = this;
+				while (outer.group != null) {
+					outer = outer.group;
 				}
+				// The event has been saved without this.
+				TraitDispatch.saving(event, outer, () -> {
+					for (TraitEffect effect = this; effect != null; effect = effect.group) {
+						effect.finish(event);
+					}
+					return true;
+				});
 			}
 		});
 		return false;

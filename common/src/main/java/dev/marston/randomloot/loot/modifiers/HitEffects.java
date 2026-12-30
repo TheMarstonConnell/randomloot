@@ -112,7 +112,9 @@ final class HitEffects {
 			};
 		});
 		bonus("execute", (f, trigger) -> fx -> fx.act = (event, subject) -> {
-			dealBonusDamage(event, subject, Float.MAX_VALUE);
+			if (!dealBonusDamage(event, subject, Float.MAX_VALUE)) {
+				return false;
+			}
 			ModCriteria.traitUsed(event.holder(), fx.trait);
 			event.serverLevel().sendParticles(ParticleTypes.CRIT, subject.getX(), subject.getY() + subject.getBbHeight() / 2,
 					subject.getZ(), 20, 0.5, 0.5, 0.5, 0.1);

@@ -22,6 +22,7 @@ import dev.marston.randomloot.loot.TraitEligibility;
 import dev.marston.randomloot.loot.TraitGrant;
 import dev.marston.randomloot.loot.modifiers.ArmorDispatcher;
 import dev.marston.randomloot.loot.modifiers.HolderWatch;
+import dev.marston.randomloot.loot.modifiers.ChargeTracker;
 import dev.marston.randomloot.loot.modifiers.Later;
 import dev.marston.randomloot.loot.modifiers.Modifier;
 import dev.marston.randomloot.loot.modifiers.ModifierConstants;
@@ -3793,6 +3794,56 @@ public final class GameTestBodies {
 				"each ore in the vein should cost one durability, got " + pick.getDamageValue());
 
 		helper.succeed();
+	}
+
+	/** A charge fits groups and effects that keep state themselves, shows next to other details, and is spent by a change that waits a tick. */
+	public static void chargeWorksOnAnyAction(GameTestHelper helper) {
+		withPack(helper, writePack("ch/randomloot/trait/trail.json", """
+				{ "name": "Trail", "description": "x", "fits": ["#any"],
+				  "effects": [{ "type": "run_all", "on": "block_break", "charge": 1,
+				                "effects": [{ "type": "change_blocks", "into": "minecraft:glass" }] }] }""",
+				"ch/randomloot/trait/streak.json", """
+				{ "name": "Streak", "description": "x", "fits": ["#any"],
+				  "effects": [{ "type": "combo", "on": "hit", "share": 1, "charge": 5 }] }""",
+				"ch/randomloot/trait/study.json", """
+				{ "name": "Study", "description": "x", "fits": ["#any"],
+				  "effects": [{ "type": "block_experience", "charge": 5 }] }""",
+				"ch/randomloot/trait/end.json", """
+				{ "name": "End", "description": "x", "fits": ["#any"],
+				  "effects": [{ "type": "execute", "on": "hit", "cost": 7 }] }"""), () -> {
+			ServerLevel level = helper.getLevel();
+			ItemStack pick = newTool(ToolType.PICKAXE, "ch:trail");
+			ServerPlayer player = survivalPlayerHolding(helper, pick);
+			GearTags.mutate(pick, Modifier.MODTAG, traits -> {
+				CompoundTag saved = traits.getCompoundOrEmpty("ch:trail").copy();
+				saved.putLong(ModifierConstants.CHARGED, level.getGameTime() - 40);
+				traits.put("ch:trail", saved);
+			});
+			for (int x = 0; x < 2; x++) {
+				BlockPos pos = new BlockPos(x, 1, 1);
+				helper.setBlock(pos, Blocks.AIR);
+				TraitDispatch.blockBroken(pick, Blocks.STONE.defaultBlockState(), helper.absolutePos(pos), player);
+				Later.onServerTick();
+			}
+			helper.assertBlockPresent(Blocks.GLASS, new BlockPos(0, 1, 1));
+			helper.assertBlockPresent(Blocks.AIR, new BlockPos(1, 1, 1));
+
+			for (String trait : List.of("ch:streak", "ch:study")) {
+				Component details = ModifierRegistry.getModifier(trait).writeDetailsToLore(level);
+				helper.assertTrue(details != null && details.getString().contains("Charged") && details.getString().contains(", "),
+						trait + " should show its charge and its own details, got " + details);
+			}
+			helper.assertTrue(ChargeTracker.getCharge(level, level.getGameTime() - 1000, 200_000_000) > 0, "a long charge should still fill up");
+
+			ItemStack end = newTool(ToolType.SWORD, "ch:end");
+			player.setItemInHand(InteractionHand.MAIN_HAND, end);
+			LivingEntity cow = helper.spawn(EntityTypes.COW, new BlockPos(1, 2, 1));
+			cow.setHealth(0);
+			TraitDispatch.hit(end, cow, player);
+			helper.assertTrue(end.getDamageValue() == 1,
+					"failing to execute should only cost the hit's own point, cost " + end.getDamageValue());
+			helper.succeed();
+		});
 	}
 
 	/** Berserk, Crowd Pleaser, Fierce and Soulbound are plain bonus damage with a number or condition from the game. */

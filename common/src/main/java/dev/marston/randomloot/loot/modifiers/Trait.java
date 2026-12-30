@@ -95,13 +95,7 @@ public final class Trait implements Modifier {
 
 	@Override
 	public Component writeDetailsToLore(@Nullable Level level) {
-		for (TraitEffect effect : this.effects) {
-			Component details = effect.writeDetailsToLore(level);
-			if (details != null) {
-				return details;
-			}
-		}
-		return null;
+		return TraitText.details(this.effects, level);
 	}
 
 	/**

@@ -27,7 +27,7 @@ import org.jetbrains.annotations.Nullable;
  *               items they picked up; 0 for an event without an amount
  * @param item   what was eaten, picked up, caught or bought, or null
  * @param name   what a custom event is called, or null
- * @param before for low health, the share of it the holder had before
+ * @param before for low health, the share of it the holder had before; for what is done to a target, 1 if it was unhurt
  * @param click  the click on a block, or null
  */
 public record TraitEvent(On on, ItemStack gear, Level level, LivingEntity holder, @Nullable LivingEntity other,
@@ -152,6 +152,11 @@ public record TraitEvent(On on, ItemStack gear, Level level, LivingEntity holder
 	public static TraitEvent blockBreak(ItemStack tool, BlockState broken, BlockPos pos, LivingEntity breaker) {
 		return new TraitEvent(On.BLOCK_BREAK, tool, breaker.level(), breaker, null, Vec3.atBottomCenterOf(pos), broken,
 				null, pos, 0);
+	}
+
+	/** For a hit, a critical hit or a kill: whether the target had full health until then. */
+	boolean wasUnhurt() {
+		return this.before > 0;
 	}
 
 	/** Only for what is about the gear alone: there is no holder. */

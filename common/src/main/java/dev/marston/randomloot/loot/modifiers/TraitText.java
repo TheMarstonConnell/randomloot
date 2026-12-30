@@ -2,11 +2,14 @@ package dev.marston.randomloot.loot.modifiers;
 
 import com.google.gson.JsonParseException;
 import dev.marston.randomloot.loot.LootUtils;
-import org.jetbrains.annotations.Nullable;
-
 import java.util.List;
+import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.Level;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Fills in a trait description's placeholders from the trait's effects, at its level.
@@ -80,5 +83,16 @@ final class TraitText {
 		int dot = format.indexOf('.');
 		String decimals = dot < 0 ? "0" : format.substring(dot + 1);
 		return String.format("%." + decimals + "f", percent ? amount * 100 : amount);
+	}
+
+	/** What all of the effects have to say on a tooltip, or null. */
+	@Nullable
+	static Component details(List<TraitEffect> effects, @Nullable Level level) {
+		return join(effects.stream().map(effect -> effect.writeDetailsToLore(level)).filter(Objects::nonNull));
+	}
+
+	@Nullable
+	static Component join(Stream<Component> details) {
+		return details.reduce((lines, line) -> Component.empty().append(lines).append(", ").append(line)).orElse(null);
 	}
 }

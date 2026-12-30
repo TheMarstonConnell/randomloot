@@ -76,7 +76,7 @@ final class Conditions {
 		boolean holdsForTarget(TraitEvent event) {
 			// A hit has landed already, so its event says what the target had before.
 			return event.other() != null && (this == FULL_HEALTH && Set.of(On.HIT, On.KILL, On.CRITICAL_HIT).contains(event.on())
-					? event.before() > 0 : this.state.test(event.other()));
+					? event.wasUnhurt() : this.state.test(event.other()));
 		}
 	}
 

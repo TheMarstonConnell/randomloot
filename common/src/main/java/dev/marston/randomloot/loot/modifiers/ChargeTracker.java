@@ -22,6 +22,6 @@ public final class ChargeTracker {
 	public static float getCharge(Level level, long lastTriggered, int chargeTime) {
 		// A tool carried into a world with a lower total game time can produce a
 		// negative diff; clamp so the charge meter never shows a negative percentage.
-		return Math.clamp((float) (level.getGameTime() - lastTriggered) / (float) (chargeTime * 20), 0.0f, 1.0f);
+		return Math.clamp((float) (level.getGameTime() - lastTriggered) / (chargeTime * 20.0f), 0.0f, 1.0f);
 	}
 }

@@ -100,7 +100,7 @@ public final class TraitFuzz {
 		action("summon", e -> e.pick("entity", "minecraft:cow", "minecraft:zombie", "minecraft:lightning_bolt",
 				"minecraft:experience_orb"));
 		action("run_function", e -> e.pick("function", "fuzz:missing"));
-		TYPES.put("execute", new Type(ANY, Kind.ACTION_ON_OTHERS, Set.of(), e -> { }));
+		others("execute", Set.of(), e -> { });
 		action("slam", e -> { });
 		TYPES.put("block_experience", new Type(EnumSet.complementOf(EnumSet.of(On.HOLD)), Kind.ACTION,
 				Set.of("count", "points"),
@@ -287,7 +287,7 @@ public final class TraitFuzz {
 				}
 				maybe(() -> level("cost", 0, 4));
 				rarely(() -> {
-					if (type.kind() != Kind.GROUP && !this.kept.contains("charged") && this.kept.add("points")) {
+					if (!this.kept.contains("charged") && this.kept.add("points")) {
 						this.kept.add("charged");
 						level("charge", 1, 2);
 					}

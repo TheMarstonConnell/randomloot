@@ -57,7 +57,7 @@ public final class TraitDispatch {
 		answer(event);
 		if (critical.refersTo(target)) {
 			critical.clear();
-			tell(attacker, gear -> TraitEvent.deed(On.CRITICAL_HIT, gear, attacker, target, null, event.amount(), event.before() > 0));
+			tell(attacker, gear -> TraitEvent.deed(On.CRITICAL_HIT, gear, attacker, target, null, event.amount(), event.wasUnhurt()));
 		}
 		spendDurability(weapon, 1, attacker, EquipmentSlot.MAINHAND);
 	}
@@ -407,7 +407,7 @@ public final class TraitDispatch {
 	 * An untouched trait must not write: a write to a held stack resets the block its holder
 	 * is mining, and would rewrite legacy keys the trait still reads.
 	 */
-	private static <R> R saving(TraitEvent event, TraitEffect effect, Supplier<R> action) {
+	static <R> R saving(TraitEvent event, TraitEffect effect, Supplier<R> action) {
 		if (effect.stored.isEmpty()) {
 			return action.get();
 		}
