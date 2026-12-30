@@ -166,7 +166,7 @@ These four take only the forms of the section above, not another `from`.
 | `gear_level` | The level of the gear itself. |
 | `target_health`, `target_max_health`, `target_missing_health`, `target_health_share`, `target_armor`, `target_distance` | The same for the other entity, or how far away it is. With the events that [have one](#whom-it-happens-to). |
 
-A number stops at 0 where a negative one makes no sense, a chance stays from 0 to 1, and a radius or distance stops at 64 blocks. `stat_boost` can follow the game on tools only, and then changes the mining speed of whoever holds it; use `attribute` for armor. The `interval` of a `count` on `hold` and the bounds in the table above cannot.
+A number stops at 0 where a negative one makes no sense, a chance stays from 0 to 1, and a radius or distance stops at 64 blocks, or 16 where the effect looks at every block in it. `stat_boost` can follow the game on tools only, and then changes the mining speed of whoever holds it; use `attribute` for armor. The `interval` of a `count` on `hold` and the bounds in the table above cannot.
 
 Some settings stay on gear as they were when it was made, such as Veiny's `reach`. That is only so for a plain number: one that grows or follows the game always comes from the file.
 
@@ -409,6 +409,9 @@ These work with any `on`, except where it says so. One with a usual event needs 
 - **Which block:** the one broken or clicked. For another event, or another target, it is the one that they stand on, and `place_block` and `light_fire` then put theirs on top.
 - **To the holder:** `block_experience`, `teleport`, `break_blocks`, `bone_meal`, `freeze_water`, `highlight_blocks`, `pull_items`, `extend_effects` and `self_repair` happen to the holder unless you set a `target`, on every event. The holder is still the one who breaks and places blocks.
 - **Weapon damage:** a `share` is of the gear's own damage, or for armor, of whatever the holder has in hand.
+
+- **Limits:** a distance or radius is at most 64 blocks, and the radius of `mine_area`, `break_blocks`, `change_blocks`, `freeze_water`, `bone_meal` and `highlight_blocks` at most 16. One run changes at most 4,096 blocks. A trait that asks for more is refused.
+- **Protection:** these effects never break, place or change blocks where the player may not, such as in spawn protection or outside the world border. Mining effects do break blocks with contents, such as chests, and the contents drop as usual. Explosions, fireballs and functions follow their own rules.
 
 #### Changing blocks
 

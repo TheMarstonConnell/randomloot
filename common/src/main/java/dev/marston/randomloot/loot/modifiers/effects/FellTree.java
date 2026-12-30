@@ -23,8 +23,8 @@ public class FellTree extends TraitAction {
 		this.max = max;
 	}
 
-	private void findConnectedLogs(Level level, BlockPos pos, Set<BlockPos> found, int max) {
-		if (found.size() >= max || found.contains(pos)) {
+	private void findConnectedLogs(Level level, BlockPos origin, BlockPos pos, Set<BlockPos> found, int max) {
+		if (found.size() >= max || found.contains(pos) || origin.distChessboard(pos) > BreakBlocks.MAX_REACH) {
 			return;
 		}
 
@@ -36,7 +36,7 @@ public class FellTree extends TraitAction {
 		found.add(pos);
 
 		for (BlockPos neighbor : treeNeighbors(pos)) {
-			findConnectedLogs(level, neighbor, found, max);
+			findConnectedLogs(level, origin, neighbor, found, max);
 		}
 	}
 
@@ -68,7 +68,7 @@ public class FellTree extends TraitAction {
 		Set<BlockPos> logsToBreak = new HashSet<>();
 		logsToBreak.add(pos);
 		for (BlockPos neighbor : treeNeighbors(pos)) {
-			findConnectedLogs(player.level(), neighbor, logsToBreak, max);
+			findConnectedLogs(player.level(), pos, neighbor, logsToBreak, max);
 		}
 		return BreakBlocks.around(event, subject, logsToBreak, player, this.logs::matches);
 	}

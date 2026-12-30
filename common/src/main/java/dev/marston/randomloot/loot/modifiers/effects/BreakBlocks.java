@@ -31,7 +31,7 @@ public class BreakBlocks extends TraitAction {
 	}
 
 	/** The widest square, which with the deepest layers is still quick to look through. */
-	static final int MAX_AREA = 16;
+	public static final int MAX_AREA = 16;
 	static final int MAX_REACH = 64;
 	/** The most blocks one run may break. */
 	public static final int MAX_BLOCKS = 4096;
@@ -74,15 +74,15 @@ public class BreakBlocks extends TraitAction {
 		List<BlockPos> all = new ArrayList<>(positions);
 		all.remove(origin);
 		if (!isBreaking(event, subject)) {
-			ServerLevel level = event.serverLevel();
 			if (!player.mayBuild()) {
 				return false;
 			}
 			all.addFirst(origin);
-			// Below 0 is what cannot be broken, such as bedrock.
-			all.removeIf(pos -> level.getBlockState(pos).isAir() || level.getBlockState(pos).getDestroySpeed(level, pos) < 0
-					|| !level.mayInteract(player, pos));
 		}
+		ServerLevel level = event.serverLevel();
+		// Below 0 is what cannot be broken, such as bedrock.
+		all.removeIf(pos -> level.getBlockState(pos).isAir() || level.getBlockState(pos).getDestroySpeed(level, pos) < 0
+				|| !level.mayInteract(player, pos));
 		return BlockBreakModifier.breakAlso(event.gear(), all, player, breakable);
 	}
 

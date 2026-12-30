@@ -1,5 +1,6 @@
 package dev.marston.randomloot.gametest;
 
+import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.entity.projectile.FishingHook;
@@ -3343,6 +3344,61 @@ public final class GameTestBodies {
 			cow.setOnGround(true);
 			player.getMainHandItem().hurtEnemy(cow, player);
 			helper.assertTrue(level.getBlockState(soil.above()).is(Blocks.SOUL_FIRE), "should light the target's feet, there is " + level.getBlockState(soil.above()));
+			clearFuzzArena(helper);
+			player.discard();
+		});
+		helper.succeed();
+	}
+
+	/** Nothing reaches out of where the player may build, here a world border along the middle of the arena. */
+	public static void effectsRespectProtection(GameTestHelper helper) {
+		withPack(helper, writePack("do/randomloot/trait/wide.json", """
+				{ "name": "Wide", "description": "x", "fits": ["#any"],
+				  "effects": [{ "type": "mine_area", "on": "block_break", "radius": 2, "when": "always" }] }""",
+				"do/randomloot/trait/frost.json", """
+				{ "name": "Frost", "description": "x", "fits": ["#any"],
+				  "effects": [{ "type": "freeze_water", "on": "jump", "radius": 2 }] }""",
+				"do/randomloot/trait/torch.json", """
+				{ "name": "Torch", "description": "x", "fits": ["#any"],
+				  "effects": [{ "type": "place_block", "on": "use_on_block", "block": "minecraft:dirt", "when": "always" }] }"""), () -> {
+			ServerLevel level = helper.getLevel();
+			BlockPos floor = resetFuzzArena(helper);
+			WorldBorder border = level.getWorldBorder();
+			double x = border.getCenterX();
+			double z = border.getCenterZ();
+			double size = border.getSize();
+			ServerPlayer player = survivalPlayerHolding(helper, newTool(ToolType.PICKAXE, "do:wide"));
+			player.setPos(Vec3.atBottomCenterOf(floor.above()));
+			player.setXRot(90);
+			try {
+				// Its east edge runs between the middle column and the next.
+				border.setCenter(floor.getX() + 1 - 500, floor.getZ());
+				border.setSize(1000);
+				level.setBlock(floor.west(), Blocks.STONE.defaultBlockState(), 2);
+				player.gameMode.destroyBlock(floor);
+				helper.assertTrue(level.getBlockState(floor.west()).isAir() && level.getBlockState(floor.south()).isAir(), "should mine inside");
+				helper.assertTrue(level.getBlockState(floor.east()).is(Blocks.STONE), "but not outside");
+
+				player.setItemInHand(InteractionHand.MAIN_HAND, newTool(ToolType.PICKAXE, "do:frost"));
+				level.setBlock(floor.west(), Blocks.WATER.defaultBlockState(), 2);
+				level.setBlock(floor.east(), Blocks.WATER.defaultBlockState(), 2);
+				player.jumpFromGround();
+				helper.assertTrue(level.getBlockState(floor.west()).is(Blocks.FROSTED_ICE), "should freeze inside");
+				helper.assertTrue(level.getBlockState(floor.east()).is(Blocks.WATER), "but not outside");
+
+				player.setItemInHand(InteractionHand.MAIN_HAND, newTool(ToolType.PICKAXE, "do:torch"));
+				level.setBlock(floor, Blocks.STONE.defaultBlockState(), 2);
+				level.setBlock(floor.east(), Blocks.AIR.defaultBlockState(), 2);
+				player.setPos(Vec3.atBottomCenterOf(floor.offset(-2, 1, 0)));
+				player.gameMode.useItemOn(player, level, player.getMainHandItem(), InteractionHand.MAIN_HAND,
+						new BlockHitResult(Vec3.atCenterOf(floor), Direction.EAST, floor, false));
+				helper.assertTrue(level.getBlockState(floor.east()).isAir(), "nothing goes outside from a block inside");
+				useOn(player, floor);
+				helper.assertTrue(level.getBlockState(floor.above()).is(Blocks.DIRT), "but it does on top");
+			} finally {
+				border.setCenter(x, z);
+				border.setSize(size);
+			}
 			clearFuzzArena(helper);
 			player.discard();
 		});

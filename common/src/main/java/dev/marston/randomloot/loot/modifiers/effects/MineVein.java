@@ -29,7 +29,7 @@ public class MineVein extends TraitAction {
 
 	private void checkAndBreak(BlockPos pos, Level level, int index, Block blockType, Set<BlockPos> tobreak,
 			Set<BlockPos> visited, float reach) {
-		if (index > reach) {
+		if (index > reach || tobreak.size() >= BreakBlocks.MAX_BLOCKS) {
 			return;
 		}
 

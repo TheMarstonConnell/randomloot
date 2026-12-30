@@ -51,7 +51,8 @@ public class BoneMeal extends TraitAction {
                     BlockState state = level.getBlockState(checkPos);
 
                     if (this.blocks.matches(state) && state.getBlock() instanceof BonemealableBlock bonemealable
-                            && bonemealable.isValidBonemealTarget(level, checkPos, state, BonemealSource.INTERACTION)) {
+                            && bonemealable.isValidBonemealTarget(level, checkPos, state, BonemealSource.INTERACTION)
+                            && level.mayInteract(event.holder(), checkPos)) {
                         bonemealableBlocks.add(checkPos);
                     }
                 }

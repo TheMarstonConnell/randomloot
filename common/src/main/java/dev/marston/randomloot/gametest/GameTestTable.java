@@ -131,6 +131,7 @@ public final class GameTestTable {
 			row("deeds_reach_gear", GameTestBodies::deedsReachGear),
 			row("traits_cheat_death", GameTestBodies::traitsCheatDeath),
 			row("traits_save_breaking_gear", GameTestBodies::traitsSaveBreakingGear),
+			row("effects_respect_protection", GameTestBodies::effectsRespectProtection),
 			row("traits_change_blocks", GameTestBodies::traitsChangeBlocks),
 			row("traits_know_each_other", GameTestBodies::traitsKnowEachOther),
 			row("damage_changes", GameTestBodies::damageChanges),

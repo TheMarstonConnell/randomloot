@@ -57,13 +57,7 @@ import java.util.function.Supplier;
  */
 public final class TraitEffectTypes {
 
-	/** Reads a type's own fields once, and returns what makes an instance for each trait. */
-	@FunctionalInterface
-	private interface Reader {
-		Supplier<? extends TraitEffect> read(JsonFields fields);
-	}
-
-	/** A {@link Reader} for an effect that can happen on any event. */
+	/** Reads an effect that can happen on any event. */
 	@FunctionalInterface
 	private interface ActionReader {
 		Supplier<? extends TraitEffect> read(JsonFields fields, Trigger trigger);
@@ -295,12 +289,16 @@ public final class TraitEffectTypes {
 		action("break_blocks", On.BLOCK_BREAK, Target.HOLDER, 0, (f, trigger) -> {
 			Shape shape = f.choice("shape", Shape.class);
 			LevelValue size = f.notNegative(sizeOf(shape), f.reach(sizeOf(shape), shape == Shape.AREA ? 1 : shape == Shape.TREE ? 32 : 5));
+			if (shape == Shape.AREA) {
+				size = f.atMost("radius", size, BreakBlocks.MAX_AREA);
+			}
+			LevelValue width = size;
 			LevelValue depth = shape == Shape.AREA ? f.notNegative("depth", f.reach("depth", 1)) : LevelValue.constant(1);
 			BlockMatch blocks = f.has("blocks") ? blocks(f, "blocks")
 					: shape == Shape.TREE ? new BlockMatch(tag("minecraft", "logs")) : null;
 			BlockMatch except = blocks(f, "except", List.of());
-			LevelValue max = atMost(f, "max", f.count("max", 64, 1), BreakBlocks.MAX_BLOCKS);
-			return () -> new BreakBlocks(trigger, shape, size, depth, blocks, except, max);
+			LevelValue max = f.atMost("max", f.count("max", 64, 1), BreakBlocks.MAX_BLOCKS);
+			return () -> new BreakBlocks(trigger, shape, width, depth, blocks, except, max);
 		});
 		action("block_experience", On.BLOCK_BREAK, Target.HOLDER, 0, (f, trigger) -> {
 			if (trigger.on().contains(On.HOLD)) {
@@ -317,7 +315,7 @@ public final class TraitEffectTypes {
 		});
 		action("fell_tree", On.BLOCK_BREAK, null, 0, (f, trigger) -> {
 			BlockMatch logs = blocks(f, "blocks", tag("minecraft", "logs"));
-			LevelValue max = atMost(f, "max", f.count("max", 64, 1), BreakBlocks.MAX_BLOCKS);
+			LevelValue max = f.atMost("max", f.count("max", 64, 1), BreakBlocks.MAX_BLOCKS);
 			return () -> new FellTree(trigger, logs, max);
 		});
 		action("find_loot", On.BLOCK_BREAK, null, 0, (f, trigger) -> {
@@ -326,7 +324,7 @@ public final class TraitEffectTypes {
 			return () -> new FindLoot(trigger, blocks, table);
 		});
 		crouching("mine_area", On.BLOCK_BREAK, 0, (f, trigger) -> {
-			LevelValue radius = JsonFields.capped(f.count("radius", 1, 1));
+			LevelValue radius = f.atMost("radius", f.count("radius", 1, 1), BreakBlocks.MAX_AREA);
 			BlockMatch blocks = f.has("blocks") ? blocks(f, "blocks") : null;
 			return () -> new MineArea(trigger, radius, blocks);
 		});
@@ -357,8 +355,8 @@ public final class TraitEffectTypes {
 			BlockMatch blocks = f.has("blocks") ? blocks(f, "blocks") : null;
 			BlockMatch except = blocks(f, "except", List.of());
 			Block into = f.decode("into", BLOCK);
-			LevelValue radius = f.notNegative("radius", f.reach("radius", 0));
-			LevelValue max = atMost(f, "max", f.count("max", 64, 1), BreakBlocks.MAX_BLOCKS);
+			LevelValue radius = f.atMost("radius", f.notNegative("radius", f.level("radius", 0)), BreakBlocks.MAX_AREA);
+			LevelValue max = f.atMost("max", f.count("max", 64, 1), BreakBlocks.MAX_BLOCKS);
 			return () -> new ChangeBlocks(trigger, blocks, except, into, radius, max);
 		});
 		action("teleport", On.USE, Target.HOLDER, 10, (f, trigger) -> {
@@ -372,7 +370,7 @@ public final class TraitEffectTypes {
 
 		// ---- while held or worn ----
 		TYPES.put("attribute", f -> {
-			for (String key : List.of("chance", "interval", "cooldown", "every")) {
+			for (String key : List.of("chance", "interval", "cooldown", "every", "block_type")) {
 				if (f.has(key)) {
 					throw new JsonParseException(f.at(key) + " does not work here: an attribute lasts as long as its when holds");
 				}
@@ -388,7 +386,7 @@ public final class TraitEffectTypes {
 		});
 		action("bone_meal", On.HOLD, Target.HOLDER, 0, (f, trigger) -> {
 			LevelValue seconds = f.level("seconds", 10);
-			LevelValue radius = JsonFields.capped(f.count("radius", 5, 1));
+			LevelValue radius = f.atMost("radius", f.count("radius", 5, 1), BreakBlocks.MAX_AREA);
 			BlockMatch blocks = blocks(f, "blocks", tag(RandomLoot.MODID, "naturalist_targets"));
 			return () -> new BoneMeal(trigger, seconds, radius, blocks);
 		});
@@ -399,7 +397,7 @@ public final class TraitEffectTypes {
 			return () -> new ExtendEffects(trigger, multiplier, max, kind);
 		});
 		action("freeze_water", On.HOLD, Target.HOLDER, 0, (f, trigger) -> {
-			LevelValue radius = f.reach("radius");
+			LevelValue radius = f.atMost("radius", f.notNegative("radius", f.level("radius")), BreakBlocks.MAX_AREA);
 			BlockMatch blocks = f.has("blocks") ? blocks(f, "blocks") : null;
 			Block into = f.decode("into", BLOCK, Blocks.FROSTED_ICE);
 			return () -> new FreezeWater(trigger, radius, blocks, into);
@@ -407,7 +405,7 @@ public final class TraitEffectTypes {
 		action("highlight_blocks", On.HOLD, Target.HOLDER, 0, (f, trigger) -> {
 			BlockMatch blocks = blocks(f, "blocks");
 			BlockMatch except = blocks(f, "except", List.of());
-			LevelValue radius = f.notNegative("radius", f.reach("radius", 10));
+			LevelValue radius = f.atMost("radius", f.notNegative("radius", f.level("radius", 10)), BreakBlocks.MAX_AREA);
 			LevelValue seconds = f.notNegative("seconds", f.level("seconds", 5));
 			return () -> new HighlightBlocks(trigger, blocks, except, radius, seconds);
 		});
@@ -447,12 +445,12 @@ public final class TraitEffectTypes {
 		});
 
 		// ---- always ----
-		constant("stat_boost", f -> {
+		TYPES.put("stat_boost", f -> {
 			LevelValue share = f.level("share");
 			if (share.isLive() && f.onArmor) {
 				throw new JsonParseException(f.at("share") + " can only follow something in the game on tools; use attribute for armor");
 			}
-			return () -> new StatBoost(share);
+			return declare(f, Set.of(On.HOLD), () -> new StatBoost(share), Conditions.NONE);
 		});
 		TYPES.put("unbreaking", f -> {
 			LevelValue chance = f.chance("chance");
@@ -485,14 +483,6 @@ public final class TraitEffectTypes {
 		EffectDeclaration effect = type.read(fields);
 		fields.finish();
 		return effect;
-	}
-
-	/** A type that no event sets off, so that it cannot have conditions. */
-	private static void constant(String name, Reader reader) {
-		TYPES.put(name, f -> {
-			Supplier<? extends TraitEffect> factory = reader.read(f);
-			return declare(f, Set.of(On.HOLD), factory, Conditions.NONE);
-		});
 	}
 
 	/** An action on a hit that hurts somebody else more. */
@@ -566,7 +556,7 @@ public final class TraitEffectTypes {
 				JsonFields effect = f.effect(json, "effects[" + effects.size() + "]");
 				effect.group = trigger.on();
 				if (one) {
-					weights[effects.size()] = atMost(effect, "weight", effect.count("weight", 1, 0), MAX_WEIGHT);
+					weights[effects.size()] = effect.atMost("weight", effect.count("weight", 1, 0), MAX_WEIGHT);
 				}
 				String type = effect.string("type");
 				if (TYPES.containsKey(ModifierRegistry.tagOf(type)) && !ACTIONS.contains(ModifierRegistry.tagOf(type))) {
@@ -597,16 +587,6 @@ public final class TraitEffectTypes {
 
 	static String namesOf(Set<On> events) {
 		return String.join(", ", events.stream().map(event -> event.name().toLowerCase(Locale.ROOT)).sorted().toList());
-	}
-
-	/** Refuses {@code value}, read from {@code key}, if it is above {@code max} at any level. One that follows the game stops there. */
-	private static LevelValue atMost(JsonFields f, String key, LevelValue value, int max) {
-		for (int step = 0; !value.isLive() && step <= f.steps; step++) {
-			if (value.at(step) > max) {
-				throw new JsonParseException(f.at(key) + " should be at most " + max + ", not " + value.at(step));
-			}
-		}
-		return value.isLive() ? value.within(0, max) : value;
 	}
 
 	/** The {@code speed} of a bonus, which holds all the time and so has no place in a group. */

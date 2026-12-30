@@ -160,18 +160,38 @@ final class JsonFields {
 		}
 	}
 
-	/** A number of blocks. One that follows the game is kept from reaching too far. */
+	/** A number of blocks, at most {@link #MAX_REACH} either way. */
 	LevelValue reach(String key) {
-		return capped(level(key));
+		return capped(key, level(key));
 	}
 
 	LevelValue reach(String key, float fallback) {
-		return capped(level(key, fallback));
+		return capped(key, level(key, fallback));
 	}
 
-	/** {@code value} as a distance: one that follows the game stays in reach. */
-	static LevelValue capped(LevelValue value) {
-		return value.isLive() ? value.within(-MAX_REACH, MAX_REACH) : value;
+	private LevelValue capped(String key, LevelValue value) {
+		if (value.isLive()) {
+			return value.within(-MAX_REACH, MAX_REACH);
+		}
+		for (int step = 0; step <= this.steps; step++) {
+			if (value.at(step) < -MAX_REACH) {
+				throw new JsonParseException(at(key) + " should be at least -" + MAX_REACH + ", not " + value.at(step));
+			}
+		}
+		return atMost(key, value, MAX_REACH);
+	}
+
+	/** Refuses {@code value}, read from {@code key}, if it is above {@code max} at any level. One that follows the game stops there. */
+	LevelValue atMost(String key, LevelValue value, int max) {
+		if (value.isLive()) {
+			return value.within(-max, max);
+		}
+		for (int step = 0; step <= this.steps; step++) {
+			if (value.at(step) > max) {
+				throw new JsonParseException(at(key) + " should be at most " + max + ", not " + value.at(step));
+			}
+		}
+		return value;
 	}
 
 	/** The tag of another trait. It may come from a pack that is not there. */

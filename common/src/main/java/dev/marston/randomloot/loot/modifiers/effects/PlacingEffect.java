@@ -52,7 +52,7 @@ public abstract class PlacingEffect extends TraitAction {
 		BlockPlaceContext ctx = new BlockPlaceContext(useCtx);
 		BlockPos blockpos = ctx.getClickedPos();
 		Level level = ctx.getLevel();
-		BlockState blockstate = ctx.canPlace() ? stateFor.apply(ctx) : null;
+		BlockState blockstate = ctx.canPlace() && level.mayInteract(ctx.getPlayer(), blockpos) ? stateFor.apply(ctx) : null;
 		if (blockstate == null || !level.setBlock(blockpos, blockstate, 11)) {
 			return InteractionResult.FAIL;
 		}

@@ -47,6 +47,9 @@ public class LightFire extends PlacingEffect {
 		}
 
 		BlockPos firePos = blockpos.relative(ctx.getClickedFace());
+		if (!level.mayInteract(player, firePos)) {
+			return InteractionResult.FAIL;
+		}
 		if (this.fire == null ? !BaseFireBlock.canBePlacedAt(level, firePos, ctx.getHorizontalDirection())
 				: !level.getBlockState(firePos).isAir() || !this.fire.defaultBlockState().canSurvive(level, firePos)) {
 			return InteractionResult.FAIL;

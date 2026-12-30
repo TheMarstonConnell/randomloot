@@ -189,12 +189,7 @@ final class LiveValue implements LevelValue {
 
 	private static ToDoubleFunction<Moment> nearby(JsonFields f, Source kind, Class<? extends LivingEntity> type) {
 		f.refuseLive("radius");
-		LevelValue reach = f.count("radius", 8, 1);
-		for (int step = 0; step <= f.steps; step++) {
-			if (reach.at(step) > JsonFields.MAX_REACH) {
-				throw new JsonParseException(f.at("radius") + " should be at most " + JsonFields.MAX_REACH + ", not " + reach.at(step));
-			}
-		}
+		LevelValue reach = f.atMost("radius", f.count("radius", 8, 1), JsonFields.MAX_REACH);
 		return m -> {
 			int radius = Math.round(reach.at(m));
 			// The counts are the server's.
