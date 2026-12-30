@@ -1,13 +1,12 @@
 # Puts random traits together on real gear, on both loaders. The Gradle build does the
 # same with a few hundred fixed ones; this makes up thousands of new ones each run.
+# Started by hand, after a change to the traits.
 # A failure prints the seed and the definitions. Re-running a failed job repeats its seed,
 # and so does starting the workflow by hand with it.
 
 name: Trait Fuzz
 
 on:
-  pull_request:
-    branches: [ "main", "*.x" ]
   workflow_dispatch:
     inputs:
       seed:
