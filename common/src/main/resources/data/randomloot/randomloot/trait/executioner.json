@@ -1,7 +1,7 @@
 {
   "name": "Executioner",
   "color": "dark_red",
-  "description": "Instantly kills mobs below {below:percent}% health",
+  "description": "Instantly kills mobs below {when_at_most:percent}% health",
   "fits": [
     "#weapons"
   ],
@@ -14,9 +14,13 @@
   "effects": [
     {
       "type": "execute",
-      "below": {
-        "base": 0.2,
-        "per_level": 0.05
+      "on": "hit",
+      "when": {
+        "from": "target_health_share",
+        "at_most": {
+          "base": 0.2,
+          "per_level": 0.05
+        }
       }
     }
   ]

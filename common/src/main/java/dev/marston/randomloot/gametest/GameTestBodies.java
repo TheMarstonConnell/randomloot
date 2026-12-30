@@ -2454,7 +2454,7 @@ public final class GameTestBodies {
 	}
 
 	/**
-	 * Effects of one trait do not get in each other's way: both first strikes pay out, and
+	 * Effects of one trait do not get in each other's way: both bonuses for full health pay out, and
 	 * the kill that Combo's bonus damage makes is still counted after Combo saves its timer.
 	 */
 	public static void effectsShareATrait(GameTestHelper helper) {
@@ -2463,7 +2463,8 @@ public final class GameTestBodies {
 				  "effects": [{ "type": "combo", "share": 100, "seconds": 5 }, { "type": "most_killed_bonus", "share": 0 }] }
 				""", "mix/randomloot/trait/twice.json", """
 				{ "name": "Twice", "description": "x", "fits": ["#weapons"],
-				  "effects": [{ "type": "first_strike", "share": 0.5 }, { "type": "first_strike", "share": 0.5 }] }
+				  "effects": [{ "type": "bonus_damage", "on": "hit", "when": { "target": "full_health" }, "share": 0.5 },
+				              { "type": "bonus_damage", "on": "hit", "when": { "target": "full_health" }, "share": 0.5 }] }
 				"""), () -> {
 			ItemStack sword = newTool(ToolType.SWORD, "mix:twice");
 			LootUtils.setStats(sword, 4.0f);
@@ -2523,7 +2524,7 @@ public final class GameTestBodies {
 				  "effects": [{ "type": "self_repair", "on": "hit", "points": 10, "cooldown": 60 }] }
 				""", "any/randomloot/trait/cull.json", """
 				{ "name": "Cull", "description": "x", "fits": ["#weapons"],
-				  "effects": [{ "type": "execute", "target": "nearby_entities", "radius": 4, "below": 1,
+				  "effects": [{ "type": "execute", "on": "hit", "target": "nearby_entities", "radius": 4,
 				                "nearby_type": "minecraft:zombie", "cost": 7 }] }
 				""", "any/randomloot/trait/storm.json", """
 				{ "name": "Storm", "description": "x", "fits": ["#weapons"],
@@ -2585,7 +2586,8 @@ public final class GameTestBodies {
 				  "effects": [{ "type": "fell_tree", "max": 8, "when": "always", "cooldown": 60 }] }
 				""", "cool/randomloot/trait/strike.json", """
 				{ "name": "Strike", "description": "x", "fits": ["sword"],
-				  "effects": [{ "type": "first_strike", "share": 0.5, "cooldown": 60 }] }
+				  "effects": [{ "type": "bonus_damage", "on": "hit", "when": { "target": "full_health" }, "share": 0.5,
+				                "cooldown": 60 }] }
 				""", "cool/randomloot/trait/dud.json", """
 				{ "name": "Dud", "description": "x", "fits": ["sword"],
 				  "effects": [{ "type": "bonus_damage", "on": "hit", "amount": 0, "cost": 5 }] }
@@ -3992,6 +3994,32 @@ public final class GameTestBodies {
 					"one roll of " + path + " should inject " + expected + " case and " + expected
 							+ " template, got " + cases + " and " + templates);
 		}
+	}
+
+	/** {@code when} can ask about the target, and a critical hit knows what the target's health was before it too. */
+	public static void whenAsksAboutTheTarget(GameTestHelper helper) {
+		withPack(helper, writePack("who/randomloot/trait/opener.json", """
+				{ "name": "Opener", "description": "x", "fits": ["sword"],
+				  "effects": [{ "type": "count", "on": "critical_hit", "counter": "fresh", "when": { "target": "full_health" } },
+				              { "type": "count", "on": "hit", "counter": "burning", "when": { "target": "on_fire" } },
+				              { "type": "count", "on": "hit", "counter": "healthy", "when": { "holder": "full_health" } }] }
+				"""), () -> {
+			ItemStack sword = newTool(ToolType.SWORD, "who:opener");
+			ServerPlayer player = survivalPlayerHolding(helper, sword);
+			LivingEntity golem = helper.spawn(EntityTypes.IRON_GOLEM, new BlockPos(1, 2, 1));
+			for (int i = 0; i < 2; i++) {
+				golem.damageCooldownTime = 0;
+				TraitDispatch.criticalHit(player, golem);
+				helper.hurt(golem, golem.damageSources().playerAttack(player), 1.0f);
+				TraitDispatch.hit(sword, golem, player);
+				golem.setRemainingFireTicks(100);
+				player.setHealth(5);
+			}
+			String saved = GearTags.read(sword, Modifier.MODTAG).getCompoundOrEmpty("who:opener").toString();
+			helper.assertTrue(Stream.of("fresh", "burning", "healthy").allMatch(counter -> saved.matches(".*" + counter + "[^a-z]*1\\D.*")),
+					"each should count one of the two hits: " + saved);
+		});
+		helper.succeed();
 	}
 
 	/**

@@ -150,27 +150,14 @@ final class HitEffects {
 				return dealBonusDamage(event, subject, weaponDamage(event) * Math.min(nearby * fx.at(perMob), fx.at(max)));
 			};
 		});
-		bonus("execute", (f, trigger) -> {
-			LevelValue below = f.level("below");
-			return fx -> fx.act = (event, subject) -> {
-				if (subject.getHealth() / subject.getMaxHealth() > fx.at(below)) {
-					return false;
-				}
-				dealBonusDamage(event, subject, Float.MAX_VALUE);
-				ModCriteria.traitUsed(event.holder(), fx.trait);
-				event.serverLevel().sendParticles(ParticleTypes.CRIT, subject.getX(), subject.getY() + subject.getBbHeight() / 2,
-						subject.getZ(), 20, 0.5, 0.5, 0.5, 0.1);
-				event.level().playSound(null, subject.getX(), subject.getY(), subject.getZ(), SoundEvents.PLAYER_ATTACK_CRIT,
-						SoundSource.PLAYERS, 1.0f, 0.5f);
-				return true;
-			};
-		});
-		bonus("first_strike", (f, trigger) -> {
-			LevelValue share = f.level("share");
-			// A hit has landed already, so its event says what the target had before.
-			return fx -> fx.act = (event, subject) -> (event.on() == On.HIT ? event.before() > 0
-					: subject.getHealth() >= subject.getMaxHealth())
-					&& dealBonusDamage(event, subject, weaponDamage(event) * fx.at(share));
+		bonus("execute", (f, trigger) -> fx -> fx.act = (event, subject) -> {
+			dealBonusDamage(event, subject, Float.MAX_VALUE);
+			ModCriteria.traitUsed(event.holder(), fx.trait);
+			event.serverLevel().sendParticles(ParticleTypes.CRIT, subject.getX(), subject.getY() + subject.getBbHeight() / 2,
+					subject.getZ(), 20, 0.5, 0.5, 0.5, 0.1);
+			event.level().playSound(null, subject.getX(), subject.getY(), subject.getZ(), SoundEvents.PLAYER_ATTACK_CRIT,
+					SoundSource.PLAYERS, 1.0f, 0.5f);
+			return true;
 		});
 		bonus("low_health_bonus", (f, trigger) -> {
 			LevelValue scale = f.level("scale");

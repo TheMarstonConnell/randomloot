@@ -258,6 +258,9 @@ class TraitDefinitionTest {
 		assertProblem("have a target", FROSTBITE.replace("\"on\": \"hit\"", "\"on\": \"hold\", \"target\": \"target\""));
 		assertProblem("effects[0].chance should be from 0 to 1", FROSTBITE.replace("[0.25, 0.5]", "25"));
 		assertProblem("effects[0].chance should be from 0 to 1", FROSTBITE.replace("[0.25, 0.5]", "-0.00005"));
+		assertProblem("effects[0].when.target", FROSTBITE.replace("\"on\": \"hit\"",
+				"\"on\": \"jump\", \"target\": \"holder\", \"when\": { \"target\": \"on_fire\" }"));
+		assertProblem("first_of_set", FROSTBITE.replace("\"on\": \"hit\"", "\"on\": \"hit\", \"when\": { \"target\": \"first_of_set\" }"));
 		// It would be ignored.
 		assertProblem("effects[0].when", """
 				{ "name": "Quick", "description": "x", "fits": ["pickaxe"],

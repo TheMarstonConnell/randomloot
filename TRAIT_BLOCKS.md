@@ -177,6 +177,7 @@ Add any of these to an effect. All of them have to hold. `stat_boost` takes none
 | `standing` | You do not crouch. |
 | `sprinting` | You sprint. |
 | `airborne` | You are in the air. |
+| `full_health` | Your health is full. |
 | `on_fire` | You are on fire. |
 | `in_water` | You are in water. |
 | `underwater` | Your head is under water. |
@@ -198,6 +199,8 @@ Add any of these to an effect. All of them have to hold. `stat_boost` takes none
 | `{ "all_of": ["crouching", "in_rain"] }` | All of the list hold. |
 | `{ "has_trait": "veiny" }` | The same gear also has that trait. |
 | `{ "chance": 0.5 }` | A roll succeeds. |
+| `{ "target": "full_health" }` | The target is in that state, any of the ones above but `first_of_set`. For a hit, `full_health` is from before it landed. |
+| `{ "holder": "full_health" }` | You are in that state. The same as writing just the state. |
 | `{ "target_type": "minecraft:zombie" }` | The mob is of that kind. |
 | `{ "block_type": "minecraft:stone" }` | The block is of that kind. |
 | `{ "biome": "#minecraft:is_ocean" }` | You are in one of these biomes. |
@@ -285,7 +288,7 @@ Only a few are tied to something: `change_damage` and `reduce_damage` to `hit` a
 
 ### Damage
 
-**`bonus_damage`**: Deals extra damage: a share of the weapon's damage, a fixed amount, or both. See it in [Critical](common/src/main/resources/data/randomloot/randomloot/trait/critical.json), [Fragile](common/src/main/resources/data/randomloot/randomloot/trait/fragile.json), [Munchies](common/src/main/resources/data/randomloot/randomloot/trait/munchies.json), [Overgrown](common/src/main/resources/data/randomloot/randomloot/trait/overgrown.json).
+**`bonus_damage`**: Deals extra damage: a share of the weapon's damage, a fixed amount, or both. See it in [Critical](common/src/main/resources/data/randomloot/randomloot/trait/critical.json), [Early Bird](common/src/main/resources/data/randomloot/randomloot/trait/early_bird.json), [Fragile](common/src/main/resources/data/randomloot/randomloot/trait/fragile.json), [Munchies](common/src/main/resources/data/randomloot/randomloot/trait/munchies.json), [Overgrown](common/src/main/resources/data/randomloot/randomloot/trait/overgrown.json).
 
 ```json
 { "type": "bonus_damage", "on": "hit", "share": 0.25 }
@@ -307,12 +310,6 @@ Only a few are tied to something: `change_damage` and `reduce_damage` to `hit` a
 
 ```json
 { "type": "crowd_bonus", "per_mob": 0.05, "max": 0.5 }
-```
-
-**`first_strike`**: More damage to targets at full health. See it in [Early Bird](common/src/main/resources/data/randomloot/randomloot/trait/early_bird.json).
-
-```json
-{ "type": "first_strike", "share": 0.5 }
 ```
 
 **`low_health_bonus`**: More damage the lower your health is. See it in [Bezerk](common/src/main/resources/data/randomloot/randomloot/trait/bezerk.json).
@@ -339,10 +336,10 @@ Only a few are tied to something: `change_damage` and `reduce_damage` to `hit` a
 { "type": "wear_bonus", "damage": 0.5, "speed": 0.5 }
 ```
 
-**`execute`**: Kills a target that is low on health. See it in [Executioner](common/src/main/resources/data/randomloot/randomloot/trait/executioner.json).
+**`execute`**: Kills the target. Say below what health with `when`. See it in [Executioner](common/src/main/resources/data/randomloot/randomloot/trait/executioner.json).
 
 ```json
-{ "type": "execute", "on": "hit", "below": 0.1 }
+{ "type": "execute", "on": "hit", "when": { "from": "target_health_share", "at_most": 0.1 } }
 ```
 
 ### Protection

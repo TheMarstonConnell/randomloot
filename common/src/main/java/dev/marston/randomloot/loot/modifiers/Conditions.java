@@ -37,6 +37,7 @@ final class Conditions {
 		STANDING(holder -> !holder.isCrouching()),
 		SPRINTING(LivingEntity::isSprinting),
 		AIRBORNE(holder -> !holder.onGround()),
+		FULL_HEALTH(entity -> entity.getHealth() >= entity.getMaxHealth()),
 		ON_FIRE(LivingEntity::isOnFire),
 		IN_WATER(LivingEntity::isInWater),
 		UNDERWATER(LivingEntity::isUnderWater),
@@ -59,6 +60,13 @@ final class Conditions {
 		@Override
 		public boolean holds(Moment moment) {
 			return this.state == null ? TraitSets.isFirst(moment) : this.state.test(moment.event().holder());
+		}
+
+		/** Whether it holds for the other entity of the event. */
+		boolean holdsForTarget(TraitEvent event) {
+			// A hit has landed already, so its event says what the target had before.
+			return event.other() != null && (this == FULL_HEALTH && Set.of(On.HIT, On.KILL, On.CRITICAL_HIT).contains(event.on())
+					? event.before() > 0 : this.state.test(event.other()));
 		}
 	}
 

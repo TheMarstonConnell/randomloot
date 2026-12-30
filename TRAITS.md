@@ -286,7 +286,7 @@ Every effect takes these, except `stat_boost`. `unbreaking` takes only `when`, a
 | `cooldown` ↑ | Seconds before the effect can happen again for the same player, on any of their gear. It starts when the effect does something (for `pull_drops` and `smelt_drops`, every time, so add a `block_type`), and a restart or `/reload` clears it. |
 | `interval` ↑ | With `hold`: seconds between runs. |
 | `every` ↑ | Only every so many times that all the other conditions hold: `10` is every 10th hit. Counted on the gear. Not with `hold`. |
-| `when` | A state, a [question](#asking-more-with-when), or a list that must all hold. The states are `always`, `crouching`, `standing` (not crouching), `sprinting`, `airborne`, `on_fire`, `in_water`, `underwater`, `in_rain`, `day`, `night`, `clear`, `raining`, `thundering` and [`first_of_set`](#sets-of-gear). |
+| `when` | A state, a [question](#asking-more-with-when), or a list that must all hold. The states are `always`, `crouching`, `standing` (not crouching), `sprinting`, `airborne`, `full_health`, `on_fire`, `in_water`, `underwater`, `in_rain`, `day`, `night`, `clear`, `raining`, `thundering` and [`first_of_set`](#sets-of-gear). |
 | `target_type` | With an event that has a `target`: only when the other entity is one of these ids or `#tags`. |
 | `block_type` | Only for these block ids or `#tags`: the block broken or clicked, and for other events the one the holder stands on. |
 | `requirements` | Any vanilla [loot condition](https://minecraft.wiki/w/Predicate). `this` is the holder and `target_entity` is the other entity. |
@@ -316,6 +316,8 @@ Wherever `when` takes a state, it also takes an object with one of these:
 | `{ "biome": "#minecraft:is_ocean" }` | The holder is in one of these biome ids or `#tags`. |
 | `{ "dimension": "minecraft:the_nether" }` | The holder is in one of these dimensions. |
 | `{ "item_type": "minecraft:cod" }` | With `eat`, `pickup`, `fish` and `trade`: the item is one of these ids or `#tags`. Of several caught at once, the first. |
+| `{ "target": "full_health" }` | With an event that has a `target`: the other entity is in one of the states above, except `first_of_set`. After a hit, `full_health` is about before it landed. |
+| `{ "holder": "full_health" }` | The holder is. The same as the state by itself. |
 | `{ "target_type": … }`, `{ "block_type": … }`, `{ "requirements": … }` | The condition of that name holds. |
 
 This one needs the holder to be sneaking or below half health, and not in water:
@@ -326,6 +328,18 @@ This one needs the holder to be sneaking or below half health, and not in water:
   { "not": "in_water" }
 ]
 ```
+
+This one kills a target with a fifth of its health left, and a little more each level. A description can show the number as `{when_at_most:percent}`, or as `{when_0_at_most:percent}` if it is the first of a list:
+
+```json
+{
+  "type": "execute",
+  "on": "hit",
+  "when": { "from": "target_health_share", "at_most": { "base": 0.2, "per_level": 0.05 } }
+}
+```
+
+With a nearby `target`, `when` still asks about the one the event is about, not about each one nearby.
 
 #### Sets of gear
 
@@ -370,10 +384,9 @@ These work with any `on`, except where it says so. One with a usual event needs 
 | `throw_fireball` | Throws a fireball where the holder looks, or at the target. | `power` ↑ (1, at most 64), `cost` ↑ (20) | `use` |
 | **Damage to anyone but the holder** | | | |
 | `bonus_damage` | Deals extra damage. | `share` ↑ of the weapon's damage, `amount` ↑, or both | |
-| `execute` | Kills whoever is below a share of their health. | `below` ↑ | `hit` |
+| `execute` | Kills the target. Say below what health with [`when`](#asking-more-with-when). | | `hit` |
 | `combo` | Bonus damage when it happens in quick succession. | `share` ↑, `seconds` ↑ (2) | `hit` |
 | `crowd_bonus` | Bonus damage for each nearby mob of the same kind. | `per_mob` ↑, `max` ↑ (0.5), `radius` ↑ (10) | `hit` |
-| `first_strike` | Bonus damage at full health. | `share` ↑ | `hit` |
 | `low_health_bonus` | Bonus damage as the holder's health drops. | `scale` ↑ | `hit` |
 | `most_killed_bonus` | Bonus damage to the kind of mob the weapon has killed most. A kill only counts when the conditions hold. `on` has to include `kill`. | `share` ↑ | `hit`, `kill` |
 | `owner_bonus` | Damage and mining speed for the gear's first owner. `on` and the conditions only affect the damage. | `damage` ↑ (0), `speed` ↑ (0) | `hit` |

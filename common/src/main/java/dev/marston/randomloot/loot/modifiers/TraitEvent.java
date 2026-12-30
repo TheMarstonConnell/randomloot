@@ -128,9 +128,10 @@ public record TraitEvent(On on, ItemStack gear, Level level, LivingEntity holder
 	}
 
 	/** Something the holder did to an item, somebody else, or both. */
-	static TraitEvent deed(On on, ItemStack gear, LivingEntity holder, @Nullable LivingEntity other, @Nullable ItemStack item, float amount) {
+	static TraitEvent deed(On on, ItemStack gear, LivingEntity holder, @Nullable LivingEntity other, @Nullable ItemStack item, float amount,
+			boolean unhurt) {
 		return new TraitEvent(on, gear, holder.level(), holder, other, holder.position(), null, null, null, amount, item,
-				null, 0, null);
+				null, unhurt ? 1 : 0, null);
 	}
 
 	static TraitEvent custom(ItemStack gear, LivingEntity holder, Identifier name, float amount) {
@@ -144,7 +145,8 @@ public record TraitEvent(On on, ItemStack gear, Level level, LivingEntity holder
 	}
 
 	public static TraitEvent kill(ItemStack weapon, LivingEntity victim, LivingEntity killer) {
-		return new TraitEvent(On.KILL, weapon, victim.level(), killer, victim, victim.position(), null, null, null, 0);
+		return new TraitEvent(On.KILL, weapon, victim.level(), killer, victim, victim.position(), null, null, null, 0,
+				null, null, TraitDispatch.wasUnhurt(victim) ? 1 : 0, null);
 	}
 
 	public static TraitEvent blockBreak(ItemStack tool, BlockState broken, BlockPos pos, LivingEntity breaker) {

@@ -62,7 +62,7 @@ public final class TraitFuzz {
 			"#minecraft:skeletons");
 	private static final List<String> SOUNDS = List.of("minecraft:block.anvil.land", "minecraft:entity.cow.ambient");
 	private static final List<String> STATES = List.of("always", "crouching", "standing", "sprinting", "airborne",
-			"on_fire", "in_water", "underwater", "in_rain", "day", "night", "clear", "raining",
+			"full_health", "on_fire", "in_water", "underwater", "in_rain", "day", "night", "clear", "raining",
 			"thundering", "first_of_set");
 	private static final List<String> TRAITS = List.of("veiny", "randomloot:critical", "fuzz:t1", "fuzz:nobody");
 	private static final List<String> ITEMS = List.of("minecraft:coal", "minecraft:leather", "#minecraft:logs");
@@ -101,7 +101,7 @@ public final class TraitFuzz {
 		action("summon", e -> e.pick("entity", "minecraft:cow", "minecraft:zombie", "minecraft:lightning_bolt",
 				"minecraft:experience_orb"));
 		action("run_function", e -> e.pick("function", "fuzz:missing"));
-		TYPES.put("execute", new Type(ANY, Kind.ACTION_ON_OTHERS, Set.of(), e -> e.level("below", 0, 1)));
+		TYPES.put("execute", new Type(ANY, Kind.ACTION_ON_OTHERS, Set.of(), e -> { }));
 		action("slam", e -> { });
 		TYPES.put("block_experience", new Type(EnumSet.complementOf(EnumSet.of(On.HOLD)), Kind.ACTION,
 				Set.of("count", "points"),
@@ -155,7 +155,6 @@ public final class TraitFuzz {
 		others("combo", Set.of("charged", "points"), e -> e.level("share", 0, 2).maybe(() -> e.level("seconds", 1, 3)).paced());
 		others("crowd_bonus", Set.of(), e -> e.level("per_mob", 0, 1).maybe(() -> e.level("max", 0, 2))
 				.maybe(() -> e.level("radius", 0, 5)));
-		others("first_strike", Set.of(), e -> e.level("share", 0, 2));
 		others("low_health_bonus", Set.of(), e -> e.level("scale", 0, 2));
 		TYPES.put("most_killed_bonus", new Type(WITH_TARGET, Kind.ACTION_ON_TARGET, Set.of("killCounts"),
 				e -> e.level("share", 0, 2)));
@@ -395,7 +394,16 @@ public final class TraitFuzz {
 				source(made);
 				made.addProperty(List.of("at_least", "at_most", "above", "below").get(this.random.nextInt(4)), between(0, 20));
 			}
-			case 4 -> made.addProperty("has_trait", TRAITS.get(this.random.nextInt(TRAITS.size())));
+			case 4 -> {
+				// All but the last, first_of_set, can be about the target.
+				if (WITH_TARGET.containsAll(this.on) && this.random.nextBoolean()) {
+					made.addProperty("target", STATES.get(this.random.nextInt(STATES.size() - 1)));
+				} else if (this.random.nextInt(4) == 0) {
+					made.addProperty("holder", STATES.get(this.random.nextInt(STATES.size())));
+				} else {
+					made.addProperty("has_trait", TRAITS.get(this.random.nextInt(TRAITS.size())));
+				}
+			}
 			case 5 -> made.addProperty("biome", this.random.nextBoolean() ? "minecraft:plains" : "#minecraft:is_ocean");
 			case 6 -> {
 				if (WITH_ITEM.containsAll(this.on)) {

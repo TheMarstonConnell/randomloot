@@ -57,7 +57,7 @@ public final class TraitDispatch {
 		answer(event);
 		if (critical.refersTo(target)) {
 			critical.clear();
-			tell(attacker, gear -> TraitEvent.deed(On.CRITICAL_HIT, gear, attacker, target, null, event.amount()));
+			tell(attacker, gear -> TraitEvent.deed(On.CRITICAL_HIT, gear, attacker, target, null, event.amount(), event.before() > 0));
 		}
 		spendDurability(weapon, 1, attacker, EquipmentSlot.MAINHAND);
 	}
@@ -126,7 +126,7 @@ public final class TraitDispatch {
 	/** Who had full health when they last took damage. Weak, so it forgets whoever is gone. */
 	private static final Set<LivingEntity> UNHURT = Collections.newSetFromMap(new WeakHashMap<>());
 
-	/** A living entity is about to take damage, from whatever. First Strike has to ask after the hit has landed. */
+	/** A living entity is about to take damage, from whatever. Traits ask after the hit has landed. */
 	public static void beforeDamage(LivingEntity victim) {
 		if (victim.getHealth() >= victim.getMaxHealth()) {
 			UNHURT.add(victim);
@@ -135,7 +135,7 @@ public final class TraitDispatch {
 		}
 	}
 
-	static boolean wasUnhurt(LivingEntity victim) {
+	static boolean wasUnhurt(@Nullable LivingEntity victim) {
 		return UNHURT.contains(victim);
 	}
 
@@ -245,7 +245,8 @@ public final class TraitDispatch {
 	/** The holder did something to an item, somebody else, or both. */
 	public static void deed(LivingEntity holder, On on, @Nullable LivingEntity other, @Nullable ItemStack item, float amount) {
 		if (!holder.level().isClientSide()) {
-			tell(holder, gear -> TraitEvent.deed(on, gear, holder, other, item, amount));
+			boolean unhurt = wasUnhurt(other);
+			tell(holder, gear -> TraitEvent.deed(on, gear, holder, other, item, amount, unhurt));
 		}
 	}
 

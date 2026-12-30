@@ -33,7 +33,7 @@ interface Check {
 
 	/** The objects {@code when} takes, by the field that tells them apart. */
 	Set<String> KINDS = Set.of("not", "any_of", "all_of", "from", "chance", "target_type", "block_type", "requirements", "has_trait",
-			"biome", "dimension", "item_type");
+			"biome", "dimension", "item_type", "holder", "target");
 
 	/** Reads {@code key}: one check, or a list that must all hold. */
 	static List<Check> readAll(JsonFields f, String key, Set<On> on) {
@@ -65,6 +65,8 @@ interface Check {
 		}
 		Check check = read(f, kinds.getFirst(), on);
 		f.finish();
+		// So that a description can show them: {when_below}, or {when_0_below} in a list.
+		f.numbers.forEach((name, number) -> owner.numbers.put(key.replace("[", "_").replace("]", "") + "_" + name, number));
 		return check;
 	}
 
@@ -86,6 +88,17 @@ interface Check {
 		case "has_trait" -> {
 			String trait = f.trait("has_trait");
 			return m -> TraitSets.has(m.event().gear(), trait);
+		}
+		case "holder" -> {
+			return f.choice("holder", Conditions.When.class, null);
+		}
+		case "target" -> {
+			TraitEffectTypes.needsTarget(f, "target", on);
+			Conditions.When state = f.choice("target", Conditions.When.class, null);
+			if (state == Conditions.When.FIRST_OF_SET) {
+				throw new JsonParseException(f.at("target") + " cannot be first_of_set, which is about the holder's gear");
+			}
+			return m -> state.holdsForTarget(m.event());
 		}
 		case "target_type" -> {
 			TraitEffectTypes.needsTarget(f, "target_type", on);

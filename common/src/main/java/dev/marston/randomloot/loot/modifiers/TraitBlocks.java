@@ -52,12 +52,12 @@ public final class TraitBlocks {
 				"'on': 'hurt', 'multiply': 0.5, 'chance': 0.2");
 		effect("combo", "More damage for attacks in quick succession.", "'share': 0.1, 'seconds': 2");
 		effect("crowd_bonus", "More damage for each nearby mob of the same kind.", "'per_mob': 0.05, 'max': 0.5");
-		effect("first_strike", "More damage to targets at full health.", "'share': 0.5");
 		effect("low_health_bonus", "More damage the lower your health is.", "'scale': 0.5");
 		effect("most_killed_bonus", "More damage to the kind of mob the weapon has killed most.", "'share': 0.2");
 		effect("owner_bonus", "More damage and mining speed for the gear's first owner.", "'damage': 0.2, 'speed': 0.2");
 		effect("wear_bonus", "More damage and mining speed as the gear wears down.", "'damage': 0.5, 'speed': 0.5");
-		effect("execute", "Kills a target that is low on health.", "'on': 'hit', 'below': 0.1");
+		effect("execute", "Kills the target. Say below what health with `when`.",
+				"'on': 'hit', 'when': { 'from': 'target_health_share', 'at_most': 0.1 }");
 
 		section("Protection");
 		effect("reduce_damage", "Takes a share off the damage you take, and can be limited to one kind of damage. With `hit`, off what you deal.",
@@ -359,6 +359,7 @@ public final class TraitBlocks {
 				Map.entry("standing", "You do not crouch."),
 				Map.entry("sprinting", "You sprint."),
 				Map.entry("airborne", "You are in the air."),
+				Map.entry("full_health", "Your health is full."),
 				Map.entry("on_fire", "You are on fire."),
 				Map.entry("in_water", "You are in water."),
 				Map.entry("underwater", "Your head is under water."),
@@ -381,6 +382,8 @@ public final class TraitBlocks {
 		questions.put("all_of", new String[] { "{ \"all_of\": [\"crouching\", \"in_rain\"] }", "All of the list hold." });
 		questions.put("has_trait", new String[] { "{ \"has_trait\": \"veiny\" }", "The same gear also has that trait." });
 		questions.put("chance", new String[] { "{ \"chance\": 0.5 }", "A roll succeeds." });
+		questions.put("target", new String[] { "{ \"target\": \"full_health\" }", "The target is in that state, any of the ones above but `first_of_set`. For a hit, `full_health` is from before it landed." });
+		questions.put("holder", new String[] { "{ \"holder\": \"full_health\" }", "You are in that state. The same as writing just the state." });
 		questions.put("target_type", new String[] { "{ \"target_type\": \"minecraft:zombie\" }", "The mob is of that kind." });
 		questions.put("block_type", new String[] { "{ \"block_type\": \"minecraft:stone\" }", "The block is of that kind." });
 		questions.put("biome", new String[] { "{ \"biome\": \"#minecraft:is_ocean\" }", "You are in one of these biomes." });
