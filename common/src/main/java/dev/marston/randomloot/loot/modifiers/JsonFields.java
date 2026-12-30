@@ -162,37 +162,37 @@ final class JsonFields {
 
 	/** A number of blocks, at most {@link #MAX_REACH} either way. */
 	LevelValue reach(String key) {
-		return capped(key, level(key));
+		return atMost(key, level(key), MAX_REACH);
 	}
 
 	LevelValue reach(String key, float fallback) {
-		return capped(key, level(key, fallback));
+		return atMost(key, level(key, fallback), MAX_REACH);
 	}
 
-	private LevelValue capped(String key, LevelValue value) {
+	/**
+	 * Refuses {@code value}, read from {@code key}, if it is out of bounds at any level the
+	 * trait has. One that follows the game stops at the bounds.
+	 */
+	private LevelValue bounded(String key, LevelValue value, float min, float max, float slack) {
 		if (value.isLive()) {
-			return value.within(-MAX_REACH, MAX_REACH);
+			return value.within(min, max);
 		}
 		for (int step = 0; step <= this.steps; step++) {
-			if (value.at(step) < -MAX_REACH) {
-				throw new JsonParseException(at(key) + " should be at least -" + MAX_REACH + ", not " + value.at(step));
-			}
-		}
-		return atMost(key, value, MAX_REACH);
-	}
-
-	/** Refuses {@code value}, read from {@code key}, if it is above {@code max} at any level. One that follows the game stops there. */
-	LevelValue atMost(String key, LevelValue value, int max) {
-		if (value.isLive()) {
-			return value.within(-max, max);
-		}
-		for (int step = 0; step <= this.steps; step++) {
-			if (value.at(step) > max) {
-				throw new JsonParseException(at(key) + " should be at most " + max + ", not " + value.at(step));
+			float at = value.at(step);
+			if (!(at >= min - slack && at <= max + slack)) {
+				throw new JsonParseException(at(key) + " should be " + (min == 0 && max == 1 ? "from 0 to 1"
+						: at > max ? "at most " + (long) max : "at least " + (long) min) + ", not " + at
+						+ (this.steps == 0 ? "" : " at level " + (step + 1) + " of " + (this.steps + 1)));
 			}
 		}
 		return value;
 	}
+
+
+	LevelValue atMost(String key, LevelValue value, int max) {
+		return bounded(key, value, -max, max, 0);
+	}
+
 
 	/** The tag of another trait. It may come from a pack that is not there. */
 	String trait(String key) {
@@ -223,22 +223,11 @@ final class JsonFields {
 		return value;
 	}
 
-	/** A number from 0 to 1 at every level the trait has. */
+	/** A number from 0 to 1. A sum of exactly 1 can come out a little over it. */
 	LevelValue chance(String key) {
-		LevelValue chance = level(key);
-		if (chance.isLive()) {
-			return chance.within(0, 1);
-		}
-		for (int step = 0; step <= this.steps; step++) {
-			float value = chance.at(step);
-			// A little over 1 is what base + step * per_level can make of a sum of exactly 1.
-			if (!(value >= 0 && value <= 1.0001f)) {
-				throw new JsonParseException(at(key) + " should be from 0 to 1, not " + value
-						+ (this.steps == 0 ? "" : " at level " + (step + 1) + " of " + (this.steps + 1)));
-			}
-		}
-		return chance;
+		return bounded(key, level(key), 0, 1, 0.0001f);
 	}
+
 
 	/** A number that is not for descriptions when it is left out, so that {@code {share}} finds one that is set. */
 	LevelValue optionalLevel(String key, float fallback) {
@@ -249,32 +238,16 @@ final class JsonFields {
 		return LevelValue.constant(fallback);
 	}
 
-	/** Refuses {@code value}, read from {@code key}, if it is below 0 at any level the trait has. One that follows the game stops at 0. */
 	LevelValue notNegative(String key, LevelValue value) {
-		if (value.isLive()) {
-			return value.within(0, Float.MAX_VALUE);
-		}
-		for (int step = 0; step <= this.steps; step++) {
-			if (!(value.at(step) >= 0)) {
-				throw new JsonParseException(at(key) + " should be at least 0, not " + value.at(step));
-			}
-		}
-		return value;
+		return bounded(key, value, 0, Float.MAX_VALUE, 0);
 	}
 
-	/** A number that counts something, and is at least {@code min} at every level once rounded. One that follows the game stops there. */
+
+	/** A number that counts something, and is at least {@code min} once rounded. */
 	LevelValue count(String key, int fallback, int min) {
-		LevelValue value = level(key, fallback);
-		if (value.isLive()) {
-			return value.within(min, Float.MAX_VALUE);
-		}
-		for (int step = 0; step <= this.steps; step++) {
-			if (!(value.at(step) >= min - 0.5f)) {
-				throw new JsonParseException(at(key) + " should be at least " + min + ", not " + value.at(step));
-			}
-		}
-		return value;
+		return bounded(key, level(key, fallback), min, Float.MAX_VALUE, 0.5f);
 	}
+
 
 	float number(String key, float fallback) {
 		float value = has(key) ? decode(key, Codec.FLOAT) : fallback;

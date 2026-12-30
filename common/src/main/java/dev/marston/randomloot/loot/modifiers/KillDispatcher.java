@@ -6,7 +6,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Routes kills to {@link EntityKillModifier} traits on the killer's main-hand
+ * Routes kills to the traits on the killer's main-hand
  * tool. Called from each loader's death event (rather than checking victim
  * health in the hurt hook) so kills are credited no matter how the trait's
  * tool finished the job. Reached through

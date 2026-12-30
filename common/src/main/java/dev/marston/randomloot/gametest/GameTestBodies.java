@@ -873,7 +873,7 @@ public final class GameTestBodies {
 	 *
 	 * <p>Two Fabric regressions live here. The armor-trait hook was once a mixin into
 	 * LivingEntity.actuallyHurt, which Player re-implements, so Thorny (and every
-	 * WearerHurtModifier) silently did nothing for players while the zombie-based tests
+	 * the wearer-hurt hook) silently did nothing for players while the zombie-based tests
 	 * passed. Later it wrapped the actuallyHurt call, which handed the traits the hit
 	 * before armor where NeoForge's LivingDamageEvent.Pre hands them the damage after it:
 	 * for the hit below Thorny reflected 7.5 on Fabric and 3.0 on NeoForge.

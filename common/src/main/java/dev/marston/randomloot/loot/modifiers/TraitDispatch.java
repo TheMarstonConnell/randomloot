@@ -6,6 +6,7 @@ import dev.marston.randomloot.loot.LootItem;
 import dev.marston.randomloot.loot.LootUtils;
 import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
 import java.lang.ref.WeakReference;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
@@ -212,7 +213,8 @@ public final class TraitDispatch {
 			List<ItemStack> from = drops;
 			drops = change(event, effect, effect.drops == null ? null : (e, stacks) -> {
 				List<ItemStack> changed = effect.drops.of(e, stacks);
-				return changed.size() <= most ? changed : stacks;
+				// Another mod may add to what comes back.
+				return changed.size() <= most ? new ArrayList<>(changed) : stacks;
 			}, from);
 		}
 		return drops;

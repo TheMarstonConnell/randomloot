@@ -96,10 +96,12 @@ final class BlockEffects {
 
 	/**
 	 * @param keep   whether the gear keeps the size it was made with
-	 * @param blocks the ones it may break, or null for those the gear is right for
+	 * @param first  whether the block it starts from counts towards {@code max} even if something else breaks it
+	 * @param tool   whether the gear has to be right for the blocks
+	 * @param blocks the ones it may break, or null for any
 	 */
-	private static Consumer<TraitEffect> breaking(Shape shape, boolean keep, LevelValue size, LevelValue depth,
-			@Nullable Predicate<BlockState> blocks, Predicate<BlockState> except, LevelValue max) {
+	private static Consumer<TraitEffect> breaking(Shape shape, boolean keep, boolean first, boolean tool, LevelValue size,
+			LevelValue depth, @Nullable Predicate<BlockState> blocks, Predicate<BlockState> except, LevelValue max) {
 		return fx -> {
 			LevelValue kept = keep ? fx.kept("reach", ModifierConstants.POWER, size) : size;
 			fx.act = (event, subject) -> {
@@ -107,14 +109,15 @@ final class BlockEffects {
 					return false;
 				}
 				ServerLevel level = event.serverLevel();
-				ItemStack tool = event.gear();
+				ItemStack gear = event.gear();
 				BlockPos origin = event.blockAt(subject);
-				BlockState first = event.stateAt(subject);
+				BlockState start = event.stateAt(subject);
 				boolean connected = shape == Shape.VEIN || shape == Shape.TREE;
-				Predicate<BlockState> wanted = state -> !state.isAir() && !except.test(state) && (blocks != null ? blocks.test(state)
-						: tool.isCorrectToolForDrops(state) && (!connected || state.is(first.getBlock())));
+				Predicate<BlockState> wanted = state -> !state.isAir() && !except.test(state)
+						&& (!tool || gear.isCorrectToolForDrops(state))
+						&& (blocks != null ? blocks.test(state) : !connected || state.is(start.getBlock()));
 				// The block that was broken may be gone from the world already, so its state is asked instead.
-				if (connected && !wanted.test(first)) {
+				if (connected && !wanted.test(start)) {
 					return false;
 				}
 				Predicate<BlockPos> breakable = pos -> level.isLoaded(pos) && wanted.test(level.getBlockState(pos))
@@ -124,7 +127,7 @@ final class BlockEffects {
 					positions.add(origin);
 				}
 				int reach = Math.clamp(fx.whole(kept), 0, shape == Shape.AREA ? MAX_AREA : MAX_REACH);
-				int left = Math.min(fx.whole(max), MAX_BLOCKS) - positions.size();
+				int left = Math.min(fx.whole(max), MAX_BLOCKS) - (first ? 1 : positions.size());
 				if (connected) {
 					addConnected(positions, origin, reach, left, shape == Shape.TREE, breakable);
 				} else {
@@ -135,9 +138,9 @@ final class BlockEffects {
 				}
 				boolean broke = false;
 				for (BlockPos pos : positions) {
-					if (!tool.isEmpty() && LootUtils.breakBlockAsPlayer(tool, pos, player, level, level.getBlockState(pos))) {
+					if (!gear.isEmpty() && LootUtils.breakBlockAsPlayer(gear, pos, player, level, level.getBlockState(pos))) {
 						broke = true;
-						TraitDispatch.spendDurability(tool, 1, player, EquipmentSlot.MAINHAND);
+						TraitDispatch.spendDurability(gear, 1, player, EquipmentSlot.MAINHAND);
 					}
 				}
 				return broke;
@@ -289,22 +292,22 @@ final class BlockEffects {
 		action("break_blocks", On.BLOCK_BREAK, Target.HOLDER, 0, (f, trigger) -> {
 			Shape shape = f.choice("shape", Shape.class);
 			String name = shape == Shape.AREA ? "radius" : shape == Shape.LINE ? "length" : "reach";
-			LevelValue size = f.notNegative(name, f.reach(name, shape == Shape.AREA ? 1 : shape == Shape.TREE ? 32 : 5));
-			if (shape == Shape.AREA) {
-				f.atMost("radius", size, MAX_AREA);
-			}
+			LevelValue size = f.atMost(name, f.notNegative(name, f.level(name, shape == Shape.AREA ? 1 : shape == Shape.TREE ? 32 : 5)),
+					shape == Shape.AREA ? MAX_AREA : MAX_REACH);
 			LevelValue depth = shape == Shape.AREA ? f.notNegative("depth", f.reach("depth", 1)) : LevelValue.constant(1);
-			return breaking(shape, false, size, depth, shape == Shape.TREE ? blocks(f, "blocks", LOGS) : blocks(f, "blocks"),
-					blocks(f, "except", List.of()), f.atMost("max", f.count("max", 64, 1), MAX_BLOCKS));
+			Predicate<BlockState> blocks = shape == Shape.TREE ? blocks(f, "blocks", LOGS) : blocks(f, "blocks");
+			return breaking(shape, false, false, blocks == null, size, depth, blocks, blocks(f, "except", List.of()),
+					f.atMost("max", f.count("max", 64, 1), MAX_BLOCKS));
 		});
-		// The three below are shapes of the one above, under the names and with the defaults their traits have always had.
-		action("fell_tree", On.BLOCK_BREAK, null, 0, (f, trigger) -> breaking(Shape.TREE, false, LevelValue.constant(MAX_REACH),
-				LevelValue.constant(1), blocks(f, "blocks", LOGS), none, f.atMost("max", f.count("max", 64, 1), MAX_BLOCKS)));
-		crouching("mine_area", On.BLOCK_BREAK, 0, (f, trigger) -> breaking(Shape.AREA, false,
-				f.atMost("radius", f.count("radius", 1, 1), MAX_AREA), LevelValue.constant(1), blocks(f, "blocks"), none,
-				LevelValue.constant(MAX_BLOCKS)));
-		crouching("mine_vein", On.BLOCK_BREAK, 0, (f, trigger) -> breaking(Shape.VEIN, true,
-				f.notNegative("reach", f.reach("reach", 5)), LevelValue.constant(1), null, none, LevelValue.constant(MAX_BLOCKS)));
+		// The three below are shapes of the one above, with the names and defaults their traits have always had.
+		LevelValue one = LevelValue.constant(1);
+		LevelValue all = LevelValue.constant(MAX_BLOCKS);
+		action("fell_tree", On.BLOCK_BREAK, null, 0, (f, trigger) -> breaking(Shape.TREE, false, true, false,
+				LevelValue.constant(MAX_REACH), one, blocks(f, "blocks", LOGS), none, f.atMost("max", f.count("max", 64, 1), MAX_BLOCKS)));
+		crouching("mine_area", On.BLOCK_BREAK, 0, (f, trigger) -> breaking(Shape.AREA, false, false, true,
+				f.atMost("radius", f.count("radius", 1, 1), MAX_AREA), one, blocks(f, "blocks"), none, all));
+		crouching("mine_vein", On.BLOCK_BREAK, 0, (f, trigger) -> breaking(Shape.VEIN, true, false, true,
+				f.notNegative("reach", f.reach("reach", 5)), one, null, none, all));
 		action("change_blocks", (f, trigger) -> {
 			Predicate<BlockState> blocks = f.has("blocks") ? blocks(f, "blocks") : state -> !state.isAir();
 			Predicate<BlockState> except = blocks(f, "except", List.of());

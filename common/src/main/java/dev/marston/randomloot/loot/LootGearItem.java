@@ -33,7 +33,7 @@ import net.minecraft.world.item.enchantment.Enchantment;
  *
  * <p>The two used to be unrelated subclasses of {@code Item} that had drifted into ten
  * duplicated members - identical constructors, {@code getName}, {@code onCraftedBy}, the
- * StatsModifier fold, and near-identical {@code inventoryTick} and {@code appendHoverText}
+ * stat fold, and near-identical {@code inventoryTick} and {@code appendHoverText}
  * skeletons. {@link LootUtils#refreshDerivedComponents} and
  * {@link LootUtils#gearEnchantGate} both carried an {@code instanceof} ladder that existed
  * only to paper over the split; both now dispatch through this one type.
