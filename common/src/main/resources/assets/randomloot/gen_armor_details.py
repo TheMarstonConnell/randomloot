@@ -33,7 +33,7 @@ ACCENTS = {
     2: {"r": "8a1020", "s": "d42a3a", "t": "ff8a86", "w": "f1e9d8", "x": "cdbfa2", "k": "4a3a2a"},  # ruby, ermine
     3: {"l": "44290f", "m": "6b4424", "n": "8f6038", "g": "c4ffd6"},                    # leather, cut gem
     4: {"a": "8a6424", "b": "c4963c", "c": "f0d27c", "e": "2f8aa8", "g": "7fd0e2", "h": "dcfaff"},     # brass, glass
-    5: {"d": "37333f", "k": "3c1460", "p": "c98cf5", "q": "f3dcff"},                      # rock, crystal
+    5: {"d": "37333f", "a": "7a35c4", "p": "c98cf5", "q": "f3dcff"},                      # rock, crystal
     6: {"e": "3f7a69", "f": "56a18a", "g": "7fc9b0", "h": "f0b078"},                    # patina, rivets
     7: {"u": "b4d8e4", "v": "d8eef6", "w": "f8fdff"},                                   # snow
     8: {"p": "45197f", "q": "7a35d4", "r": "b983ff"},                                   # crying obsidian
@@ -206,25 +206,29 @@ def azure(s):
 
 
 def amethyst(s):
-    """Geode: dark rock split open on the chest, with crystals growing up from the hems."""
+    """Cut crystal: one big amethyst set in dark rock on smooth plates."""
     s.trim("37333f")
     s.stamp("top", 8, 0, "33333333", *["34444443"] * 6, "33333333")
     s.stamp("top", 0, 8, "44443333", "44433333", "44333332", "43333322", "33333222", "33332222", "33322222")
     s.stamp("top", 16, 8, "33334444", "33333444", "23333344", "22333334", "22233333", "22223333", "22222333")
     s.stamp("top", 24, 8, "44433444", "43333334", "33333333", "33333333", "23333332", "22333322", "12222221")
-    s.stamp("top", 8, 8, "33dpqd33", "33dkpd33", "2dddddd2", "d000000d", "2dddddd2", "22222222", "12222221")
-    spikes = [".q..", "kpkp"]
-    s.around("top", 0, 12, 8, *spikes, "dddd")
-    s.around("top", 16, 12, 16, *spikes, "dddd")
-    s.stamp("top", 20, 22, "..dddd..", ".dkpkkd.", ".dpqkpd.", ".dpqpqd.", ".dkqpkd.", "..dkkd..", "...dd...")
-    s.stamp("top", 34, 23, ".dd.", "dpqd", "dkpd", ".dd.")
-    s.around("top", 40, 22, 16, *spikes)
-    s.around("top", 0, 29, 16, *spikes)
-    s.stamp("legs", 4, 22, ".dd.", "dpqd", "dkpd", ".dd.")
-    s.stamp("helmet", 6, 4, "dpqd", "dkpd", ".dd.")
-    s.stamp("chestplate", 5, 5, "..dd..", ".dkpd.", "dpqkpd", "dpqpqd", "dkqpkd", ".dddd.")
-    s.stamp("leggings", 4, 7, "pq....qp", "kp....pk")
-    s.stamp("boots", 2, 10, ".q........q.", "kp........pk")
+    s.stamp("top", 8, 8, "33dqpd33", "33dpad33", "333dd333", "20000002", "23333332", "22333322", "12222221")
+    for x in (0, 16, 24):
+        s.stamp("top", x, 14, "dddddddd")
+    plate = ["33dddd33", "33444433", "33344333", "33333333", "23333332", "23333332", "22333322", "22222222"]
+    s.stamp("top", 20, 21, *plate)
+    s.stamp("top", 32, 21, *plate)
+    for x in (16, 28):
+        s.stamp("top", x, 21, *["3333"] * 3, *["2332"] * 3, *["2222"] * 2)
+    s.stamp("top", 20, 22, "...dd...", "..dqpd..", ".dqppad.", ".dqppad.", ".dppaad.", "..dpad..", "...dd...")
+    gem = ["qp", "pa"]
+    s.stamp("top", 41, 21, *gem)
+    s.stamp("top", 5, 28, *gem)
+    s.stamp("legs", 5, 22, *gem)
+    s.stamp("helmet", 6, 4, "dqpd", "dpad", ".dd.")
+    s.stamp("chestplate", 5, 5, "..dd..", ".dqpd.", "dqppad", "dqppad", ".dpad.", "..dd..")
+    s.stamp("leggings", 4, 8, "qp....qp", "pa....pa")
+    s.stamp("boots", 3, 9, "qp......qp", "pa......pa")
 
 
 def copper(s):
