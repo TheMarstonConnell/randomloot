@@ -18,7 +18,8 @@
       "type": "change_durability",
       "reduce": {
         "base": 0.2,
-        "per_level": 0.2
+        "per_level": 0.2,
+        "operation": "add_value"
       }
     }
   ]

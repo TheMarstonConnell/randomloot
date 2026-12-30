@@ -17,11 +17,13 @@
     {
       "type": "apply_effect",
       "on": "hold",
+      "target": "holder",
       "effect": "minecraft:saturation",
       "seconds": 2,
       "amplifier": {
         "base": 0,
-        "per_level": 1
+        "per_level": 1,
+        "operation": "add_value"
       },
       "only_if_absent": true
     }

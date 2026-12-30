@@ -18,7 +18,8 @@
       "target": "nearby_monsters",
       "radius": {
         "base": 6,
-        "per_level": 2
+        "per_level": 2,
+        "operation": "add_value"
       },
       "effect": "minecraft:slowness",
       "seconds": 2,
@@ -30,7 +31,8 @@
       "target": "nearby_monsters",
       "radius": {
         "base": 6,
-        "per_level": 2
+        "per_level": 2,
+        "operation": "add_value"
       },
       "effect": "minecraft:weakness",
       "seconds": 2,

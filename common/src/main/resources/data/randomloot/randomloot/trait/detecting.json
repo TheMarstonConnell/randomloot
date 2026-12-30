@@ -12,8 +12,14 @@
   "effects": [
     {
       "type": "highlight_blocks",
+      "on": "hold",
+      "target": "holder",
       "blocks": "#randomloot:detectable_ores",
-      "except": "#randomloot:undetectable_ores"
+      "except": "#randomloot:undetectable_ores",
+      "center": "feet",
+      "shape": "box",
+      "radius": 10,
+      "seconds": 5
     }
   ]
 }

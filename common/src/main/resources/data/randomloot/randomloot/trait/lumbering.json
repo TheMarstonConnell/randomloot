@@ -12,9 +12,11 @@
     {
       "type": "break_blocks",
       "on": "block_break",
+      "target": "holder",
       "shape": "tree",
       "reach": 64,
-      "max": 63
+      "max": 63,
+      "center": "block"
     }
   ]
 }

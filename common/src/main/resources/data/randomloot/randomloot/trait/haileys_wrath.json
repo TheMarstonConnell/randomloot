@@ -12,6 +12,7 @@
     {
       "type": "summon",
       "on": "kill",
+      "target": "target",
       "entity": "minecraft:bee"
     }
   ]

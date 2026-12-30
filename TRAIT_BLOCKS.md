@@ -46,7 +46,7 @@ The simplest kind: one event, one effect.
   "description": "Poisons the target for {seconds} seconds.",
   "fits": ["#weapons"],
   "effects": [
-    { "type": "apply_effect", "on": "hit", "effect": "minecraft:poison", "seconds": 4 }
+    { "type": "apply_effect", "on": "hit", "target": "target", "effect": "minecraft:poison", "seconds": 4 }
   ]
 }
 ```
@@ -76,10 +76,10 @@ Two effects that work together. Kills build up a charge, and your next hit after
   "description": "Each kill stores power. Hit in the air to release it.",
   "fits": ["sword"],
   "effects": [
-    { "type": "count", "on": "kill", "counter": "power", "max": 5, "tooltip": "Power: {count}" },
-    { "type": "bonus_damage", "on": "hit", "when": "airborne",
+    { "type": "count", "on": "kill", "target": "holder", "counter": "power", "max": 5, "tooltip": "Power: {count}" },
+    { "type": "bonus_damage", "on": "hit", "target": "target", "when": "airborne",
       "amount": { "from": "counter", "counter": "power", "times": 2 } },
-    { "type": "count", "on": "hit", "when": "airborne", "counter": "power", "set": 0 }
+    { "type": "count", "on": "hit", "target": "holder", "when": "airborne", "counter": "power", "set": 0 }
   ]
 }
 ```
@@ -93,7 +93,7 @@ A set bonus: speed while you wear three pieces with this trait.
   "description": "Wear three pieces to run faster.",
   "fits": ["#armor"],
   "effects": [
-    { "type": "apply_effect", "on": "hold", "interval": 1, "effect": "minecraft:speed", "seconds": 2,
+    { "type": "apply_effect", "on": "hold", "target": "holder", "interval": 1, "effect": "minecraft:speed", "seconds": 2,
       "when": ["first_of_set", { "from": "trait_pieces", "at_least": 3 }] }
   ]
 }
@@ -137,7 +137,7 @@ Use these for `on`. A list, such as `["hit", "kill"]`, means any of them.
 `custom` lets anything that can run a command set off a trait: a function, a command block, an advancement or a quest. This one answers `/randomloot trigger @a mypack:blessing`:
 
 ```json
-{ "type": "give", "what": "health", "on": "custom", "custom_event": "mypack:blessing", "amount": 10 }
+{ "type": "give", "what": "health", "on": "custom", "target": "holder", "custom_event": "mypack:blessing", "amount": 10 }
 ```
 
 ## Who: targets
@@ -294,7 +294,7 @@ Only a few are tied to something: `change_damage` to `hit` and `hurt`, `change_d
 **`bonus_damage`**: Deals extra damage: a share of the weapon's damage, a fixed amount, or both. This one grows as the gear wears down. See it in [Bezerk](common/src/main/resources/data/randomloot/randomloot/trait/bezerk.json), [Dexterous](common/src/main/resources/data/randomloot/randomloot/trait/combo.json), [Critical](common/src/main/resources/data/randomloot/randomloot/trait/critical.json), [Crowd Pleaser](common/src/main/resources/data/randomloot/randomloot/trait/crowd_pleaser.json), [Early Bird](common/src/main/resources/data/randomloot/randomloot/trait/early_bird.json), [Executioner](common/src/main/resources/data/randomloot/randomloot/trait/executioner.json), [Feasting](common/src/main/resources/data/randomloot/randomloot/trait/feasting.json), [Fierce](common/src/main/resources/data/randomloot/randomloot/trait/fierce.json), [Fragile](common/src/main/resources/data/randomloot/randomloot/trait/fragile.json), [Munchies](common/src/main/resources/data/randomloot/randomloot/trait/munchies.json), [Nemesis](common/src/main/resources/data/randomloot/randomloot/trait/nemesis.json), [Overgrown](common/src/main/resources/data/randomloot/randomloot/trait/overgrown.json), [Soulbound](common/src/main/resources/data/randomloot/randomloot/trait/soulbound.json), [Thorny](common/src/main/resources/data/randomloot/randomloot/trait/thorny.json).
 
 ```json
-{ "type": "bonus_damage", "on": "hit", "share": { "from": "durability_used", "times": 0.5 } }
+{ "type": "bonus_damage", "on": "hit", "target": "target", "share": { "from": "durability_used", "times": 0.5 } }
 ```
 
 **`change_damage`**: Changes the hit itself. Use it to reduce, multiply, add to, limit or cancel damage. `hit` is what you deal, `hurt` is what you take. See it in [Bulwark](common/src/main/resources/data/randomloot/randomloot/trait/bulwark.json), [Featherweight](common/src/main/resources/data/randomloot/randomloot/trait/featherweight.json).
@@ -314,13 +314,13 @@ Only a few are tied to something: `change_damage` to `hit` and `hurt`, `change_d
 **`apply_effect`**: Gives any potion effect. See it in [Appley](common/src/main/resources/data/randomloot/randomloot/trait/absorption.json), [Adrenaline](common/src/main/resources/data/randomloot/randomloot/trait/adrenaline.json), [Aquatic](common/src/main/resources/data/randomloot/randomloot/trait/aquatic.json), [Blinding](common/src/main/resources/data/randomloot/randomloot/trait/blinding.json), [Clunky](common/src/main/resources/data/randomloot/randomloot/trait/clunky.json), [Feasting](common/src/main/resources/data/randomloot/randomloot/trait/feasting.json), [Filling](common/src/main/resources/data/randomloot/randomloot/trait/filling.json), [Heat Resistant](common/src/main/resources/data/randomloot/randomloot/trait/fire_resistance.json), [Frozen](common/src/main/resources/data/randomloot/randomloot/trait/frozen.json), [Hasty](common/src/main/resources/data/randomloot/randomloot/trait/hasty.json), [Hunter](common/src/main/resources/data/randomloot/randomloot/trait/hunter.json), [Overgrown](common/src/main/resources/data/randomloot/randomloot/trait/overgrown.json), [Poisonous](common/src/main/resources/data/randomloot/randomloot/trait/poison.json), [Rainy](common/src/main/resources/data/randomloot/randomloot/trait/rainy.json), [Healing](common/src/main/resources/data/randomloot/randomloot/trait/regeneration.json), [Resistant](common/src/main/resources/data/randomloot/randomloot/trait/resistance.json), [Scorched](common/src/main/resources/data/randomloot/randomloot/trait/scorched.json), [Stench](common/src/main/resources/data/randomloot/randomloot/trait/stench.json), [Withering](common/src/main/resources/data/randomloot/randomloot/trait/wither.json).
 
 ```json
-{ "type": "apply_effect", "on": "hit", "effect": "minecraft:slowness", "seconds": 3 }
+{ "type": "apply_effect", "on": "hit", "target": "target", "effect": "minecraft:slowness", "seconds": 3 }
 ```
 
 **`change_effects`**: Changes potion effects somebody has: one `effect`, one `kind` (`beneficial`, `harmful` or `neutral`), or all. `multiply` their time (0 ends them), `add_seconds` or `add_levels`. See it in [Catalyst](common/src/main/resources/data/randomloot/randomloot/trait/catalyst.json), [Overgrown](common/src/main/resources/data/randomloot/randomloot/trait/overgrown.json).
 
 ```json
-{ "type": "change_effects", "on": "eat", "kind": "harmful", "multiply": 0.5 }
+{ "type": "change_effects", "on": "eat", "target": "holder", "kind": "harmful", "multiply": 0.5 }
 ```
 
 ### Doing things to a target
@@ -328,13 +328,13 @@ Only a few are tied to something: `change_damage` to `hit` and `hurt`, `change_d
 **`explode`**: Makes an explosion. See it in [Explosive](common/src/main/resources/data/randomloot/randomloot/trait/explode.json).
 
 ```json
-{ "type": "explode", "on": "kill", "power": 2 }
+{ "type": "explode", "on": "kill", "target": "target", "power": 2 }
 ```
 
 **`summon`**: Spawns any entity: a bee, a lightning bolt, anything. With a `direction` you throw it, such as this fireball. See it in [Charged](common/src/main/resources/data/randomloot/randomloot/trait/charged.json), [Flame Thrower](common/src/main/resources/data/randomloot/randomloot/trait/flame_thrower.json), [Hailey's Wrath](common/src/main/resources/data/randomloot/randomloot/trait/haileys_wrath.json).
 
 ```json
-{ "type": "summon", "on": "use", "entity": "minecraft:fireball", "direction": "look", "power": 1, "cost": 20 }
+{ "type": "summon", "on": "use", "target": "holder", "entity": "minecraft:fireball", "direction": "look", "power": 1, "cost": 20 }
 ```
 
 ### Breaking blocks
@@ -342,7 +342,7 @@ Only a few are tied to something: `change_damage` to `hit` and `hurt`, `change_d
 **`break_blocks`**: Breaks more blocks at once in a [shape](#shapes-of-blocks). See it in [Excavator](common/src/main/resources/data/randomloot/randomloot/trait/excavator.json), [Lumbering](common/src/main/resources/data/randomloot/randomloot/trait/lumbering.json), [Veiny](common/src/main/resources/data/randomloot/randomloot/trait/veiny.json).
 
 ```json
-{ "type": "break_blocks", "on": "block_break", "when": "crouching", "shape": "vein", "reach": 5 }
+{ "type": "break_blocks", "on": "block_break", "target": "holder", "when": "crouching", "center": "block", "shape": "vein", "reach": 5 }
 ```
 
 ### Drops and experience
@@ -356,13 +356,13 @@ Only a few are tied to something: `change_damage` to `hit` and `hurt`, `change_d
 **`drop`**: Drops something extra: an `item`, or loot from any `loot_table`. See it in [Prospector](common/src/main/resources/data/randomloot/randomloot/trait/prospector.json).
 
 ```json
-{ "type": "drop", "on": "kill", "chance": 0.05, "item": "minecraft:emerald" }
+{ "type": "drop", "on": "kill", "target": "target", "chance": 0.05, "item": "minecraft:emerald" }
 ```
 
 **`pull_items`**: Pulls items to you from around you, or from around what you broke or killed. `instant` brings them at once. See it in [Magnetic](common/src/main/resources/data/randomloot/randomloot/trait/attracting.json), [Magnetized](common/src/main/resources/data/randomloot/randomloot/trait/magnetized.json).
 
 ```json
-{ "type": "pull_items", "on": "block_break", "radius": 1, "instant": true }
+{ "type": "pull_items", "on": "block_break", "target": "holder", "radius": 1, "instant": true }
 ```
 
 ### The world around you
@@ -370,25 +370,25 @@ Only a few are tied to something: `change_damage` to `hit` and `hurt`, `change_d
 **`change_blocks`**: Turns blocks into other blocks: the one you click or break, or the one somebody stands on, and those around it or in a [shape](#shapes-of-blocks). This one lets you walk on lava. See it in [Frozen](common/src/main/resources/data/randomloot/randomloot/trait/frozen.json).
 
 ```json
-{ "type": "change_blocks", "on": "hold", "center": "below", "shape": "disc", "radius": 2, "blocks": "minecraft:lava", "into": "minecraft:obsidian" }
+{ "type": "change_blocks", "on": "hold", "target": "holder", "center": "below", "shape": "disc", "radius": 2, "blocks": "minecraft:lava", "into": "minecraft:obsidian" }
 ```
 
 **`place_block`**: Places a block where you right-click, while you crouch. A `minecraft:fire` is lit, as with flint and steel. See it in [Forger's Grace](common/src/main/resources/data/randomloot/randomloot/trait/dirt_place.json), [Fire Starter](common/src/main/resources/data/randomloot/randomloot/trait/fire_place.json), [Spelunking](common/src/main/resources/data/randomloot/randomloot/trait/torch_place.json).
 
 ```json
-{ "type": "place_block", "block": "minecraft:torch", "wall_block": "minecraft:wall_torch" }
+{ "type": "place_block", "on": "use_on_block", "target": "holder", "when": "crouching", "block": "minecraft:torch", "wall_block": "minecraft:wall_torch" }
 ```
 
 **`bone_meal`**: Grows a nearby plant. See it in [Naturalist](common/src/main/resources/data/randomloot/randomloot/trait/naturalist.json).
 
 ```json
-{ "type": "bone_meal", "on": "hold", "interval": 10, "radius": 5 }
+{ "type": "bone_meal", "on": "hold", "target": "holder", "interval": 10, "center": "feet", "shape": "box", "radius": 5 }
 ```
 
 **`highlight_blocks`**: Makes blocks glow through walls. See it in [Detecting](common/src/main/resources/data/randomloot/randomloot/trait/detecting.json), [Tomb Raider](common/src/main/resources/data/randomloot/randomloot/trait/spawner.json).
 
 ```json
-{ "type": "highlight_blocks", "on": "hold", "blocks": "minecraft:diamond_ore", "radius": 10, "seconds": 5 }
+{ "type": "highlight_blocks", "on": "hold", "target": "holder", "blocks": "minecraft:diamond_ore", "center": "feet", "shape": "box", "radius": 10, "seconds": 5 }
 ```
 
 ### Moving and shooting
@@ -396,13 +396,13 @@ Only a few are tied to something: `change_damage` to `hit` and `hurt`, `change_d
 **`launch`**: Throws somebody `away` from you, or in another `direction`: `look`, `up` or `down`. See it in [Clunky](common/src/main/resources/data/randomloot/randomloot/trait/clunky.json).
 
 ```json
-{ "type": "launch", "on": "hit", "strength": 1.5, "lift": 0.5 }
+{ "type": "launch", "on": "hit", "target": "target", "direction": "away", "strength": 1.5, "lift": 0.5 }
 ```
 
 **`teleport`**: Teleports the way you look, or in another `direction`. With `down`, `into_blocks` sinks into the ground. See it in [Pummeling](common/src/main/resources/data/randomloot/randomloot/trait/pummeling.json), [Void-Touched](common/src/main/resources/data/randomloot/randomloot/trait/void_touched.json).
 
 ```json
-{ "type": "teleport", "on": "use", "distance": 8, "cost": 10 }
+{ "type": "teleport", "on": "use", "target": "holder", "direction": "look", "distance": 8, "cost": 10 }
 ```
 
 ### Stats and durability
@@ -430,19 +430,19 @@ Only a few are tied to something: `change_damage` to `hit` and `hurt`, `change_d
 **`particles`**: Shows particles. See it in [Dexterous](common/src/main/resources/data/randomloot/randomloot/trait/combo.json), [Critical](common/src/main/resources/data/randomloot/randomloot/trait/critical.json), [Executioner](common/src/main/resources/data/randomloot/randomloot/trait/executioner.json).
 
 ```json
-{ "type": "particles", "on": "hit", "particle": { "type": "minecraft:crit" } }
+{ "type": "particles", "on": "hit", "target": "target", "particle": { "type": "minecraft:crit" } }
 ```
 
 **`message`**: Says something to a player, or one of a list. As a `whisper`, it is small and does not come often. See it in [Living](common/src/main/resources/data/randomloot/randomloot/trait/living.json).
 
 ```json
-{ "type": "message", "on": "level_up", "text": ["Nice!", "Stronger..."] }
+{ "type": "message", "on": "level_up", "target": "holder", "text": ["Nice!", "Stronger..."] }
 ```
 
 **`play_sound`**: Plays a sound. See it in [Executioner](common/src/main/resources/data/randomloot/randomloot/trait/executioner.json), [Prospector](common/src/main/resources/data/randomloot/randomloot/trait/prospector.json).
 
 ```json
-{ "type": "play_sound", "on": "kill", "sound": "minecraft:entity.player.levelup" }
+{ "type": "play_sound", "on": "kill", "target": "target", "sound": "minecraft:entity.player.levelup" }
 ```
 
 ### Combining and going further
@@ -450,25 +450,25 @@ Only a few are tied to something: `change_damage` to `hit` and `hurt`, `change_d
 **`run_all`**: Does several effects together, behind one roll of the chance. See it in [Dexterous](common/src/main/resources/data/randomloot/randomloot/trait/combo.json), [Executioner](common/src/main/resources/data/randomloot/randomloot/trait/executioner.json), [Living](common/src/main/resources/data/randomloot/randomloot/trait/living.json), [Prospector](common/src/main/resources/data/randomloot/randomloot/trait/prospector.json).
 
 ```json
-{ "type": "run_all", "on": "hit", "chance": 0.2, "effects": [{ "type": "give", "what": "fire", "amount": 4 }, { "type": "launch", "strength": 1 }] }
+{ "type": "run_all", "on": "hit", "chance": 0.2, "effects": [{ "type": "give", "what": "fire", "target": "target", "amount": 4 }, { "type": "launch", "target": "target", "strength": 1 }] }
 ```
 
 **`pick_one`**: Does one of several effects at random. A higher `weight` makes one more likely.
 
 ```json
-{ "type": "pick_one", "on": "hit", "effects": [{ "type": "give", "what": "fire", "amount": 4, "weight": 3 }, { "type": "summon", "entity": "minecraft:lightning_bolt" }] }
+{ "type": "pick_one", "on": "hit", "effects": [{ "type": "give", "what": "fire", "target": "target", "amount": 4, "weight": 3 }, { "type": "summon", "target": "target", "entity": "minecraft:lightning_bolt" }] }
 ```
 
 **`count`**: Remembers a number on the gear, for other effects of the trait to use. With `per_type`, it counts each kind of mob apart. See it in [Nemesis](common/src/main/resources/data/randomloot/randomloot/trait/nemesis.json), [Prospector](common/src/main/resources/data/randomloot/randomloot/trait/prospector.json).
 
 ```json
-{ "type": "count", "on": "kill", "counter": "kills", "max": 10, "tooltip": "Kills: {count}" }
+{ "type": "count", "on": "kill", "target": "holder", "counter": "kills", "max": 10, "tooltip": "Kills: {count}" }
 ```
 
 **`run_function`**: Runs your own `.mcfunction`, for anything there is no block for.
 
 ```json
-{ "type": "run_function", "on": "hit", "function": "mypack:my_function" }
+{ "type": "run_function", "on": "hit", "target": "target", "function": "mypack:my_function" }
 ```
 
 ### Shapes of blocks

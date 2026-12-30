@@ -28,18 +28,21 @@
     {
       "type": "apply_effect",
       "on": "hold",
+      "target": "holder",
       "effect": "minecraft:water_breathing",
       "seconds": 2
     },
     {
       "type": "apply_effect",
       "on": "hold",
+      "target": "holder",
       "when": "underwater",
       "effect": "minecraft:haste",
       "seconds": 2,
       "amplifier": {
         "base": 1,
-        "per_level": 1
+        "per_level": 1,
+        "operation": "add_value"
       },
       "ambient": true
     }

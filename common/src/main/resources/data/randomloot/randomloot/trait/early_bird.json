@@ -15,7 +15,10 @@
     {
       "type": "bonus_damage",
       "on": "hit",
-      "when": { "target": "full_health" },
+      "target": "target",
+      "when": {
+        "target": "full_health"
+      },
       "share": [
         0.15,
         0.25,

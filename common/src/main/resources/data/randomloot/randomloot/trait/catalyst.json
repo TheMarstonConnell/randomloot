@@ -15,10 +15,12 @@
     {
       "type": "change_effects",
       "on": "hold",
+      "target": "holder",
       "kind": "beneficial",
       "multiply": {
         "base": 2,
-        "per_level": 1
+        "per_level": 1,
+        "operation": "add_value"
       }
     }
   ]

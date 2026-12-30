@@ -17,6 +17,7 @@
     {
       "type": "bonus_damage",
       "on": "hit",
+      "target": "target",
       "share": 0.25
     },
     {

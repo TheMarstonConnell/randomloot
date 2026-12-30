@@ -16,10 +16,12 @@
       "effects": [
         {
           "type": "bonus_damage",
+          "target": "target",
           "share": 0.25
         },
         {
           "type": "particles",
+          "target": "target",
           "particle": {
             "type": "minecraft:crit"
           }

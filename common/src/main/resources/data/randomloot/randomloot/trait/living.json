@@ -28,10 +28,12 @@
         {
           "type": "give",
           "what": "durability",
+          "target": "holder",
           "amount": 1
         },
         {
           "type": "message",
+          "target": "holder",
           "whisper": true,
           "chance": 0.2,
           "text": [

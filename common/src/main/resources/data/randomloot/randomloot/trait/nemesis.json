@@ -15,9 +15,11 @@
     {
       "type": "bonus_damage",
       "on": "hit",
+      "target": "target",
       "share": {
         "base": 0.05,
-        "per_level": 0.05
+        "per_level": 0.05,
+        "operation": "add_value"
       },
       "when": {
         "most_counted": "kills"
@@ -26,6 +28,7 @@
     {
       "type": "count",
       "on": "kill",
+      "target": "holder",
       "counter": "kills",
       "per_type": true,
       "tooltip": "{most} +{share:percent}%",

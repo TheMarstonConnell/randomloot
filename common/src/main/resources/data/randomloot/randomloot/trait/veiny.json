@@ -16,11 +16,13 @@
     {
       "type": "break_blocks",
       "on": "block_break",
+      "target": "holder",
       "when": "crouching",
       "shape": "vein",
       "reach": 5,
       "max": 4096,
-      "keep_size": true
+      "keep_size": true,
+      "center": "block"
     }
   ]
 }

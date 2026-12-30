@@ -11,9 +11,12 @@
   "effects": [
     {
       "type": "place_block",
+      "on": "use_on_block",
+      "target": "holder",
       "block": "minecraft:torch",
       "wall_block": "minecraft:wall_torch",
-      "cost": 10
+      "cost": 10,
+      "when": "crouching"
     }
   ]
 }

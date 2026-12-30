@@ -13,6 +13,7 @@
     {
       "type": "apply_effect",
       "on": "hold",
+      "target": "holder",
       "when": "in_rain",
       "effect": "minecraft:haste",
       "seconds": 2,

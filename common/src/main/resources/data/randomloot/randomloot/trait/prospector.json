@@ -17,7 +17,8 @@
       "on": "block_break",
       "chance": {
         "base": 0.04,
-        "per_level": 0.01
+        "per_level": 0.01,
+        "operation": "add_value"
       },
       "block_type": [
         "#minecraft:base_stone_overworld",
@@ -26,16 +27,19 @@
       "effects": [
         {
           "type": "drop",
+          "target": "holder",
           "loot_table": "randomloot:prospector_drops"
         },
         {
           "type": "play_sound",
+          "target": "holder",
           "sound": "minecraft:entity.experience_orb.pickup",
           "volume": 0.5,
           "pitch": 1.2
         },
         {
           "type": "count",
+          "target": "holder",
           "counter": "finds",
           "tooltip": "{count} minerals found",
           "tooltip_zero": "No minerals found yet"

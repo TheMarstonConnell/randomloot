@@ -16,11 +16,13 @@
     {
       "type": "apply_effect",
       "on": "hit",
+      "target": "target",
       "effect": "minecraft:wither",
       "seconds": 3,
       "amplifier": {
         "base": 0,
-        "per_level": 1
+        "per_level": 1,
+        "operation": "add_value"
       }
     }
   ]

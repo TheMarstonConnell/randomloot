@@ -32,27 +32,32 @@
     {
       "type": "bonus_damage",
       "on": "hit",
+      "target": "target",
       "target_type": "#minecraft:arthropod",
       "amount": {
         "base": 2.5,
-        "per_level": 2.5
+        "per_level": 2.5,
+        "operation": "add_value"
       }
     },
     {
       "type": "apply_effect",
       "on": "hit",
+      "target": "target",
       "target_type": "#minecraft:arthropod",
       "effect": "minecraft:slowness",
       "seconds": 3,
       "amplifier": {
         "base": 0,
-        "per_level": 1
+        "per_level": 1,
+        "operation": "add_value"
       },
       "particles": true
     },
     {
       "type": "change_effects",
       "on": "hold",
+      "target": "holder",
       "effect": "minecraft:poison",
       "multiply": 0
     }

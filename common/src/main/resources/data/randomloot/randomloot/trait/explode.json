@@ -11,6 +11,8 @@
   "effects": [
     {
       "type": "explode",
+      "on": "block_break",
+      "target": "holder",
       "power": 4
     }
   ]

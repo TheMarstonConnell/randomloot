@@ -23,11 +23,15 @@
   "effects": [
     {
       "type": "teleport",
+      "on": "use",
+      "target": "holder",
       "distance": {
         "base": 8,
-        "per_level": 4
+        "per_level": 4,
+        "operation": "add_value"
       },
-      "cost": 10
+      "cost": 10,
+      "direction": "look"
     }
   ]
 }

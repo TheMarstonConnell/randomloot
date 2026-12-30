@@ -21,7 +21,8 @@
       "seconds": 5,
       "amplifier": {
         "base": 0,
-        "per_level": 1
+        "per_level": 1,
+        "operation": "add_value"
       }
     }
   ]

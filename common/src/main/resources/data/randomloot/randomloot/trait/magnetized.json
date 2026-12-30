@@ -11,7 +11,10 @@
   "effects": [
     {
       "type": "pull_items",
-      "radius": 6
+      "on": "hold",
+      "target": "holder",
+      "radius": 6,
+      "speed": 0.15
     }
   ]
 }

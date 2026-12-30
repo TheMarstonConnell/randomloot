@@ -16,11 +16,13 @@
     {
       "type": "apply_effect",
       "on": "hit",
+      "target": "target",
       "effect": "minecraft:blindness",
       "seconds": 4,
       "amplifier": {
         "base": 0,
-        "per_level": 1
+        "per_level": 1,
+        "operation": "add_value"
       }
     }
   ]

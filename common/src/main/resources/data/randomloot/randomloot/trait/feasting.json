@@ -13,6 +13,7 @@
     {
       "type": "bonus_damage",
       "on": "hit",
+      "target": "target",
       "when": {
         "from": "hunger",
         "at_least": 10
@@ -22,6 +23,7 @@
     {
       "type": "apply_effect",
       "on": "hold",
+      "target": "holder",
       "when": {
         "from": "hunger",
         "at_least": 10
@@ -33,6 +35,7 @@
     {
       "type": "apply_effect",
       "on": "hold",
+      "target": "holder",
       "when": {
         "from": "hunger",
         "below": 10

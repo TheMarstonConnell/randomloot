@@ -14,12 +14,17 @@
   "effects": [
     {
       "type": "bone_meal",
+      "on": "hold",
+      "target": "holder",
       "interval": {
         "base": 10,
-        "per_level": -3
+        "per_level": -3,
+        "operation": "add_value"
       },
       "radius": 5,
-      "blocks": "#randomloot:naturalist_targets"
+      "blocks": "#randomloot:naturalist_targets",
+      "center": "feet",
+      "shape": "box"
     }
   ]
 }

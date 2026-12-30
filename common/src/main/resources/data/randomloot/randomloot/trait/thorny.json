@@ -21,7 +21,8 @@
         "from": "damage",
         "times": {
           "base": 0.15,
-          "per_level": 0.15
+          "per_level": 0.15,
+          "operation": "add_value"
         }
       }
     }

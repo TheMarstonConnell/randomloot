@@ -20,7 +20,8 @@
       "damage_type": "#minecraft:is_fall",
       "reduce": {
         "base": 0.25,
-        "per_level": 0.25
+        "per_level": 0.25,
+        "operation": "add_value"
       }
     }
   ]

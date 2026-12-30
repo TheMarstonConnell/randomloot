@@ -13,6 +13,7 @@
     {
       "type": "bonus_damage",
       "on": "hit",
+      "target": "target",
       "share": {
         "from": "durability_used",
         "times": 0.5

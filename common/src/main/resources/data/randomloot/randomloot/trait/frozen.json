@@ -24,23 +24,27 @@
     {
       "type": "apply_effect",
       "on": "hit",
+      "target": "target",
       "effect": "minecraft:slowness",
       "seconds": 3,
       "amplifier": {
         "base": 1,
-        "per_level": 1
+        "per_level": 1,
+        "operation": "add_value"
       },
       "particles": true
     },
     {
       "type": "change_blocks",
       "on": "hold",
+      "target": "holder",
       "interval": 0.1,
       "center": "below",
       "shape": "disc",
       "radius": {
         "base": 3,
-        "per_level": 1
+        "per_level": 1,
+        "operation": "add_value"
       },
       "blocks": "minecraft:water",
       "into": "minecraft:frosted_ice",

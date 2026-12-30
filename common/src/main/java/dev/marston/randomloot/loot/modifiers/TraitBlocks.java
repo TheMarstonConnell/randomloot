@@ -47,7 +47,7 @@ public final class TraitBlocks {
 	private TraitBlocks() {
 		section("Damage");
 		effect("bonus_damage", "Deals extra damage: a share of the weapon's damage, a fixed amount, or both. This one grows as the gear wears down.",
-				"'on': 'hit', 'share': { 'from': 'durability_used', 'times': 0.5 }");
+				"'on': 'hit', 'target': 'target', 'share': { 'from': 'durability_used', 'times': 0.5 }");
 		effect("change_damage", "Changes the hit itself. Use it to reduce, multiply, add to, limit or cancel damage. `hit` is what you deal, `hurt` is what you take.",
 				"'on': 'hurt', 'reduce': 0.5, 'chance': 0.2");
 
@@ -55,37 +55,37 @@ public final class TraitBlocks {
 		effect("give", "Gives `health`, `food`, `experience`, `fire` (seconds to burn) or `durability`. A negative `amount` takes food, experience or durability away.",
 				"'what': 'health', 'on': 'kill', 'target': 'holder', 'amount': 2");
 		effect("apply_effect", "Gives any potion effect.",
-				"'on': 'hit', 'effect': 'minecraft:slowness', 'seconds': 3");
+				"'on': 'hit', 'target': 'target', 'effect': 'minecraft:slowness', 'seconds': 3");
 		effect("change_effects", "Changes potion effects somebody has: one `effect`, one `kind` (`beneficial`, `harmful` or `neutral`), or all. `multiply` their time (0 ends them), `add_seconds` or `add_levels`.",
-				"'on': 'eat', 'kind': 'harmful', 'multiply': 0.5");
+				"'on': 'eat', 'target': 'holder', 'kind': 'harmful', 'multiply': 0.5");
 
 		section("Doing things to a target");
-		effect("explode", "Makes an explosion.", "'on': 'kill', 'power': 2");
+		effect("explode", "Makes an explosion.", "'on': 'kill', 'target': 'target', 'power': 2");
 		effect("summon", "Spawns any entity: a bee, a lightning bolt, anything. With a `direction` you throw it, such as this fireball.",
-				"'on': 'use', 'entity': 'minecraft:fireball', 'direction': 'look', 'power': 1, 'cost': 20");
+				"'on': 'use', 'target': 'holder', 'entity': 'minecraft:fireball', 'direction': 'look', 'power': 1, 'cost': 20");
 
 		section("Breaking blocks");
 		effect("break_blocks", "Breaks more blocks at once in a [shape](#shapes-of-blocks).",
-				"'on': 'block_break', 'when': 'crouching', 'shape': 'vein', 'reach': 5");
+				"'on': 'block_break', 'target': 'holder', 'when': 'crouching', 'center': 'block', 'shape': 'vein', 'reach': 5");
 
 		section("Drops and experience");
 		effect("change_drops", "Changes what a block or mob drops: `times` for more, less or nothing, `with` for another item, or `smelted`. Works with `block_break` and `kill`. Careful: blocks that players placed count too.",
 				"'on': 'kill', 'items': 'minecraft:rotten_flesh', 'with': 'minecraft:leather', 'times': 2");
 		effect("drop", "Drops something extra: an `item`, or loot from any `loot_table`.",
-				"'on': 'kill', 'chance': 0.05, 'item': 'minecraft:emerald'");
+				"'on': 'kill', 'target': 'target', 'chance': 0.05, 'item': 'minecraft:emerald'");
 		effect("pull_items", "Pulls items to you from around you, or from around what you broke or killed. `instant` brings them at once.",
-				"'on': 'block_break', 'radius': 1, 'instant': true");
+				"'on': 'block_break', 'target': 'holder', 'radius': 1, 'instant': true");
 
 		section("The world around you");
 		effect("change_blocks", "Turns blocks into other blocks: the one you click or break, or the one somebody stands on, and those around it or in a [shape](#shapes-of-blocks). This one lets you walk on lava.",
-				"'on': 'hold', 'center': 'below', 'shape': 'disc', 'radius': 2, 'blocks': 'minecraft:lava', 'into': 'minecraft:obsidian'");
-		effect("place_block", "Places a block where you right-click, while you crouch. A `minecraft:fire` is lit, as with flint and steel.", "'block': 'minecraft:torch', 'wall_block': 'minecraft:wall_torch'");
-		effect("bone_meal", "Grows a nearby plant.", "'on': 'hold', 'interval': 10, 'radius': 5");
-		effect("highlight_blocks", "Makes blocks glow through walls.", "'on': 'hold', 'blocks': 'minecraft:diamond_ore', 'radius': 10, 'seconds': 5");
+				"'on': 'hold', 'target': 'holder', 'center': 'below', 'shape': 'disc', 'radius': 2, 'blocks': 'minecraft:lava', 'into': 'minecraft:obsidian'");
+		effect("place_block", "Places a block where you right-click, while you crouch. A `minecraft:fire` is lit, as with flint and steel.", "'on': 'use_on_block', 'target': 'holder', 'when': 'crouching', 'block': 'minecraft:torch', 'wall_block': 'minecraft:wall_torch'");
+		effect("bone_meal", "Grows a nearby plant.", "'on': 'hold', 'target': 'holder', 'interval': 10, 'center': 'feet', 'shape': 'box', 'radius': 5");
+		effect("highlight_blocks", "Makes blocks glow through walls.", "'on': 'hold', 'target': 'holder', 'blocks': 'minecraft:diamond_ore', 'center': 'feet', 'shape': 'box', 'radius': 10, 'seconds': 5");
 
 		section("Moving and shooting");
-		effect("launch", "Throws somebody `away` from you, or in another `direction`: `look`, `up` or `down`.", "'on': 'hit', 'strength': 1.5, 'lift': 0.5");
-		effect("teleport", "Teleports the way you look, or in another `direction`. With `down`, `into_blocks` sinks into the ground.", "'on': 'use', 'distance': 8, 'cost': 10");
+		effect("launch", "Throws somebody `away` from you, or in another `direction`: `look`, `up` or `down`.", "'on': 'hit', 'target': 'target', 'direction': 'away', 'strength': 1.5, 'lift': 0.5");
+		effect("teleport", "Teleports the way you look, or in another `direction`. With `down`, `into_blocks` sinks into the ground.", "'on': 'use', 'target': 'holder', 'direction': 'look', 'distance': 8, 'cost': 10");
 
 		section("Stats and durability");
 		effect("attribute", "Changes any attribute while the gear is in use, such as reach, speed, step height or maximum health. With `fluctuates`, the bonus changes every so many seconds.",
@@ -95,20 +95,20 @@ public final class TraitBlocks {
 				"'multiply': 2, 'when': 'raining'");
 
 		section("Looks and sounds");
-		effect("particles", "Shows particles.", "'on': 'hit', 'particle': { 'type': 'minecraft:crit' }");
+		effect("particles", "Shows particles.", "'on': 'hit', 'target': 'target', 'particle': { 'type': 'minecraft:crit' }");
 		effect("message", "Says something to a player, or one of a list. As a `whisper`, it is small and does not come often.",
-				"'on': 'level_up', 'text': ['Nice!', 'Stronger...']");
-		effect("play_sound", "Plays a sound.", "'on': 'kill', 'sound': 'minecraft:entity.player.levelup'");
+				"'on': 'level_up', 'target': 'holder', 'text': ['Nice!', 'Stronger...']");
+		effect("play_sound", "Plays a sound.", "'on': 'kill', 'target': 'target', 'sound': 'minecraft:entity.player.levelup'");
 
 		section("Combining and going further");
 		effect("run_all", "Does several effects together, behind one roll of the chance.",
-				"'on': 'hit', 'chance': 0.2, 'effects': [{ 'type': 'give', 'what': 'fire', 'amount': 4 }, { 'type': 'launch', 'strength': 1 }]");
+				"'on': 'hit', 'chance': 0.2, 'effects': [{ 'type': 'give', 'what': 'fire', 'target': 'target', 'amount': 4 }, { 'type': 'launch', 'target': 'target', 'strength': 1 }]");
 		effect("pick_one", "Does one of several effects at random. A higher `weight` makes one more likely.",
-				"'on': 'hit', 'effects': [{ 'type': 'give', 'what': 'fire', 'amount': 4, 'weight': 3 }, { 'type': 'summon', 'entity': 'minecraft:lightning_bolt' }]");
+				"'on': 'hit', 'effects': [{ 'type': 'give', 'what': 'fire', 'target': 'target', 'amount': 4, 'weight': 3 }, { 'type': 'summon', 'target': 'target', 'entity': 'minecraft:lightning_bolt' }]");
 		effect("count", "Remembers a number on the gear, for other effects of the trait to use. With `per_type`, it counts each kind of mob apart.",
-				"'on': 'kill', 'counter': 'kills', 'max': 10, 'tooltip': 'Kills: {count}'");
+				"'on': 'kill', 'target': 'holder', 'counter': 'kills', 'max': 10, 'tooltip': 'Kills: {count}'");
 		effect("run_function", "Runs your own `.mcfunction`, for anything there is no block for.",
-				"'on': 'hit', 'function': 'mypack:my_function'");
+				"'on': 'hit', 'target': 'target', 'function': 'mypack:my_function'");
 
 		trait("The simplest kind: one event, one effect.", """
 				{
@@ -117,7 +117,7 @@ public final class TraitBlocks {
 				  "description": "Poisons the target for {seconds} seconds.",
 				  "fits": ["#weapons"],
 				  "effects": [
-				    { "type": "apply_effect", "on": "hit", "effect": "minecraft:poison", "seconds": 4 }
+				    { "type": "apply_effect", "on": "hit", "target": "target", "effect": "minecraft:poison", "seconds": 4 }
 				  ]
 				}""");
 		trait("With levels, a chance and a condition. It only works at night, and the chance doubles each level: 10%, 20%, 40%. The `operation` says how a level changes the number, and without one it adds. See [numbers](#numbers).", """
@@ -139,10 +139,10 @@ public final class TraitBlocks {
 				  "description": "Each kill stores power. Hit in the air to release it.",
 				  "fits": ["sword"],
 				  "effects": [
-				    { "type": "count", "on": "kill", "counter": "power", "max": 5, "tooltip": "Power: {count}" },
-				    { "type": "bonus_damage", "on": "hit", "when": "airborne",
+				    { "type": "count", "on": "kill", "target": "holder", "counter": "power", "max": 5, "tooltip": "Power: {count}" },
+				    { "type": "bonus_damage", "on": "hit", "target": "target", "when": "airborne",
 				      "amount": { "from": "counter", "counter": "power", "times": 2 } },
-				    { "type": "count", "on": "hit", "when": "airborne", "counter": "power", "set": 0 }
+				    { "type": "count", "on": "hit", "target": "holder", "when": "airborne", "counter": "power", "set": 0 }
 				  ]
 				}""");
 		trait("A set bonus: speed while you wear three pieces with this trait.", """
@@ -152,7 +152,7 @@ public final class TraitBlocks {
 				  "description": "Wear three pieces to run faster.",
 				  "fits": ["#armor"],
 				  "effects": [
-				    { "type": "apply_effect", "on": "hold", "interval": 1, "effect": "minecraft:speed", "seconds": 2,
+				    { "type": "apply_effect", "on": "hold", "target": "holder", "interval": 1, "effect": "minecraft:speed", "seconds": 2,
 				      "when": ["first_of_set", { "from": "trait_pieces", "at_least": 3 }] }
 				  ]
 				}""");
@@ -292,7 +292,7 @@ public final class TraitBlocks {
 				value -> loadsWith(value, "\"amount\": 1" + (value.equals("custom") ? ", \"custom_event\": \"mypack:thing\"" : "")));
 		line("`custom` lets anything that can run a command set off a trait: a function, a command block, an advancement or a quest. This one answers `/randomloot trigger @a mypack:blessing`:");
 		line("");
-		effectCode("{ \"type\": \"give\", \"what\": \"health\", \"on\": \"custom\", \"custom_event\": \"mypack:blessing\", \"amount\": 10 }");
+		effectCode("{ \"type\": \"give\", \"what\": \"health\", \"on\": \"custom\", \"target\": \"holder\", \"custom_event\": \"mypack:blessing\", \"amount\": 10 }");
 
 		line("## Who: targets");
 		line("");
@@ -435,7 +435,7 @@ public final class TraitBlocks {
 					if (value.equals("counter")) {
 						// Reading a counter needs something that counts it.
 						loads(heal("hit", "\"amount\": { \"from\": \"counter\", \"counter\": \"x\" }")
-								+ ", { \"type\": \"count\", \"on\": \"hit\", \"counter\": \"x\" }");
+								+ ", { \"type\": \"count\", \"on\": \"hit\", \"target\": \"holder\", \"counter\": \"x\" }");
 					} else {
 						loadsWith("hit", "\"amount\": { \"from\": \"" + value + "\"" + (value.startsWith("nearby") ? ", \"radius\": 5" : "") + " }");
 					}
@@ -485,10 +485,10 @@ public final class TraitBlocks {
 		shapes.forEach((shape, text) -> {
 			String fields = "\"shape\": \"" + shape + "\", " + text[0];
 			line("| " + text[1] + " | `" + fields + "` |");
-			loads("{ \"type\": \"break_blocks\", \"on\": \"block_break\", " + fields + " }");
+			loads("{ \"type\": \"break_blocks\", \"on\": \"block_break\", \"target\": \"holder\", \"center\": \"block\", " + fields + " }");
 		});
 		for (String center : names(BlockSelection.Center.values())) {
-			loads("{ \"type\": \"change_blocks\", \"on\": \"jump\", \"into\": \"minecraft:glass\", \"center\": \"" + center + "\" }");
+			loads("{ \"type\": \"change_blocks\", \"on\": \"jump\", \"target\": \"holder\", \"shape\": \"box\", \"into\": \"minecraft:glass\", \"center\": \"" + center + "\" }");
 		}
 	}
 

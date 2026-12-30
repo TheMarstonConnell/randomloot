@@ -17,9 +17,11 @@
       "type": "give",
       "what": "fire",
       "on": "hit",
+      "target": "target",
       "amount": {
         "base": 2,
-        "per_level": 1
+        "per_level": 1,
+        "operation": "add_value"
       }
     }
   ]

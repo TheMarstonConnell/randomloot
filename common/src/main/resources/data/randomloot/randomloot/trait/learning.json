@@ -13,6 +13,7 @@
       "type": "give",
       "what": "experience",
       "on": "block_break",
+      "target": "holder",
       "amount": 3,
       "keep_amount": true,
       "every": 10,

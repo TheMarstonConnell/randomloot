@@ -12,6 +12,7 @@
     {
       "type": "summon",
       "on": "use",
+      "target": "holder",
       "entity": "minecraft:fireball",
       "direction": "look",
       "strength": 0.1,

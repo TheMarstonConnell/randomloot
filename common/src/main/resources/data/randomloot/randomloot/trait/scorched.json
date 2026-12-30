@@ -28,14 +28,17 @@
       "type": "give",
       "what": "fire",
       "on": "hit",
+      "target": "target",
       "amount": {
         "base": 4,
-        "per_level": 2
+        "per_level": 2,
+        "operation": "add_value"
       }
     },
     {
       "type": "apply_effect",
       "on": "hold",
+      "target": "holder",
       "effect": "minecraft:fire_resistance",
       "seconds": 3
     }

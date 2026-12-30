@@ -12,9 +12,12 @@
     {
       "type": "break_blocks",
       "on": "block_break",
+      "target": "holder",
       "when": "crouching",
       "shape": "area",
-      "radius": 1
+      "radius": 1,
+      "center": "block",
+      "depth": 1
     }
   ]
 }

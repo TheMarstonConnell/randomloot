@@ -12,6 +12,7 @@
     {
       "type": "summon",
       "on": "hit",
+      "target": "target",
       "entity": "minecraft:lightning_bolt",
       "charge": 10
     }

@@ -28,7 +28,8 @@ The mod's own files are the best examples: [`data/randomloot/randomloot/trait/`]
     {
       "type": "apply_effect",
       "on": "hit",
-      "chance": { "base": 0.25, "per_level": 0.25 },
+      "target": "target",
+      "chance": { "base": 0.25, "per_level": 0.25, "operation": "add_value" },
       "effect": "minecraft:slowness",
       "seconds": 3,
       "amplifier": 1
@@ -206,7 +207,7 @@ One entry of `any_of` has to match, and an entry matches when all its fields do:
 
 A trait can have any number of effects. Each has a `type`, and types are written without a namespace.
 
-Most effects can happen on any event. Say when with `on`, to whom with `target`, and add any conditions. The ones with a usual event need no `on`: they do what the mod's own traits do unless you change it.
+Most effects can happen on any event. Say when with `on`, to whom with `target`, and add any conditions. The ones with a usual event need no `on`: they do what the mod's own traits do unless you change it. The mod's own traits and the examples here write `on` and `target` out anyway, so you can see what there is to change.
 
 This one strikes everyone near the wearer with lightning when they are hurt at night:
 
@@ -264,6 +265,7 @@ This one strikes everyone near the wearer with lightning when they are hurt at n
   "type": "give",
   "what": "health",
   "on": "custom",
+  "target": "holder",
   "custom_event": "mypack:blessing",
   "amount": { "from": "amount" }
 }
@@ -340,8 +342,9 @@ This one kills a target with a fifth of its health left, and a little more each 
 {
   "type": "bonus_damage",
   "on": "hit",
+  "target": "target",
   "amount": 1000000,
-  "when": { "from": "target_health_share", "above": 0, "at_most": { "base": 0.2, "per_level": 0.05 } }
+  "when": { "from": "target_health_share", "above": 0, "at_most": { "base": 0.2, "per_level": 0.05, "operation": "add_value" } }
 }
 ```
 
@@ -355,6 +358,7 @@ With a nearby `target`, `when` still asks about the one the event is about, not 
 {
   "type": "apply_effect",
   "on": "hold",
+  "target": "holder",
   "interval": 1,
   "when": ["first_of_set", { "from": "trait_pieces", "at_least": 3 }],
   "effect": "minecraft:resistance",
@@ -437,7 +441,7 @@ A `message` with `whisper` is gray, and a player gets no more of them a minute t
 This makes what a player eats cure half of every harmful effect:
 
 ```json
-{ "type": "change_effects", "on": "eat", "kind": "harmful", "multiply": 0.5 }
+{ "type": "change_effects", "on": "eat", "target": "holder", "kind": "harmful", "multiply": 0.5 }
 ```
 
 #### Directions
@@ -473,6 +477,7 @@ A `minecraft:fireball` always needs a direction.
 {
   "type": "change_blocks",
   "on": "use_on_block",
+  "target": "holder",
   "blocks": "minecraft:stone",
   "into": "minecraft:gold_block",
   "radius": 1,
@@ -491,10 +496,10 @@ This trait builds up a charge by sneaking, up to 5, and spends it on the next hi
 
 ```json
 "effects": [
-  { "type": "count", "on": "hold", "when": "crouching", "interval": 1,
+  { "type": "count", "on": "hold", "target": "holder", "when": "crouching", "interval": 1,
     "counter": "charge", "max": 5, "tooltip": "Charge: {count}" },
-  { "type": "bonus_damage", "on": "hit", "amount": { "from": "counter", "counter": "charge", "times": 2 } },
-  { "type": "count", "on": "hit", "counter": "charge", "set": 0 }
+  { "type": "bonus_damage", "on": "hit", "target": "target", "amount": { "from": "counter", "counter": "charge", "times": 2 } },
+  { "type": "count", "on": "hit", "target": "holder", "counter": "charge", "set": 0 }
 ]
 ```
 
@@ -504,8 +509,8 @@ With `per_type`, it counts each kind of entity apart. `{most}` in the tooltip is
 
 ```json
 "effects": [
-  { "type": "bonus_damage", "on": "hit", "share": 0.05, "when": { "most_counted": "kills" } },
-  { "type": "count", "on": "kill", "counter": "kills", "per_type": true,
+  { "type": "bonus_damage", "on": "hit", "target": "target", "share": 0.05, "when": { "most_counted": "kills" } },
+  { "type": "count", "on": "kill", "target": "holder", "counter": "kills", "per_type": true,
     "tooltip": "{most} +{share:percent}%", "tooltip_zero": "No nemesis yet" }
 ]
 ```
@@ -520,8 +525,8 @@ With `per_type`, it counts each kind of entity apart. `{most}` in the tooltip is
   "on": "hit",
   "chance": 0.2,
   "effects": [
-    { "type": "give", "what": "fire", "amount": 4, "weight": 3 },
-    { "type": "summon", "entity": "minecraft:lightning_bolt" },
+    { "type": "give", "what": "fire", "target": "target", "amount": 4, "weight": 3 },
+    { "type": "summon", "target": "target", "entity": "minecraft:lightning_bolt" },
     { "type": "give", "what": "health", "target": "holder", "amount": 2 }
   ]
 }
@@ -566,7 +571,7 @@ These change the damage or the drops themselves. They need an `on`, take the [co
   "type": "change_drops",
   "on": "block_break",
   "block_type": "#c:ores",
-  "chance": { "base": 0.1, "per_level": 0.1 },
+  "chance": { "base": 0.1, "per_level": 0.1, "operation": "add_value" },
   "times": 2,
   "except": "#c:ores"
 }

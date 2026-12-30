@@ -18,7 +18,8 @@
       "on": "hurt",
       "chance": {
         "base": 0.1,
-        "per_level": 0.1
+        "per_level": 0.1,
+        "operation": "add_value"
       },
       "reduce": 0.5,
       "sound": "minecraft:item.shield.block"

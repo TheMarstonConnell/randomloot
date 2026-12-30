@@ -13,12 +13,15 @@
     {
       "type": "launch",
       "on": "hit",
+      "target": "target",
       "strength": 0.4,
-      "lift": 0.3
+      "lift": 0.3,
+      "direction": "away"
     },
     {
       "type": "apply_effect",
       "on": "hold",
+      "target": "holder",
       "effect": "minecraft:slowness",
       "seconds": 2
     }

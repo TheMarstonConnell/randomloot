@@ -12,6 +12,7 @@
     {
       "type": "bonus_damage",
       "on": "hit",
+      "target": "target",
       "share": {
         "from": "target_crowd",
         "radius": 10,

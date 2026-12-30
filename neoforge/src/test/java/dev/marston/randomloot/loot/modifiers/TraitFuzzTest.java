@@ -291,6 +291,32 @@ class TraitFuzzTest {
 				.filter(entry -> entry.isJsonPrimitive() && entry.getAsJsonPrimitive().isString()).map(JsonElement::getAsString).toList();
 	}
 
+	/** People copy these, so what an effect happens on, to whom and where is not left to a default. */
+	@Test
+	void ownTraitsAndExamplesSpellThingsOut() {
+		Map<String, JsonObject> definitions = new TreeMap<>();
+		ModifierRegistry.builtIn().forEach((tag, trait) -> definitions.put(tag, trait.source.deepCopy().getAsJsonObject()));
+		TraitBlocks.examples().forEach((name, json) -> definitions.put(name, JsonParser.parseString(json).getAsJsonObject()));
+
+		List<String> hidden = new ArrayList<>();
+		definitions.forEach((name, definition) -> {
+			for (Spot spot : spots(definition, definition, "trait", new ArrayList<>())) {
+				for (String key : List.of("on", "target", "shape", "center")) {
+					// Only where the loader would take it.
+					if (spot.object.has("type") && !spot.object.has(key)
+							&& String.valueOf(with(spot, key, new JsonPrimitive("nonsense"))).contains(key + " should be one of")) {
+						hidden.add(name + " " + spot.place + ": " + key);
+					}
+				}
+				if (!name.startsWith("example") && spot.object.has("per_level") && !spot.object.get("per_level").isJsonArray()
+						&& !spot.object.has("operation")) {
+					hidden.add(name + ": operation");
+				}
+			}
+		});
+		assertEquals(List.of(), hidden);
+	}
+
 	/** What the loader says to the definition with {@code value} at {@code key}, or null if it takes it. */
 	@Nullable
 	private static String with(Spot spot, String key, JsonElement value) {

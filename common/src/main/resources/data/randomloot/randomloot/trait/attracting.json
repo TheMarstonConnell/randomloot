@@ -12,6 +12,7 @@
     {
       "type": "pull_items",
       "on": "block_break",
+      "target": "holder",
       "instant": true,
       "radius": 1
     }

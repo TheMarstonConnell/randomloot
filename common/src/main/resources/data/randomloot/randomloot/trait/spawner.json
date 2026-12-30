@@ -11,7 +11,13 @@
   "effects": [
     {
       "type": "highlight_blocks",
-      "blocks": "minecraft:spawner"
+      "on": "hold",
+      "target": "holder",
+      "blocks": "minecraft:spawner",
+      "center": "feet",
+      "shape": "box",
+      "radius": 10,
+      "seconds": 5
     }
   ]
 }
