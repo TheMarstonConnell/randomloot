@@ -63,6 +63,7 @@ public final class TraitFuzz {
 	private static final List<String> STATES = List.of("always", "crouching", "standing", "sprinting", "airborne",
 			"full_health", "on_fire", "in_water", "underwater", "in_rain", "day", "night", "clear", "raining",
 			"thundering");
+	private static final List<String> SHAPES = List.of("vein", "tree", "area", "line", "box", "disc");
 	/** These are about the holder's gear, so a target has none. */
 	private static final List<String> GEAR_STATES = List.of("owner", "first_of_set");
 	private static final List<String> TRAITS = List.of("veiny", "randomloot:critical", "fuzz:t1", "fuzz:nobody");
@@ -463,7 +464,7 @@ public final class TraitFuzz {
 		}
 
 		private void shape() {
-			String shape = List.of("vein", "tree", "area", "line", "box", "disc").get(this.random.nextInt(6));
+			String shape = SHAPES.get(this.random.nextInt(SHAPES.size()));
 			this.json.addProperty("shape", shape);
 			switch (shape) {
 			case "area" -> maybe(() -> level("radius", 0, 2)).maybe(() -> level("depth", 0, 3));

@@ -27,7 +27,6 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -57,11 +56,6 @@ final class BlockEffects {
 	private static final float MAX_POWER = 128;
 
 	private BlockEffects() {
-	}
-
-	/** Whether the effect breaks along with a block that is being broken, which is not its own to break. */
-	private static boolean isBreaking(TraitEvent event, LivingEntity subject) {
-		return event.on() == On.BLOCK_BREAK && subject == event.holder();
 	}
 
 	/** Whether the holder may turn the block into another. Mobs may not. */
@@ -161,7 +155,7 @@ final class BlockEffects {
 		Predicate<BlockState> none = state -> false;
 		action("break_blocks", On.BLOCK_BREAK, Target.HOLDER, 0, (f, trigger) -> {
 			f.require("shape");
-			BlockSelection selection = BlockSelection.read(f, 1, BlockSelection.Center.BLOCK, 64);
+			BlockSelection selection = new BlockSelection(f, 1, BlockSelection.Center.BLOCK, 64, List.of());
 			return fx -> {
 				LevelValue size = selection.size(fx);
 				fx.act = (event, subject) -> {
@@ -171,8 +165,10 @@ final class BlockEffects {
 					ServerLevel level = event.serverLevel();
 					ItemStack gear = event.gear();
 					boolean broke = false;
-					for (BlockPos pos : selection.find(fx, size, event, subject, !isBreaking(event, subject), gear::isCorrectToolForDrops,
-							(pos, state) -> !level.getBlockState(pos).isAir() && state.getDestroySpeed(level, pos) >= 0
+					for (BlockPos pos : selection.find(fx, size, event, subject, gear::isCorrectToolForDrops,
+							// The block that is being broken is not the effect's own to break.
+							(pos, state) -> !(event.on() == On.BLOCK_BREAK && pos.equals(event.blockPos()))
+									&& !level.getBlockState(pos).isAir() && state.getDestroySpeed(level, pos) >= 0
 									&& level.mayInteract(player, pos)).get()) {
 						if (!gear.isEmpty() && LootUtils.breakBlockAsPlayer(gear, pos, player, level, level.getBlockState(pos))) {
 							broke = true;
@@ -185,12 +181,12 @@ final class BlockEffects {
 		});
 		action("change_blocks", (f, trigger) -> {
 			Block into = f.decode("into", BLOCK);
-			BlockSelection selection = BlockSelection.read(f, 0, BlockSelection.Center.BLOCK, 64);
+			BlockSelection selection = new BlockSelection(f, 0, BlockSelection.Center.BLOCK, 64, List.of());
 			return fx -> {
 				LevelValue size = selection.size(fx);
 				fx.act = (event, subject) -> {
 					Level level = event.level();
-					Supplier<List<BlockPos>> found = selection.find(fx, size, event, subject, true, state -> !state.isAir(),
+					Supplier<List<BlockPos>> found = selection.find(fx, size, event, subject, state -> !state.isAir(),
 							(pos, state) -> mayChange(event, pos, state, into)
 									// Not over something that took the broken block's place, nor for one with contents.
 									&& (level.getBlockState(pos) == state || level.getBlockState(pos).canBeReplaced()));
@@ -231,14 +227,14 @@ final class BlockEffects {
 		});
 		action("bone_meal", On.HOLD, Target.HOLDER, 0, (f, trigger) -> {
 			needsPace(f, trigger);
-			BlockSelection selection = BlockSelection.read(f, 5, BlockSelection.Center.FEET, BlockSelection.MAX_BLOCKS,
+			BlockSelection selection = new BlockSelection(f, 5, BlockSelection.Center.FEET, BlockSelection.MAX_BLOCKS,
 					tag(RandomLoot.MODID, "naturalist_targets"));
 			return fx -> {
 				LevelValue size = selection.size(fx);
 				fx.act = (event, subject) -> {
 					ServerLevel level = event.serverLevel();
-					List<BlockPos> targets = selection.find(fx, size, event, subject, true, state -> false,
-							(pos, state) -> state.getBlock() instanceof BonemealableBlock plant
+					List<BlockPos> targets = selection.find(fx, size, event, subject, none,
+							(pos, state) -> level.getBlockState(pos) == state && state.getBlock() instanceof BonemealableBlock plant
 									&& plant.isValidBonemealTarget(level, pos, state, BonemealSource.INTERACTION)
 									&& level.mayInteract(event.holder(), pos)).get();
 					if (targets.isEmpty()) {
@@ -258,12 +254,12 @@ final class BlockEffects {
 		});
 		action("highlight_blocks", On.HOLD, Target.HOLDER, 0, (f, trigger) -> {
 			f.require("blocks");
-			BlockSelection selection = BlockSelection.read(f, 10, BlockSelection.Center.FEET, BlockSelection.MAX_BLOCKS);
+			BlockSelection selection = new BlockSelection(f, 10, BlockSelection.Center.FEET, BlockSelection.MAX_BLOCKS, List.of());
 			LevelValue seconds = f.notNegative("seconds", f.level("seconds", 5));
 			return fx -> {
 				LevelValue size = selection.size(fx);
 				fx.act = (event, subject) -> HighlightBlocks.isDue(event) && HighlightBlocks.mark(event.serverLevel(),
-						selection.find(fx, size, event, subject, true, state -> false,
+						selection.find(fx, size, event, subject, none,
 								(pos, state) -> HighlightBlocks.isUnmarked(event.serverLevel(), pos)).get(), fx.at(seconds));
 			};
 		});

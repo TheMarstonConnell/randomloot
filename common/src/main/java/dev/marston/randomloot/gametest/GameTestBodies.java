@@ -3802,7 +3802,13 @@ public final class GameTestBodies {
 	public static void changedBlocksTakeAShape(GameTestHelper helper) {
 		withPack(helper, writePack("sh/randomloot/trait/midas.json", """
 				{ "name": "Midas", "description": "x", "fits": ["#any"],
-				  "effects": [{ "type": "change_blocks", "on": "jump", "shape": "vein", "into": "minecraft:gold_block" }] }"""), () -> {
+				  "effects": [{ "type": "change_blocks", "on": "jump", "shape": "vein", "into": "minecraft:gold_block" }] }""",
+				"sh/randomloot/trait/sower.json", """
+				{ "name": "Sower", "description": "x", "fits": ["#any"],
+				  "effects": [{ "type": "bone_meal", "on": "block_break", "center": "block", "blocks": "minecraft:wheat" }] }""",
+				"sh/randomloot/trait/trapdoor.json", """
+				{ "name": "Trapdoor", "description": "x", "fits": ["#any"],
+				  "effects": [{ "type": "break_blocks", "on": "block_break", "center": "below", "shape": "box", "radius": 0 }] }"""), () -> {
 			ServerLevel level = helper.getLevel();
 			BlockPos floor = resetFuzzArena(helper);
 			ItemStack frozen = newTool(ToolType.SWORD, "frozen");
@@ -3815,6 +3821,14 @@ public final class GameTestBodies {
 			TraitDispatch.tick(frozen, player);
 			helper.assertTrue(level.getBlockState(floor.east()).is(due ? Blocks.FROSTED_ICE : Blocks.WATER), "should freeze every other tick");
 			helper.assertTrue(level.getBlockState(floor.west()) == flowing, "should leave flowing water");
+
+			// A crop that is gone already, as after a break on Fabric, and a floor that is not what was broken.
+			ItemStack sower = newTool(ToolType.PICKAXE, "sh:sower");
+			TraitDispatch.blockBroken(sower, Blocks.WHEAT.defaultBlockState(), floor.above(3), player);
+			ItemStack trapdoor = newTool(ToolType.PICKAXE, "sh:trapdoor");
+			player.setItemInHand(InteractionHand.MAIN_HAND, trapdoor);
+			TraitDispatch.blockBroken(trapdoor, Blocks.STONE.defaultBlockState(), floor.above(3), player);
+			helper.assertTrue(level.getBlockState(floor).isAir(), "should break the block below when another one breaks");
 
 			player.setItemInHand(InteractionHand.MAIN_HAND, newTool(ToolType.PICKAXE, "sh:midas"));
 			for (BlockPos pos : List.of(floor, floor.south(), floor.south().south())) {

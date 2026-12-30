@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 import net.minecraft.core.BlockPos;
@@ -66,7 +67,8 @@ final class BlockSelection {
 	private final LevelValue max;
 	private final boolean keepsSize;
 
-	private BlockSelection(JsonFields f, float radius, Center center, int max, List<TagOrElementLocation> blocks) {
+	/** The arguments after {@code f} are what a definition that leaves them out gets. */
+	BlockSelection(JsonFields f, float radius, Center center, int max, List<TagOrElementLocation> blocks) {
 		this.shape = f.choice("shape", Shape.class, Shape.BOX);
 		this.center = f.choice("center", Center.class, center);
 		boolean connected = isConnected();
@@ -79,15 +81,6 @@ final class BlockSelection {
 		this.except = TraitEffectTypes.blocks(f, "except", List.of());
 		this.max = f.atMost("max", f.count("max", max, 1), MAX_BLOCKS);
 		this.keepsSize = f.flag("keep_size", false);
-	}
-
-	/** The arguments are what a definition that leaves them out gets. */
-	static BlockSelection read(JsonFields f, float radius, Center center, int max) {
-		return read(f, radius, center, max, List.of());
-	}
-
-	static BlockSelection read(JsonFields f, float radius, Center center, int max, List<TagOrElementLocation> blocks) {
-		return new BlockSelection(f, radius, center, max, blocks);
 	}
 
 	private boolean isConnected() {
@@ -107,11 +100,10 @@ final class BlockSelection {
 	 * Looks where to start, and returns what finds the blocks from there, nearest first. Those
 	 * can be two moments: a block being broken is still there, and only known now.
 	 *
-	 * @param first     whether the first block can be one of them
 	 * @param otherwise which blocks will do if the definition names none
 	 * @param usable    what else the effect asks of a block
 	 */
-	Supplier<List<BlockPos>> find(TraitEffect fx, LevelValue size, TraitEvent event, LivingEntity subject, boolean first,
+	Supplier<List<BlockPos>> find(TraitEffect fx, LevelValue size, TraitEvent event, LivingEntity subject,
 			Predicate<BlockState> otherwise, BiPredicate<BlockPos, BlockState> usable) {
 		Level level = event.level();
 		BlockPos origin = switch (this.center) {
@@ -137,7 +129,7 @@ final class BlockSelection {
 			if (isConnected() && !wanted.test(start)) {
 				return found;
 			}
-			if (first && part.test(origin)) {
+			if (part.test(origin)) {
 				found.add(origin.immutable());
 			}
 			int left = most - found.size();
@@ -147,8 +139,8 @@ final class BlockSelection {
 			}
 			// A line of 5 is the first block and 5 more.
 			Stream<BlockPos> others = switch (this.shape) {
-			case AREA -> area(origin, event.holder(), reach, layers).stream();
-			case LINE -> area(origin, event.holder(), 0, layers).stream();
+			case AREA -> area(origin, event.holder(), reach, layers);
+			case LINE -> area(origin, event.holder(), 0, layers);
 			case DISC -> around(origin, reach, 0).filter(pos -> Mth.square(pos.getX() - origin.getX())
 					+ Mth.square(pos.getZ() - origin.getZ()) <= reach * reach);
 			default -> around(origin, reach, reach);
@@ -162,24 +154,16 @@ final class BlockSelection {
 		return StreamSupport.stream(BlockPos.withinBoxByManhattanDistance(center, radius, height, radius).spliterator(), false);
 	}
 
-	/** The layers of blocks around and behind {@code center} as the miner looks at it, without itself. */
-	private static List<BlockPos> area(BlockPos center, LivingEntity miner, int radius, int depth) {
+	/** The layers of blocks around and behind {@code center} as the miner looks at it. */
+	private static Stream<BlockPos> area(BlockPos center, LivingEntity miner, int radius, int depth) {
 		// Across the look direction: horizontal when looking up or down, else upright.
 		boolean flat = Math.abs(miner.getXRot()) > 45;
 		Direction.Axis outer = !flat && miner.getDirection().getAxis() == Direction.Axis.X ? Direction.Axis.Z : Direction.Axis.X;
 		Direction.Axis inner = flat ? Direction.Axis.Z : Direction.Axis.Y;
 		Direction away = !flat ? miner.getDirection() : miner.getXRot() > 0 ? Direction.DOWN : Direction.UP;
-		List<BlockPos> positions = new ArrayList<>();
-		for (int layer = 0; layer < depth; layer++) {
-			for (int a = -radius; a <= radius; a++) {
-				for (int b = -radius; b <= radius; b++) {
-					if (layer != 0 || a != 0 || b != 0) {
-						positions.add(center.relative(away, layer).relative(outer, a).relative(inner, b));
-					}
-				}
-			}
-		}
-		return positions;
+		return IntStream.range(0, depth).mapToObj(layer -> center.relative(away, layer))
+				.flatMap(middle -> IntStream.rangeClosed(-radius, radius).mapToObj(a -> middle.relative(outer, a)))
+				.flatMap(column -> IntStream.rangeClosed(-radius, radius).mapToObj(b -> column.relative(inner, b)));
 	}
 
 	/** Adds up to {@code max} blocks that connect to {@code origin} in {@code reach} steps, nearest first. */
