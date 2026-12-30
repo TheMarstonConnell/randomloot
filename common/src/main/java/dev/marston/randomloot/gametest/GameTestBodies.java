@@ -4085,10 +4085,18 @@ public final class GameTestBodies {
 						{ "type": "change_durability", "multiply": 3, "when": "crouching" }"""),
 				"cd/randomloot/trait/half.json", each.formatted("""
 						{ "type": "change_durability", "reduce": 0.5 }"""),
+				// In place of two traits that have an advancement for being used.
+				"randomloot/randomloot/trait/executioner.json", each.formatted("""
+						{ "type": "change_durability", "multiply": 2 }"""),
+				"randomloot/randomloot/trait/haileys_wrath.json", each.formatted("""
+						{ "type": "change_damage", "on": "hurt", "multiply": 0.5 }"""),
 				"cd/randomloot/trait/tough.json", each.formatted("""
 						{ "type": "change_durability", "max": 2 }"""),
 				"cd/randomloot/trait/brew.json", each.formatted("""
 						{ "type": "change_effects", "on": "use", "kind": "beneficial", "multiply": 2, "add_levels": 1, "max": 20 }"""),
+				"cd/randomloot/trait/huge.json", each.formatted("""
+						{ "type": "change_effects", "on": "use", "effect": "minecraft:speed", "add_levels": 2147483647 },
+						{ "type": "count", "on": "use", "counter": "uses", "add": 2147483647, "max": 9 }"""),
 				"cd/randomloot/trait/cure.json", each.formatted("""
 						{ "type": "change_effects", "on": "use", "kind": "harmful", "add_seconds": -4, "add_levels": -1 }"""),
 				"cd/randomloot/trait/burn.json", each.formatted("""
@@ -4101,6 +4109,11 @@ public final class GameTestBodies {
 			TraitDispatch.spendDurability(rusty, 5, player, EquipmentSlot.MAINHAND);
 			player.setPose(Pose.STANDING);
 			helper.assertTrue(rusty.getDamageValue() == 20, "crouching, three times as fast: " + rusty.getDamageValue());
+			helper.assertFalse(advancementDone(helper, player, "executioner_kill") || advancementDone(helper, player, "beekeeper"), "neither is used yet");
+			TraitDispatch.spendDurability(oldGear(player, ToolType.PICKAXE, "executioner", tag -> { }), 5, player, EquipmentSlot.MAINHAND);
+			assertAdvancementDone(helper, player, "executioner_kill");
+			TraitDispatch.wearerHurt(oldGear(player, ToolType.PICKAXE, "haileys_wrath", tag -> { }), player, player.damageSources().generic(), 4);
+			assertAdvancementDone(helper, player, "beekeeper");
 			ItemStack tough = oldGear(player, ToolType.PICKAXE, "cd:tough", tag -> { });
 			TraitDispatch.spendDurability(tough, 50, player, EquipmentSlot.MAINHAND);
 			helper.assertTrue(tough.getDamageValue() == 2, "at most 2 at once: " + tough.getDamageValue());
@@ -4135,6 +4148,11 @@ public final class GameTestBodies {
 			assertEffect(helper, player, MobEffects.SPEED, 150, 1);
 			TraitDispatch.tick(oldGear(player, ToolType.SWORD, "overgrown", tag -> { }), player);
 			helper.assertTrue(!player.hasEffect(MobEffects.POISON), "Overgrown should cure poison");
+			ItemStack huge = oldGear(player, ToolType.PICKAXE, "cd:huge", tag -> { });
+			TraitDispatch.use(huge, player);
+			TraitDispatch.use(huge, player);
+			assertEffect(helper, player, MobEffects.SPEED, 150, 255);
+			helper.assertTrue(counter(huge, "cd:huge", "uses") == 9, "a huge number should stop at the most, not start over");
 		});
 		helper.succeed();
 	}

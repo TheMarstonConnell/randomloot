@@ -37,6 +37,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Made-up trait definitions: valid ones have to load and survive being saved, broken ones have to say what is wrong. */
 class TraitFuzzTest {
 
+	/** All that the loader knows but may refuse in that place. Anything else has to come up. */
+	private static final Pattern REFUSED = Pattern.compile("(attribute|change_durability): (cooldown|interval)"
+			+ "|change_(damage|drops): interval|bonus_damage\\.target: holder|count\\.target: (?!holder).*"
+			+ "|change_damage\\.on: (?!(hit|hurt)$).*|change_drops\\.on: (?!(block_break|kill)$).*|trait\\.color: §.");
+
 	private static final int DEFINITIONS = 5000;
 	private static final RegistryOps<JsonElement> OPS = RegistryOps.create(JsonOps.INSTANCE,
 			RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY));
@@ -236,6 +241,7 @@ class TraitFuzzTest {
 		assertTrue(known.size() > 60 && known.get("trait").contains("found_in") && known.get("count.on").contains("shield_block"), known.toString());
 
 		List<String> never = new ArrayList<>();
+		Set<String> refused = new TreeSet<>();
 		known.forEach((place, options) -> {
 			for (String option : options) {
 				if (made.getOrDefault(place, Set.of()).contains(option)) {
@@ -246,14 +252,18 @@ class TraitFuzzTest {
 				String key = isField ? option : place.substring(place.lastIndexOf('.') + 1);
 				List<JsonElement> tried = isField ? values.getOrDefault(option, List.of()) : List.of(new JsonPrimitive(option));
 				// The loader may know it, and refuse it there whatever the rest says.
-				boolean refused = !tried.isEmpty() && spots.containsKey(owner) && spots.get(owner).stream().filter(spot -> isField || spot.object.has(key)).limit(200)
+				boolean isRefused = !tried.isEmpty() && spots.containsKey(owner) && spots.get(owner).stream().filter(spot -> isField || spot.object.has(key)).limit(200)
 						.noneMatch(spot -> with(spot, key, tried.get(random.nextInt(tried.size()))) == null);
-				if (!refused) {
+				if (isRefused) {
+					refused.add(place + ": " + option);
+				} else {
 					never.add(place + ": " + option);
 				}
 			}
 		});
 		assertEquals(List.of(), never);
+		refused.removeIf(REFUSED.asMatchPredicate());
+		assertEquals(Set.of(), refused, "refused, or never made with what it needs");
 		for (String type : TraitFuzz.types()) {
 			assertTrue(spots.get(type).size() > 100, type + " came up only " + spots.get(type).size() + " times");
 		}
@@ -261,7 +271,7 @@ class TraitFuzzTest {
 
 	/** Where a field's options are counted: together for one that takes the same ones wherever it is. */
 	private static String optionsOf(String place, String key) {
-		return Set.of("when", "not", "any_of", "all_of").contains(key) ? "state" : key.equals("from") ? key : place + "." + key;
+		return Set.of("when", "not", "any_of", "all_of", "holder").contains(key) || (place + key).equals("checktarget") ? "state" : key.equals("from") ? key : place + "." + key;
 	}
 
 	/** An object somewhere in a definition, and what kind of object that is. */

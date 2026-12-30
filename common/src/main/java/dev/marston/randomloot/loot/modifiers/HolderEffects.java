@@ -232,7 +232,7 @@ final class HolderEffects {
 						continue;
 					}
 					float times = fx.at(multiply);
-					int level = Math.min(active.getAmplifier() + fx.whole(addLevels), 255);
+					int level = (int) Math.clamp((long) active.getAmplifier() + fx.whole(addLevels), -1, 255);
 					int ticks = active.getDuration();
 					int left = ticks;
 					if (!active.isInfiniteDuration()) {
@@ -462,7 +462,7 @@ final class HolderEffects {
 					String name = perType ? Counters.of(counter, event.other()) : counter;
 					long time = event.level().getGameTime();
 					int before = Counters.get(event.gear(), fx.trait.tagName(), name, time);
-					int after = Math.clamp((long) (set ? fx.whole(amount) : before + fx.whole(amount)), 0, Math.max(0, fx.whole(max)));
+					int after = Math.clamp((set ? 0L : before) + fx.whole(amount), 0, Math.max(0, fx.whole(max)));
 					int lasts = Math.round(fx.at(expiresAfter) * 20);
 					// Writing to held gear resets the block its holder is mining, so only when there is something to write.
 					if (after == before && (lasts == 0 || after == 0)) {

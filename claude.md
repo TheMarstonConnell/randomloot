@@ -343,7 +343,7 @@ git worktree list
 
 1. **Create a git worktree first** (see above section)
 2. **Define it**: `common/src/main/resources/data/randomloot/randomloot/trait/<tagname>.json` (fields and effect types: `TRAITS.md`), and add the tag to `TraitLoader.BUILT_IN`. That is the registration, the wiki group and the `<tag>_enabled` config toggle (`Config` loops the built-in traits). The file name is frozen once shipped: gear, the recipe, the config key and the lang keys all use it.
-3. **Only if no effect type does what you need**, register one in `HitEffects`, `DropEffects`, `BlockEffects` or `HolderEffects`, as below: `action(...)` for something that can happen on any event, `bonus(...)` for extra damage, `crouching(...)`, `choosing(...)` for what changes the event itself, or `passive(...)`. It gets `on`, `target`, `cost` and the conditions for free, so never check a chance or a crouch in one. Read every number as a `LevelValue` (`f.level`, `f.count` for whole ones, `f.reach` for blocks) and ask for it with `fx.at(value)`. A setting that gear keeps goes through `fx.kept`/`keptWhole`, which stores a plain number and reads anything that grows from the file. Something that changes the block of a `block_break` goes through `fx.toBlock`, because that block is still there on NeoForge and gone on Fabric until the tick ends (`Later`). Add its row to `TRAITS.md`, its entry to `TraitBlocks` and its fields to `TraitFuzz` (the tests check all three).
+3. **Only if no effect type does what you need**, register one in `HitEffects`, `DropEffects`, `BlockEffects` or `HolderEffects`, as below: `action(...)` for something that can happen on any event, `crouching(...)`, `choosing(...)` for what changes the event itself, or `passive(...)`. It gets `on`, `target`, `cost` and the conditions for free, so never check a chance or a crouch in one. Read every number as a `LevelValue` (`f.level`, `f.count` for whole ones, `f.reach` for blocks) and ask for it with `fx.at(value)`. A setting that gear keeps goes through `fx.kept`/`keptWhole`, which stores a plain number and reads anything that grows from the file. Something that changes the block of a `block_break` goes through `fx.toBlock`, because that block is still there on NeoForge and gone on Fabric until the tick ends (`Later`). Add its row to `TRAITS.md`, its entry to `TraitBlocks` and its fields to `TraitFuzz` (the tests check all three).
 4. Add the recipe JSON in `data/randomloot/recipe/trait_<tagname>.json`
 5. **Regenerate** the docs (the GenWiki gotcha at the end of this file; it writes the trait's `MODIFIERS.md` entry and its `lang/en_us.json` keys) and the trait fixtures (`TraitFixtureTest`, below). Read both diffs: they should show the new trait and nothing else.
 
@@ -399,7 +399,8 @@ git worktree list
 // { "name": "Tallying", "fits": ["#weapons"], "levels": { "max": 3 }, "description":
 //   "Every tenth hit deals {damage} bonus damage.",
 //   "effects": [{ "type": "tally", "damage": { "base": 1, "per_level": 1 } }] }
-bonus("tally", (f, trigger) -> {
+action("tally", On.HIT, null, 0, (f, trigger) -> {
+    requireOther(f, trigger); // extra damage is not for the holder
     // Once per definition: read its fields.
     LevelValue damage = f.level("damage");
     return fx -> {

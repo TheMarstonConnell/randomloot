@@ -25,9 +25,9 @@ import java.util.function.Consumer;
 import java.util.stream.Stream;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Registry;
-import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.storage.loot.BuiltInLootTables;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -89,8 +89,10 @@ public final class TraitFuzz {
 	private static final List<String> ENTITIES = List.of("minecraft:zombie", "minecraft:cow", "minecraft:player",
 			"#minecraft:skeletons", "fuzz:missing");
 	private static final List<String> ITEMS = List.of("minecraft:coal", "minecraft:leather", "minecraft:bread", "#minecraft:logs");
-	private static final List<String> BIOMES = List.of("minecraft:plains", "#minecraft:is_ocean", "fuzz:missing");
-	private static final List<String> DIMENSIONS = List.of("minecraft:overworld", "minecraft:the_nether", "fuzz:missing");
+	private static final List<String> BIOMES = List.of("minecraft:plains", "minecraft:desert", "minecraft:the_end",
+			"#minecraft:is_ocean", "#minecraft:is_nether", "fuzz:missing");
+	private static final List<String> DIMENSIONS = List.of("minecraft:overworld", "minecraft:the_nether",
+			"minecraft:the_end", "fuzz:missing");
 	private static final List<String> STATES = List.of("always", "crouching", "standing", "sprinting", "airborne",
 			"full_health", "on_fire", "in_water", "underwater", "in_rain", "day", "night", "clear", "raining",
 			"thundering");
@@ -117,9 +119,14 @@ public final class TraitFuzz {
 			"{ \"type\": \"minecraft:any_of\", \"terms\": [{ \"type\": \"minecraft:random_chance\", \"chance\": 0.5 },"
 					+ " { \"type\": \"minecraft:location_check\", \"predicate\": {} }] }");
 
-	private static final List<String> SIMPLE_PARTICLES = BuiltInRegistries.PARTICLE_TYPE.stream()
-			.filter(SimpleParticleType.class::isInstance)
-			.map(type -> "{ \"type\": \"" + BuiltInRegistries.PARTICLE_TYPE.getKey(type) + "\" }").toList();
+	/** Every type, with all the fields that any of them needs. The rest is ignored. */
+	private static final List<String> PARTICLES = BuiltInRegistries.PARTICLE_TYPE.keySet().stream()
+			.map(type -> "{ \"type\": \"" + type + "\", \"color\": 16711680, \"from_color\": 255, \"to_color\": 65280, \"scale\": 1, \"power\": 1,"
+					+ " \"block_state\": \"minecraft:stone\", \"item\": \"minecraft:stick\", \"roll\": 1, \"delay\": 1, \"radius\": 1,"
+					+ " \"water_blocks\": 1, \"burst_impulse_base\": 1, \"target\": [0, 0, 0], \"duration\": 5, \"arrival_in_ticks\": 5,"
+					+ " \"destination\": { \"type\": \"minecraft:block\", \"pos\": [0, 0, 0] } }").toList();
+	private static final List<String> LOOT_TABLES = Stream.concat(Stream.of("fuzz:missing"),
+			BuiltInLootTables.all().stream().map(table -> table.identifier().toString()).sorted()).toList();
 
 	private static final Map<String, Type> TYPES = new TreeMap<>();
 
@@ -142,8 +149,7 @@ public final class TraitFuzz {
 			if (e.random.nextBoolean()) {
 				e.id("item", BuiltInRegistries.ITEM, "minecraft:stick", "minecraft:diamond_sword").maybe(() -> e.level("count", 0, 5));
 			} else {
-				e.pick("loot_table", "minecraft:blocks/stone", "minecraft:entities/cow", "minecraft:chests/simple_dungeon",
-						"minecraft:gameplay/fishing", "fuzz:missing");
+				e.pick("loot_table", e.random.nextBoolean() ? List.of("minecraft:blocks/stone", "minecraft:entities/cow") : LOOT_TABLES);
 			}
 		});
 		action("pull_items", On.HOLD, null, Set.of(), e -> {
@@ -158,11 +164,7 @@ public final class TraitFuzz {
 		});
 		TYPES.put("bonus_damage", new Type(ANY, Kind.ACTION_ON_OTHERS, null, null, Set.of(), Effect::shareOrAmount));
 		action("launch", e -> e.direction(e.target != Target.HOLDER).level("strength", -1, 2).maybe(() -> e.level("lift", -1, 1)));
-		action("particles", e -> {
-			e.pickJson("particle", e.random.nextInt(4) > 0 ? SIMPLE_PARTICLES
-					: List.of("{ \"type\": \"minecraft:dust\", \"color\": [1, 0, 0.5], \"scale\": 1 }",
-							"{ \"type\": \"minecraft:block\", \"block_state\": \"minecraft:stone\" }"));
-		});
+		action("particles", e -> e.pickJson("particle", PARTICLES));
 		action("play_sound", e -> e.sound("sound").maybe(() -> e.level("volume", 0, 1)).maybe(() -> e.level("pitch", 0, 2)));
 		action("summon", e -> {
 			e.id("entity", BuiltInRegistries.ENTITY_TYPE, "minecraft:cow", "minecraft:zombie", "minecraft:lightning_bolt",

@@ -1,5 +1,6 @@
 package dev.marston.randomloot.loot.modifiers;
 
+import dev.marston.randomloot.advancements.ModCriteria;
 import dev.marston.randomloot.loot.GearTags;
 import dev.marston.randomloot.loot.LootGearItem;
 import dev.marston.randomloot.loot.LootItem;
@@ -162,6 +163,7 @@ public final class TraitDispatch {
 		T to = saving(event, effect, () -> change.of(event, from));
 		if (!to.equals(from)) {
 			effect.startCooldown(event);
+			ModCriteria.traitUsed(event.holder(), effect.trait);
 		}
 		return to;
 	}
@@ -376,7 +378,11 @@ public final class TraitDispatch {
 		float left = points;
 		for (TraitEffect effect : effects(gear, each -> each.wear != null)) {
 			if (effect.allows(event)) {
-				left = effect.wear.of(event, left);
+				float changed = effect.wear.of(event, left);
+				if (changed != left) {
+					ModCriteria.traitUsed(holder, effect.trait);
+				}
+				left = changed;
 			}
 		}
 		return (int) Math.floor(Math.min(left, MAX_WEAR) + holder.getRandom().nextDouble());
