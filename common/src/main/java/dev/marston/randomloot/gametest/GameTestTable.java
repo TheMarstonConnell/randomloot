@@ -111,6 +111,7 @@ public final class GameTestTable {
 			row("smithing_take_consumes_count", GameTestBodies::smithingTakeConsumesCount),
 			row("smithing_shift_click_consumes_count", GameTestBodies::smithingShiftClickConsumesCount),
 			row("smithing_removal_costs_one", GameTestBodies::smithingRemovalCostsOne),
+			row("chaotic_fluctuates_attack_damage", GameTestBodies::chaoticFluctuatesAttackDamage),
 			row("chaotic_grants_roll_own_seeds", GameTestBodies::chaoticGrantsRollOwnSeeds),
 			row("single_level_effects_stop_at_level_one", GameTestBodies::singleLevelEffectsStopAtLevelOne),
 			row("clone_preserves_enchantments", GameTestBodies::clonePreservesEnchantments),

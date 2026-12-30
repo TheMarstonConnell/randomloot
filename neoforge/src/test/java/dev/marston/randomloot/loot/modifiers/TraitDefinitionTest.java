@@ -284,7 +284,7 @@ class TraitDefinitionTest {
 		// Both keep "points" on the gear.
 		assertProblem("cannot share", """
 				{ "name": "Both", "description": "x", "fits": ["sword"],
-				  "effects": [{ "type": "combo", "share": 1 }, { "type": "lightning" }] }""");
+				  "effects": [{ "type": "combo", "share": 1 }, { "type": "slam", "on": "hit", "charge": 5 }] }""");
 	}
 
 	private static void assertProblem(String mention, String json) {

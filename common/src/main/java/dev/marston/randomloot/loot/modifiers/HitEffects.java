@@ -23,16 +23,13 @@ import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
 import dev.marston.randomloot.loot.modifiers.Trigger.Target;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Random;
 import java.util.Set;
-import java.util.function.ToLongFunction;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -40,11 +37,8 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EntityTypes;
-import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -68,12 +62,6 @@ final class HitEffects {
 				.map(Map.Entry::getKey).orElse(null);
 	}
 
-	/** How much this one adds right now, which may be less than nothing. The seed keeps each piece of gear on its own schedule. */
-	private static float fluctuation(Level level, long seed, long interval, float max) {
-		// The large prime spreads the periods out.
-		Random random = new Random(seed ^ (level.getGameTime() / interval * 6364136223846793005L));
-		return random.nextFloat() * 2 * max - max;
-	}
 
 	/** What {@code change} makes of the damage. Nothing changes /kill, the void or another type of damage than asked for. */
 	private static TraitEffect.Change<Float> unless(@Nullable TagKey<DamageType> type, TraitEffect.Change<Float> change) {
@@ -183,55 +171,6 @@ final class HitEffects {
 			return fx -> fx.act = (event, subject) -> (event.on() == On.HIT ? event.before() > 0
 					: subject.getHealth() >= subject.getMaxHealth())
 					&& dealBonusDamage(event, subject, weaponDamage(event) * fx.at(share));
-		});
-		bonus("fluctuating_damage", (f, trigger) -> {
-			LevelValue max = f.level("max", 0.5f);
-			LevelValue seconds = f.level("seconds", 5);
-			return fx -> {
-				Stored<Long> seed = fx.stored("chaoticSeed", 12345L);
-				ToLongFunction<TraitEffect> interval = each -> Math.max(1, Math.round(each.at(seconds) * 20));
-				fx.granted = random -> seed.set(random.nextLong());
-				fx.lore = level -> {
-					if (fx.unknown(max) || fx.unknown(seconds)) {
-						return null;
-					}
-					if (level == null) {
-						return Modifier.makeComp("Unknown", ChatFormatting.GRAY);
-					}
-					long ticks = interval.applyAsLong(fx);
-					// A low roll adds nothing: it cannot weaken a hit that has landed.
-					int percent = Math.max(0, Math.round(fluctuation(level, seed.get(), ticks, fx.at(max)) * 100));
-					return Modifier.makeComp("+" + percent + "% (" + (int) Math.ceil((ticks - level.getGameTime() % ticks) / 20.0) + "s)",
-							percent > 0 ? ChatFormatting.GREEN : ChatFormatting.GRAY);
-				};
-				fx.act = (event, subject) -> dealBonusDamage(event, subject, weaponDamage(event)
-						* fluctuation(event.level(), seed.get(), interval.applyAsLong(fx), fx.at(max)));
-			};
-		});
-		action("lightning", On.HIT, null, 0, (f, trigger) -> {
-			LevelValue pause = f.count("seconds", 10, 1);
-			return fx -> {
-				LevelValue seconds = fx.keptWhole("seconds", ModifierConstants.POINTS, pause);
-				Stored<Long> last = fx.stored(ModifierConstants.CHARGED, 0L);
-				fx.lore = level -> level == null || fx.unknown(seconds) ? null : Modifier.makeComp(String.format("%.0f%% Charged",
-						ChargeTracker.getCharge(level, last.get(), fx.whole(seconds)) * 100.0f), ChatFormatting.GREEN);
-				fx.ready = event -> ChargeTracker.getCharge(event.level(), last.get(), fx.whole(seconds)) >= 1.0f;
-				fx.ran = event -> last.set(event.level().getGameTime());
-				fx.act = (event, subject) -> {
-					LightningBolt bolt = new LightningBolt(EntityTypes.LIGHTNING_BOLT, event.level());
-					bolt.setPos(subject.position());
-					if (event.holder() instanceof ServerPlayer player) {
-						bolt.setCause(player);
-					}
-					// Only the subject is struck, and nothing catches fire.
-					bolt.setVisualOnly(true);
-					event.level().addFreshEntity(bolt);
-					subject.damageCooldownTime = 0;
-					subject.thunderHit(event.serverLevel(), bolt);
-					ModCriteria.traitUsed(event.holder(), fx.trait);
-					return true;
-				};
-			};
 		});
 		bonus("low_health_bonus", (f, trigger) -> {
 			LevelValue scale = f.level("scale");

@@ -210,12 +210,13 @@ This one strikes everyone near the wearer with lightning when they are hurt at n
 
 ```json
 {
-  "type": "lightning",
+  "type": "summon",
+  "entity": "minecraft:lightning_bolt",
   "on": "hurt",
   "target": "nearby_entities",
   "radius": 6,
   "when": "night",
-  "seconds": 5
+  "charge": 5
 }
 ```
 
@@ -273,6 +274,7 @@ This one strikes everyone near the wearer with lightning when they are hurt at n
 | `radius` ↑ | How far a nearby target reaches, in blocks. An effect with a `radius` of its own uses the same number for both, unless you call this one `target_radius`. |
 | `nearby_type` | Entity ids or `#tags`: only nearby entities of these kinds. |
 | `cost` ↑ | Durability the gear pays each time the effect does something. Default 0. |
+| `charge` ↑ | Whole seconds the gear needs to charge up before the effect can happen again. Unlike a `cooldown`, it is saved on this one piece of gear, which shows how full it is. One effect of a trait can have it. |
 
 ### Conditions
 
@@ -361,9 +363,8 @@ These work with any `on`, except where it says so. One with a usual event needs 
 | `teleport` | Teleports in the direction of their look. | `distance` ↑, `cost` ↑ (10) | `use` |
 | `particles` | Shows particles. | `particle`, such as `{ "type": "minecraft:crit" }` | |
 | `play_sound` | Plays a sound. | `sound`, `volume` ↑ (1), `pitch` ↑ (1) | |
-| `summon` | Spawns a mob. | `entity` | |
+| `summon` | Spawns any entity. A `minecraft:lightning_bolt` strikes the target, and nobody else. | `entity` | |
 | `run_function` | Runs an `.mcfunction`, as and at the target. | `function` | |
-| `lightning` | Charges up, then strikes with lightning. | `seconds` ↑ (10) | `hit` |
 | `slam` | Slams into the ground. | | `hit` |
 | `explode` | Explodes at the block, or at the target. | `power` ↑ (4, at most 128) | `block_break` |
 | `throw_fireball` | Throws a fireball where the holder looks, or at the target. | `power` ↑ (1, at most 64), `cost` ↑ (20) | `use` |
@@ -373,7 +374,6 @@ These work with any `on`, except where it says so. One with a usual event needs 
 | `combo` | Bonus damage when it happens in quick succession. | `share` ↑, `seconds` ↑ (2) | `hit` |
 | `crowd_bonus` | Bonus damage for each nearby mob of the same kind. | `per_mob` ↑, `max` ↑ (0.5), `radius` ↑ (10) | `hit` |
 | `first_strike` | Bonus damage at full health. | `share` ↑ | `hit` |
-| `fluctuating_damage` | Bonus damage that keeps changing. | `max` ↑ (0.5), `seconds` ↑ (5) | `hit` |
 | `low_health_bonus` | Bonus damage as the holder's health drops. | `scale` ↑ | `hit` |
 | `most_killed_bonus` | Bonus damage to the kind of mob the weapon has killed most. A kill only counts when the conditions hold. `on` has to include `kill`. | `share` ↑ | `hit`, `kill` |
 | `owner_bonus` | Damage and mining speed for the gear's first owner. `on` and the conditions only affect the damage. | `damage` ↑ (0), `speed` ↑ (0) | `hit` |
@@ -459,7 +459,7 @@ Effects run in the order they are listed, so the hit deals its damage before the
   "chance": 0.2,
   "effects": [
     { "type": "ignite", "seconds": 4, "weight": 3 },
-    { "type": "lightning" },
+    { "type": "summon", "entity": "minecraft:lightning_bolt" },
     { "type": "heal", "target": "holder", "amount": 2 }
   ]
 }
@@ -513,13 +513,13 @@ These change the damage or the drops themselves. They need an `on`, take the [co
 | Type | What it does | Its fields | When |
 |---|---|---|---|
 | `reduce_damage` | Takes a share off the damage. | `share` ↑, `sound`, and with only `hurt`, `damage_type` (a `#tag`) | `hurt` if left out, or `hit` |
-| `attribute` | Changes an attribute of the holder, such as reach or speed. | `attribute`, `amount` ↑, `operation` (`add_value`) | In use, while its `when` holds |
+| `attribute` | Changes an attribute of the holder, such as reach or speed. | `attribute`, `amount` ↑, `operation` (`add_value`), `fluctuates` ↑ | In use, while its `when` holds |
 | `unbreaking` | Has a chance to spend no durability. | `chance` ↑ | In use, while its `when` holds |
 | `stat_boost` | Raises mining speed, or armor's defense. | `share` ↑ | Always |
 
 None of them can be in a group.
 
-`attribute` takes the id of any attribute, also one another mod adds, such as `minecraft:block_interaction_range`, `minecraft:step_height` or `minecraft:max_health`. `operation` is `add_value`, `add_multiplied_base` or `add_multiplied_total`, as in vanilla. It lasts while the gear is in use and its `when` and `requirements` hold, so it takes no `chance`, `interval`, `cooldown` or `every`. Worn pieces add up.
+`attribute` takes the id of any attribute, also one another mod adds, such as `minecraft:block_interaction_range`, `minecraft:step_height` or `minecraft:max_health`. `operation` is `add_value`, `add_multiplied_base` or `add_multiplied_total`, as in vanilla. It lasts while the gear is in use and its `when` and `requirements` hold, so it takes no `chance`, `interval`, `cooldown` or `every`. Worn pieces add up. With `fluctuates`, the bonus keeps changing: every so many seconds it is another part of `amount`, or nothing, and the gear shows how much.
 
 A share is a fraction: `0.25` is 25%. A `cost` is in durability points. `blocks` and `except` take one block id or `#tag`, or a list of them.
 

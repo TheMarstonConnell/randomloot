@@ -162,6 +162,7 @@ Add any of these to an effect. All of them have to hold. `stat_boost` takes none
 |---|---|---|
 | `chance` | Happens only some of the time. | `"chance": 0.25` is 25% |
 | `cooldown` | Waits this many seconds before it can happen again. | `"cooldown": 10` |
+| `charge` | Charges up for this many seconds first, and again after each time. The gear shows how full it is. | `"charge": 10` |
 | `interval` | With `hold`: happens once in this many seconds. | `"interval": 5` |
 | `every` | Happens every so many times. | `"every": 10` is every 10th hit |
 | `target_type` | Only for these mobs. | `"target_type": "minecraft:zombie"` |
@@ -338,12 +339,6 @@ Only a few are tied to something: `change_damage` and `reduce_damage` to `hit` a
 { "type": "wear_bonus", "damage": 0.5, "speed": 0.5 }
 ```
 
-**`fluctuating_damage`**: A damage bonus that keeps changing. See it in [Chaotic](common/src/main/resources/data/randomloot/randomloot/trait/chaotic.json).
-
-```json
-{ "type": "fluctuating_damage", "max": 0.5, "seconds": 5 }
-```
-
 **`execute`**: Kills a target that is low on health. See it in [Executioner](common/src/main/resources/data/randomloot/randomloot/trait/executioner.json).
 
 ```json
@@ -416,12 +411,6 @@ Only a few are tied to something: `change_damage` and `reduce_damage` to `hit` a
 { "type": "knockback", "on": "hit", "strength": 1.5, "lift": 0.5 }
 ```
 
-**`lightning`**: Charges up, then strikes with lightning. See it in [Charged](common/src/main/resources/data/randomloot/randomloot/trait/charged.json).
-
-```json
-{ "type": "lightning", "on": "hit", "seconds": 10 }
-```
-
 **`slam`**: Slams into the ground. See it in [Pummeling](common/src/main/resources/data/randomloot/randomloot/trait/pummeling.json).
 
 ```json
@@ -434,7 +423,7 @@ Only a few are tied to something: `change_damage` and `reduce_damage` to `hit` a
 { "type": "explode", "on": "kill", "power": 2 }
 ```
 
-**`summon`**: Spawns a mob. See it in [Hailey's Wrath](common/src/main/resources/data/randomloot/randomloot/trait/haileys_wrath.json).
+**`summon`**: Spawns any entity. A `minecraft:lightning_bolt` strikes the target, and nobody else. See it in [Charged](common/src/main/resources/data/randomloot/randomloot/trait/charged.json), [Hailey's Wrath](common/src/main/resources/data/randomloot/randomloot/trait/haileys_wrath.json).
 
 ```json
 { "type": "summon", "on": "kill", "chance": 0.1, "entity": "minecraft:bee" }
@@ -570,7 +559,7 @@ Only a few are tied to something: `change_damage` and `reduce_damage` to `hit` a
 
 ### Stats and durability
 
-**`attribute`**: Changes any attribute while the gear is in use, such as reach, speed, step height or maximum health.
+**`attribute`**: Changes any attribute while the gear is in use, such as reach, speed, step height or maximum health. With `fluctuates`, the bonus changes every so many seconds. See it in [Chaotic](common/src/main/resources/data/randomloot/randomloot/trait/chaotic.json).
 
 ```json
 { "type": "attribute", "attribute": "minecraft:max_health", "amount": 4 }
@@ -625,7 +614,7 @@ Only a few are tied to something: `change_damage` and `reduce_damage` to `hit` a
 **`pick_one`**: Does one of several effects at random. A higher `weight` makes one more likely.
 
 ```json
-{ "type": "pick_one", "on": "hit", "effects": [{ "type": "ignite", "seconds": 4, "weight": 3 }, { "type": "lightning" }] }
+{ "type": "pick_one", "on": "hit", "effects": [{ "type": "ignite", "seconds": 4, "weight": 3 }, { "type": "summon", "entity": "minecraft:lightning_bolt" }] }
 ```
 
 **`count`**: Remembers a number on the gear, for other effects of the trait to use.

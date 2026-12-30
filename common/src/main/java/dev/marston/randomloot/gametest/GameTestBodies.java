@@ -9,6 +9,7 @@ import dev.marston.randomloot.loot.modifiers.Later;
 import net.minecraft.world.entity.Mob;
 import java.util.function.Supplier;
 import java.util.HashMap;
+import java.util.HashSet;
 import net.minecraft.world.entity.Entity;
 import java.util.stream.Collectors;
 import java.util.function.Function;
@@ -2180,6 +2181,26 @@ public final class GameTestBodies {
 		helper.succeed();
 	}
 
+	/** Chaotic changes the holder's attack damage while it is held, by another amount each time and never downwards. */
+	public static void chaoticFluctuatesAttackDamage(GameTestHelper helper) {
+		ItemStack tool = newTool(ToolType.SWORD, "chaotic");
+		ServerPlayer player = survivalPlayerHolding(helper, tool);
+		Set<Double> amounts = new HashSet<>();
+		for (long seed = 0; seed < 30; seed++) {
+			CompoundTag saved = storedTrait(tool, "chaotic").copy();
+			saved.putLong("chaoticSeed", seed * 0x9E3779B97F4A7C15L);
+			GearTags.mutate(tool, Modifier.MODTAG, traits -> traits.put("chaotic", saved));
+			TraitDispatch.tick(tool, player);
+			player.getAttribute(Attributes.ATTACK_DAMAGE).getModifiers().stream()
+					.filter(modifier -> modifier.id().getPath().startsWith("trait/chaotic/"))
+					.forEach(modifier -> amounts.add(modifier.amount()));
+		}
+		helper.assertTrue(amounts.size() > 5 && amounts.contains(0.0)
+				&& amounts.stream().allMatch(amount -> amount >= 0 && amount <= 0.5),
+				"attack damage should fluctuate from +0% to +50%, got " + amounts);
+		helper.succeed();
+	}
+
 	/**
 	 * Each Chaotic grant rolls a seed of its own. The registry holds one Chaotic, and
 	 * every grant - case roll, level-up roll, command, smithing table - ends in
@@ -2506,7 +2527,8 @@ public final class GameTestBodies {
 				                "nearby_type": "minecraft:zombie", "cost": 7 }] }
 				""", "any/randomloot/trait/storm.json", """
 				{ "name": "Storm", "description": "x", "fits": ["#weapons"],
-				  "effects": [{ "type": "lightning", "target": "nearby_entities", "radius": 4, "seconds": 1,
+				  "effects": [{ "type": "summon", "on": "hit", "entity": "minecraft:lightning_bolt",
+				                "target": "nearby_entities", "radius": 4, "charge": 1,
 				                "nearby_type": "minecraft:pig" }] }
 				"""), () -> {
 			ItemStack mend = newTool(ToolType.SWORD, "any:mend");

@@ -20,16 +20,20 @@ import java.util.TreeMap;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.ToDoubleFunction;
 import java.util.stream.IntStream;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.ExtraCodecs.TagOrElementLocation;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.loot.Validatable;
@@ -127,7 +131,25 @@ public final class TraitEffectTypes {
 			Trigger trigger = trigger(f, on, target, cost);
 			// First, so that a reader can use the chance.
 			Conditions conditions = Conditions.read(f, trigger.on(), trigger.on().equals(on) ? when : When.ALWAYS);
-			return declare(f, trigger, reader.read(f, trigger), conditions);
+			return declare(f, trigger, charging(f, reader.read(f, trigger)), conditions);
+		});
+	}
+
+	/** With a {@code charge}, it waits until the gear has filled up again, and the gear shows how far it is. */
+	private static Consumer<TraitEffect> charging(JsonFields f, Consumer<TraitEffect> setup) {
+		if (!f.has("charge")) {
+			return setup;
+		}
+		LevelValue charge = f.count("charge", 1, 1);
+		return setup.andThen(fx -> {
+			LevelValue seconds = fx.keptWhole("charge", ModifierConstants.POINTS, charge);
+			Stored<Long> last = fx.stored(ModifierConstants.CHARGED, 0L);
+			ToDoubleFunction<Level> full = level -> ChargeTracker.getCharge(level, last.get(), fx.whole(seconds));
+			Function<Level, Component> own = fx.lore;
+			fx.lore = level -> own.apply(level) != null || level == null || fx.unknown(seconds) ? own.apply(level)
+					: Modifier.makeComp(String.format("%.0f%% Charged", full.applyAsDouble(level) * 100), ChatFormatting.GREEN);
+			fx.ready = event -> full.applyAsDouble(event.level()) >= 1;
+			fx.ran = event -> last.set(event.level().getGameTime());
 		});
 	}
 

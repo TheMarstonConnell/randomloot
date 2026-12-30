@@ -57,7 +57,6 @@ public final class TraitBlocks {
 		effect("most_killed_bonus", "More damage to the kind of mob the weapon has killed most.", "'share': 0.2");
 		effect("owner_bonus", "More damage and mining speed for the gear's first owner.", "'damage': 0.2, 'speed': 0.2");
 		effect("wear_bonus", "More damage and mining speed as the gear wears down.", "'damage': 0.5, 'speed': 0.5");
-		effect("fluctuating_damage", "A damage bonus that keeps changing.", "'max': 0.5, 'seconds': 5");
 		effect("execute", "Kills a target that is low on health.", "'on': 'hit', 'below': 0.1");
 
 		section("Protection");
@@ -77,10 +76,9 @@ public final class TraitBlocks {
 		section("Doing things to a target");
 		effect("ignite", "Sets on fire.", "'on': 'hit', 'seconds': 4");
 		effect("knockback", "Throws back and up.", "'on': 'hit', 'strength': 1.5, 'lift': 0.5");
-		effect("lightning", "Charges up, then strikes with lightning.", "'on': 'hit', 'seconds': 10");
 		effect("slam", "Slams into the ground.", "'on': 'hit'");
 		effect("explode", "Makes an explosion.", "'on': 'kill', 'power': 2");
-		effect("summon", "Spawns a mob.", "'on': 'kill', 'chance': 0.1, 'entity': 'minecraft:bee'");
+		effect("summon", "Spawns any entity. A `minecraft:lightning_bolt` strikes the target, and nobody else.", "'on': 'kill', 'chance': 0.1, 'entity': 'minecraft:bee'");
 
 		section("Breaking blocks");
 		effect("break_blocks", "Breaks more blocks at once in a [shape](#shapes-for-break_blocks).",
@@ -118,7 +116,7 @@ public final class TraitBlocks {
 		effect("throw_fireball", "Throws a fireball.", "'on': 'use', 'power': 1, 'cost': 20");
 
 		section("Stats and durability");
-		effect("attribute", "Changes any attribute while the gear is in use, such as reach, speed, step height or maximum health.",
+		effect("attribute", "Changes any attribute while the gear is in use, such as reach, speed, step height or maximum health. With `fluctuates`, the bonus changes every so many seconds.",
 				"'attribute': 'minecraft:max_health', 'amount': 4");
 		effect("stat_boost", "Raises a tool's mining speed or armor's defense, always.", "'share': 0.2");
 		effect("unbreaking", "A chance to lose no durability. Add a `when` to limit it.", "'chance': 0.3");
@@ -133,7 +131,7 @@ public final class TraitBlocks {
 		effect("run_all", "Does several effects together, behind one roll of the chance.",
 				"'on': 'hit', 'chance': 0.2, 'effects': [{ 'type': 'ignite', 'seconds': 4 }, { 'type': 'slam' }]");
 		effect("pick_one", "Does one of several effects at random. A higher `weight` makes one more likely.",
-				"'on': 'hit', 'effects': [{ 'type': 'ignite', 'seconds': 4, 'weight': 3 }, { 'type': 'lightning' }]");
+				"'on': 'hit', 'effects': [{ 'type': 'ignite', 'seconds': 4, 'weight': 3 }, { 'type': 'summon', 'entity': 'minecraft:lightning_bolt' }]");
 		effect("count", "Remembers a number on the gear, for other effects of the trait to use.",
 				"'on': 'kill', 'counter': 'kills', 'max': 10, 'tooltip': 'Kills: {count}'");
 		effect("run_function", "Runs your own `.mcfunction`, for anything there is no block for.",
@@ -346,6 +344,7 @@ public final class TraitBlocks {
 		line("|---|---|---|");
 		condition("chance", "Happens only some of the time.", "hit", "0.25", " is 25%");
 		condition("cooldown", "Waits this many seconds before it can happen again.", "hit", "10", "");
+		condition("charge", "Charges up for this many seconds first, and again after each time. The gear shows how full it is.", "hit", "10", "");
 		condition("interval", "With `hold`: happens once in this many seconds.", "hold", "5", "");
 		condition("every", "Happens every so many times.", "hit", "10", " is every 10th hit");
 		condition("target_type", "Only for these mobs.", "hit", "\"minecraft:zombie\"", "");

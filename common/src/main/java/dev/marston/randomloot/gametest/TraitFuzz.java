@@ -102,7 +102,6 @@ public final class TraitFuzz {
 				"minecraft:experience_orb"));
 		action("run_function", e -> e.pick("function", "fuzz:missing"));
 		TYPES.put("execute", new Type(ANY, Kind.ACTION_ON_OTHERS, Set.of(), e -> e.level("below", 0, 1)));
-		action("lightning", Set.of("charged", "points"), e -> e.maybe(() -> e.level("seconds", 1, 3)));
 		action("slam", e -> { });
 		TYPES.put("block_experience", new Type(EnumSet.complementOf(EnumSet.of(On.HOLD)), Kind.ACTION,
 				Set.of("count", "points"),
@@ -147,14 +146,16 @@ public final class TraitFuzz {
 		TYPES.put("attribute", new Type(EnumSet.of(On.HOLD), Kind.LASTING, Set.of(), e -> e
 				.pick("attribute", "minecraft:max_health", "minecraft:movement_speed", "minecraft:attack_damage", "minecraft:armor")
 				.level("amount", 0, 4)
-				.maybe(() -> e.pick("operation", "add_value", "add_multiplied_base", "add_multiplied_total"))));
+				.maybe(() -> e.pick("operation", "add_value", "add_multiplied_base", "add_multiplied_total")).maybe(() -> {
+				if (e.kept.add("chaoticSeed")) {
+					e.level("fluctuates", 0, 1);
+				}
+			})));
 
 		others("combo", Set.of("charged", "points"), e -> e.level("share", 0, 2).maybe(() -> e.level("seconds", 1, 3)).paced());
 		others("crowd_bonus", Set.of(), e -> e.level("per_mob", 0, 1).maybe(() -> e.level("max", 0, 2))
 				.maybe(() -> e.level("radius", 0, 5)));
 		others("first_strike", Set.of(), e -> e.level("share", 0, 2));
-		others("fluctuating_damage", Set.of("chaoticSeed"),
-				e -> e.maybe(() -> e.level("max", 0, 1)).maybe(() -> e.level("seconds", 0, 1)));
 		others("low_health_bonus", Set.of(), e -> e.level("scale", 0, 2));
 		TYPES.put("most_killed_bonus", new Type(WITH_TARGET, Kind.ACTION_ON_TARGET, Set.of("killCounts"),
 				e -> e.level("share", 0, 2)));
@@ -304,6 +305,12 @@ public final class TraitFuzz {
 					pickTarget(type.kind());
 				}
 				maybe(() -> level("cost", 0, 4));
+				rarely(() -> {
+					if (type.kind() != Kind.GROUP && !this.kept.contains("charged") && this.kept.add("points")) {
+						this.kept.add("charged");
+						level("charge", 1, 2);
+					}
+				});
 			}
 			if (type.kind() == Kind.CHOICE) {
 				pickEvents();

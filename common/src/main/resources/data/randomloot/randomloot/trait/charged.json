@@ -1,7 +1,7 @@
 {
   "name": "Charged",
   "color": "yellow",
-  "description": "After {seconds} seconds, hitting and enemy will summon a lightning bolt and empty the charge meter.",
+  "description": "After {charge} seconds, hitting and enemy will summon a lightning bolt and empty the charge meter.",
   "fits": [
     "#weapons"
   ],
@@ -10,8 +10,10 @@
   ],
   "effects": [
     {
-      "type": "lightning",
-      "seconds": 10
+      "type": "summon",
+      "on": "hit",
+      "entity": "minecraft:lightning_bolt",
+      "charge": 10
     }
   ]
 }

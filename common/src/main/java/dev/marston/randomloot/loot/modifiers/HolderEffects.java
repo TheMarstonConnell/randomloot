@@ -19,7 +19,11 @@ import dev.marston.randomloot.loot.modifiers.Trigger.Target;
 import dev.marston.randomloot.loot.modifiers.effects.AttributeBoost;
 import dev.marston.randomloot.loot.modifiers.effects.WhisperLimiter;
 import java.util.List;
+import java.util.Locale;
+import java.util.Random;
 import java.util.Set;
+import java.util.function.ToDoubleFunction;
+import java.util.function.ToLongFunction;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -41,6 +45,8 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -236,7 +242,8 @@ final class HolderEffects {
 		action("summon", (f, trigger) -> {
 			EntityType<?> entity = f.decode("entity", EntityType.CODEC);
 			return fx -> fx.act = (event, subject) -> {
-				Vec3 pos = event.at(subject);
+				// Lightning strikes the subject, wherever the event was.
+				Vec3 pos = entity == EntityTypes.LIGHTNING_BOLT ? subject.position() : event.at(subject);
 				Entity summoned = entity.create(event.serverLevel(), null, BlockPos.containing(pos),
 						EntitySpawnReason.MOB_SUMMONED, false, false);
 				if (summoned == null) {
@@ -244,6 +251,13 @@ final class HolderEffects {
 				}
 				summoned.setPos(pos.x, pos.y, pos.z);
 				event.level().addFreshEntity(summoned);
+				if (summoned instanceof LightningBolt bolt) {
+					// Only the subject is struck, and nothing catches fire.
+					bolt.setVisualOnly(true);
+					bolt.setCause(event.holder() instanceof ServerPlayer player ? player : null);
+					subject.damageCooldownTime = 0;
+					subject.thunderHit(event.serverLevel(), bolt);
+				}
 				ModCriteria.traitUsed(event.holder(), fx.trait);
 				return true;
 			};
@@ -392,7 +406,35 @@ final class HolderEffects {
 			AttributeModifier.Operation operation = f.decode("operation", AttributeModifier.Operation.CODEC,
 					AttributeModifier.Operation.ADD_VALUE);
 			String path = f.path();
-			return fx -> fx.act = (event, subject) -> AttributeBoost.renew(event, fx.trait, path, attribute, fx.at(amount), operation);
+			LevelValue pace = f.has("fluctuates") ? f.notNegative("fluctuates", f.level("fluctuates")) : null;
+			return fx -> {
+				if (pace == null) {
+					fx.act = (event, subject) -> AttributeBoost.renew(event, fx.trait, path, attribute, fx.at(amount), operation);
+					return;
+				}
+				Stored<Long> seed = fx.stored("chaoticSeed", 12345L);
+				ToLongFunction<TraitEffect> interval = each -> Math.max(1, Math.round(each.at(pace) * 20));
+				// A low roll adds nothing, rather than take something away.
+				ToDoubleFunction<Level> now = level -> fx.at(amount)
+						* Math.max(0, fluctuation(level, seed.get(), interval.applyAsLong(fx)));
+				fx.granted = random -> seed.set(random.nextLong());
+				fx.lore = level -> {
+					if (fx.unknown(amount) || fx.unknown(pace)) {
+						return null;
+					}
+					if (level == null) {
+						return Modifier.makeComp("Unknown", ChatFormatting.GRAY);
+					}
+					long ticks = interval.applyAsLong(fx);
+					double bonus = now.applyAsDouble(level);
+					String text = operation == AttributeModifier.Operation.ADD_VALUE ? String.format(Locale.ROOT, "%+.1f", bonus)
+							: String.format(Locale.ROOT, "%+d%%", Math.round(bonus * 100));
+					return Modifier.makeComp(text + " (" + (int) Math.ceil((ticks - level.getGameTime() % ticks) / 20.0) + "s)",
+							bonus > 0 ? ChatFormatting.GREEN : ChatFormatting.GRAY);
+				};
+				fx.act = (event, subject) -> AttributeBoost.renew(event, fx.trait, path, attribute,
+						(float) now.applyAsDouble(event.level()), operation);
+			};
 		}, f -> Conditions.read(f, Set.of(On.HOLD), When.ALWAYS));
 		passive("stat_boost", f -> {
 			if (f.has("when")) {
@@ -412,4 +454,10 @@ final class HolderEffects {
 			return fx -> fx.spared = chance;
 		}, Conditions::when);
 	}
-}
+
+	/** From -1 to 1, another one each interval. The seed keeps each piece of gear on its own schedule. */
+	private static float fluctuation(Level level, long seed, long interval) {
+		// The large prime spreads the periods out.
+		Random random = new Random(seed ^ (level.getGameTime() / interval * 6364136223846793005L));
+		return random.nextFloat() * 2 - 1;
+	}}
