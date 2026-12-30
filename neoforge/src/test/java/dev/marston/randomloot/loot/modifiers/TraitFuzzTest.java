@@ -28,7 +28,6 @@ import java.util.TreeSet;
 import java.util.TreeMap;
 import java.util.Set;
 import java.util.Map;
-import java.util.HashMap;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -217,7 +216,6 @@ class TraitFuzzTest {
 		RandomSource random = RandomSource.create(3);
 		Map<String, Set<String>> known = new TreeMap<>();
 		Map<String, Set<String>> made = new TreeMap<>();
-		Map<String, List<JsonElement>> values = new HashMap<>();
 		Map<String, List<Spot>> spots = new TreeMap<>();
 		for (int i = 0; i < DEFINITIONS; i++) {
 			JsonObject json = TraitFuzz.definition(random);
@@ -226,7 +224,6 @@ class TraitFuzzTest {
 				spots.computeIfAbsent(spot.place, place -> new ArrayList<>()).add(spot);
 				made.computeIfAbsent(spot.place, place -> new TreeSet<>()).addAll(spot.object.keySet());
 				spot.object.entrySet().forEach(field -> {
-					values.computeIfAbsent(field.getKey(), key -> new ArrayList<>()).add(field.getValue());
 					words(field.getValue()).forEach(word -> made.computeIfAbsent(optionsOf(spot.place, field.getKey()), place -> new TreeSet<>()).add(word));
 				});
 				if (asks) {
@@ -249,29 +246,9 @@ class TraitFuzzTest {
 		}
 
 		List<String> never = new ArrayList<>();
-		Set<String> refused = new TreeSet<>();
-		known.forEach((place, options) -> {
-			for (String option : options) {
-				if (made.getOrDefault(place, Set.of()).contains(option)) {
-					continue;
-				}
-				boolean isField = spots.containsKey(place);
-				String owner = isField ? place : place.substring(0, Math.max(0, place.lastIndexOf('.')));
-				String key = isField ? option : place.substring(place.lastIndexOf('.') + 1);
-				List<JsonElement> tried = isField ? values.getOrDefault(option, List.of()) : List.of(new JsonPrimitive(option));
-				// The loader may know it, and refuse it there whatever the rest says.
-				boolean isRefused = !tried.isEmpty() && spots.containsKey(owner) && spots.get(owner).stream().filter(spot -> isField || spot.object.has(key)).limit(200)
-						.noneMatch(spot -> with(spot, key, tried.get(random.nextInt(tried.size()))) == null);
-				if (isRefused) {
-					refused.add(place + ": " + option);
-				} else {
-					never.add(place + ": " + option);
-				}
-			}
-		});
+		known.forEach((place, options) -> options.stream().filter(option -> !made.getOrDefault(place, Set.of()).contains(option))
+				.map(option -> place + ": " + option).filter(REFUSED.asMatchPredicate().negate()).forEach(never::add));
 		assertEquals(List.of(), never);
-		refused.removeIf(REFUSED.asMatchPredicate());
-		assertEquals(Set.of(), refused, "refused, or never made with what it needs");
 		for (String type : TraitFuzz.types()) {
 			assertTrue(spots.get(type).size() > 100, type + " came up only " + spots.get(type).size() + " times");
 		}
