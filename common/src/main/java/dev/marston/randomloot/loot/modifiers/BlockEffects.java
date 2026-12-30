@@ -231,7 +231,7 @@ final class BlockEffects {
 					tag(RandomLoot.MODID, "naturalist_targets"));
 			return fx -> {
 				LevelValue size = selection.size(fx);
-				fx.act = (event, subject) -> {
+				fx.act = (event, subject) -> fx.toBlock(event, subject, () -> {
 					ServerLevel level = event.serverLevel();
 					List<BlockPos> targets = selection.find(fx, size, event, subject, none,
 							(pos, state) -> level.getBlockState(pos) == state && state.getBlock() instanceof BonemealableBlock plant
@@ -249,7 +249,7 @@ final class BlockEffects {
 								0.5, 0.5, 0.0);
 					}
 					return true;
-				};
+				});
 			};
 		});
 		action("highlight_blocks", On.HOLD, Target.HOLDER, 0, (f, trigger) -> {

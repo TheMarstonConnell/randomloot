@@ -52,6 +52,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -3821,6 +3823,8 @@ public final class GameTestBodies {
 		ItemStack lucky = picks.get(0);
 		ItemStack unlucky = picks.get(1);
 		int before = unlucky.getDamageValue();
+		// The effect waits in real time, and a test server's ticks are far shorter than a game's.
+		LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(200));
 		helper.succeedWhen(() -> {
 			helper.assertTrue(lucky.getDamageValue() == before + 7, "should pay for the coal, paid " + (lucky.getDamageValue() - before));
 			helper.assertTrue(coal.distanceTo(player) < 2, "the coal should be at the player");
@@ -3838,7 +3842,8 @@ public final class GameTestBodies {
 				  "effects": [{ "type": "change_blocks", "on": "block_break", "into": "minecraft:glass", "cooldown": 60 }] }""",
 				"sh/randomloot/trait/sower.json", """
 				{ "name": "Sower", "description": "x", "fits": ["#any"],
-				  "effects": [{ "type": "bone_meal", "on": "block_break", "center": "block", "blocks": "minecraft:wheat" }] }""",
+				  "effects": [{ "type": "bone_meal", "on": "block_break", "center": "block", "radius": 0,
+				                "blocks": "minecraft:wheat", "cost": 7 }] }""",
 				"sh/randomloot/trait/trapdoor.json", """
 				{ "name": "Trapdoor", "description": "x", "fits": ["#any"],
 				  "effects": [{ "type": "break_blocks", "on": "block_break", "center": "below", "shape": "box", "radius": 0 }] }"""), () -> {
@@ -3863,9 +3868,17 @@ public final class GameTestBodies {
 			helper.assertTrue(level.getBlockState(floor.east()).is(due ? Blocks.FROSTED_ICE : Blocks.WATER), "should freeze every other tick");
 			helper.assertTrue(level.getBlockState(floor.west()) == flowing, "should leave flowing water");
 
-			// A crop that is gone already, as after a break on Fabric, and a floor that is not what was broken.
+			// A crop that is gone already, as on Fabric, or that goes right after, as on NeoForge.
 			ItemStack sower = newTool(ToolType.PICKAXE, "sh:sower");
-			TraitDispatch.blockBroken(sower, Blocks.WHEAT.defaultBlockState(), floor.above(3), player);
+			int unused = sower.getDamageValue();
+			for (var there : List.of(Blocks.AIR, Blocks.WHEAT)) {
+				level.setBlock(floor.above(3), there.defaultBlockState(), 2);
+				TraitDispatch.blockBroken(sower, Blocks.WHEAT.defaultBlockState(), floor.above(3), player);
+				level.setBlock(floor.above(3), Blocks.AIR.defaultBlockState(), 2);
+				Later.onServerTick();
+			}
+			helper.assertTrue(sower.getDamageValue() == unused + 2, "should only pay for the two breaks, paid " + (sower.getDamageValue() - unused));
+			// A floor that is not what was broken.
 			ItemStack trapdoor = newTool(ToolType.PICKAXE, "sh:trapdoor");
 			player.setItemInHand(InteractionHand.MAIN_HAND, trapdoor);
 			TraitDispatch.blockBroken(trapdoor, Blocks.STONE.defaultBlockState(), floor.above(3), player);
