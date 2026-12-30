@@ -88,8 +88,8 @@ public class LootUtils {
 	private static final long ROLL_CURVE = 60;
 
 	/** Every rollable type in wheel order; rolling items spin through all of them. */
-	private static final ToolType[] ROLL_WHEEL = { ToolType.PICKAXE, ToolType.SHOVEL, ToolType.AXE, ToolType.SWORD,
-			ToolType.HELMET, ToolType.CHESTPLATE, ToolType.LEGGINGS, ToolType.BOOTS };
+	private static final List<ToolType> ROLL_WHEEL = List.of(ToolType.PICKAXE, ToolType.SHOVEL, ToolType.AXE, ToolType.SWORD,
+			ToolType.HELMET, ToolType.CHESTPLATE, ToolType.LEGGINGS, ToolType.BOOTS);
 
 	/** Puts finished gear into the rolling state until {@code revealTime} (game time). */
 	public static void startRoll(ItemStack stack, long revealTime) {
@@ -533,7 +533,7 @@ public class LootUtils {
 	/** range_dispatch offset per type; must match the entries in items/tool.json + items/armor.json. */
 	public static float typeOffset(ToolType type) {
 		// Not on the wheel, no offset.
-		return (List.of(ROLL_WHEEL).indexOf(type) + 1) / 10.0f;
+		return (ROLL_WHEEL.indexOf(type) + 1) / 10.0f;
 	}
 
 	/** How many texture variants exist for the given type. */
