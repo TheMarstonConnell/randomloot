@@ -104,10 +104,15 @@ public final class TraitFuzz {
 		action("summon", e -> {
 			e.pick("entity", "minecraft:cow", "minecraft:zombie", "minecraft:lightning_bolt",
 				"minecraft:experience_orb", "minecraft:snowball", "minecraft:fireball");
-			if (e.json.get("entity").getAsString().equals("minecraft:fireball")) {
-				e.level("power", 0, 1).direction();
+			e.maybe(() -> e.level("strength", -1, 2));
+			boolean fireball = e.json.get("entity").getAsString().equals("minecraft:fireball");
+			if (fireball) {
+				e.level("power", 0, 1);
 			}
-			e.maybe(() -> e.direction().level("strength", -1, 2)).rarely(() -> {
+			if (fireball || e.json.has("strength")) {
+				e.direction();
+			}
+			e.rarely(() -> {
 				if (e.kept.add("DAMAGE")) {
 					e.json.addProperty("keep_cost", true);
 				}

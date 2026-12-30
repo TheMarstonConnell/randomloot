@@ -227,8 +227,10 @@ final class HolderEffects {
 				Vec3 to = subject.position().add(direction.from(event.holder(), subject).scale(far));
 				if (intoBlocks) {
 					// All the way through a floor with nothing under it, else only partly into the ground.
-					boolean floor = !event.level().getBlockState(BlockPos.containing(to.add(0, -0.5, 0))).isSolid();
-					subject.teleportTo(to.x, floor ? to.y : subject.getY() - Math.min(far, 0.9), to.z);
+					BlockPos below = BlockPos.containing(to.add(0, -0.5, 0));
+					// Not out of the bottom of the world either.
+					boolean isOpen = !event.level().isOutsideBuildHeight(below) && !event.level().getBlockState(below).isSolid();
+					subject.teleportTo(to.x, isOpen ? to.y : subject.getY() - Math.min(far, 0.9), to.z);
 					subject.setDeltaMovement(0, 0, 0);
 					subject.syncVelocity = true;
 					return true;

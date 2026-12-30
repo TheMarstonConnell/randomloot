@@ -3860,6 +3860,13 @@ public final class GameTestBodies {
 			helper.assertTrue(Math.abs(sunk - (solid ? 0.9 : 1.5)) < 0.01, "should sink in, sank " + sunk);
 			helper.assertTrue(sword.getDamageValue() == 1, "sinking them should only cost the hit, cost " + sword.getDamageValue());
 		}
+		withPack(helper, writePack("dm/randomloot/trait/deep.json", """
+				{ "name": "Deep", "description": "x", "fits": ["#any"], "effects": [{ "type": "teleport", "on": "hit",
+				  "target": "target", "direction": "down", "distance": 64, "into_blocks": true, "cost": 0 }] }"""), () -> {
+			cow.setPos(there.x, level.getMinY() + 5, there.z);
+			TraitDispatch.hit(newTool(ToolType.SWORD, "dm:deep"), cow, player);
+			helper.assertTrue(cow.getY() > level.getMinY(), "should stay in the world, is at " + cow.getY());
+		});
 		cow.setPos(there);
 		cow.setDeltaMovement(Vec3.ZERO);
 		TraitDispatch.hit(newTool(ToolType.SWORD, "clunky"), cow, player);
