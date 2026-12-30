@@ -74,7 +74,6 @@ final class BlockEffects {
 
 	/** Past these, one use would hold up the server. */
 	static final int MAX_AREA = 16;
-	static final int MAX_REACH = 64;
 	static final int MAX_BLOCKS = 4096;
 	private static final float MAX_POWER = 128;
 
@@ -126,13 +125,13 @@ final class BlockEffects {
 				if (!isBreaking(event, subject) && breakable.test(origin)) {
 					positions.add(origin);
 				}
-				int reach = Math.clamp(fx.whole(kept), 0, shape == Shape.AREA ? MAX_AREA : MAX_REACH);
+				int reach = Math.clamp(fx.whole(kept), 0, shape == Shape.AREA ? MAX_AREA : JsonFields.MAX_REACH);
 				int left = Math.min(fx.whole(max), MAX_BLOCKS) - (first ? 1 : positions.size());
 				if (connected) {
 					addConnected(positions, origin, reach, left, shape == Shape.TREE, breakable);
 				} else {
 					// A line of 5 is the first block and 5 more.
-					int layers = shape == Shape.LINE ? reach + 1 : Math.clamp(fx.whole(depth), 0, MAX_REACH);
+					int layers = shape == Shape.LINE ? reach + 1 : Math.clamp(fx.whole(depth), 0, JsonFields.MAX_REACH);
 					area(origin, player, shape == Shape.LINE ? 0 : reach, layers).stream().filter(breakable).limit(left)
 							.forEach(positions::add);
 				}
@@ -293,7 +292,7 @@ final class BlockEffects {
 			Shape shape = f.choice("shape", Shape.class);
 			String name = shape == Shape.AREA ? "radius" : shape == Shape.LINE ? "length" : "reach";
 			LevelValue size = f.atMost(name, f.notNegative(name, f.level(name, shape == Shape.AREA ? 1 : shape == Shape.TREE ? 32 : 5)),
-					shape == Shape.AREA ? MAX_AREA : MAX_REACH);
+					shape == Shape.AREA ? MAX_AREA : JsonFields.MAX_REACH);
 			LevelValue depth = shape == Shape.AREA ? f.notNegative("depth", f.reach("depth", 1)) : LevelValue.constant(1);
 			Predicate<BlockState> blocks = shape == Shape.TREE ? blocks(f, "blocks", LOGS) : blocks(f, "blocks");
 			return breaking(shape, false, false, blocks == null, size, depth, blocks, blocks(f, "except", List.of()),
@@ -303,7 +302,7 @@ final class BlockEffects {
 		LevelValue one = LevelValue.constant(1);
 		LevelValue all = LevelValue.constant(MAX_BLOCKS);
 		action("fell_tree", On.BLOCK_BREAK, null, 0, (f, trigger) -> breaking(Shape.TREE, false, true, false,
-				LevelValue.constant(MAX_REACH), one, blocks(f, "blocks", LOGS), none, f.atMost("max", f.count("max", 64, 1), MAX_BLOCKS)));
+				LevelValue.constant(JsonFields.MAX_REACH), one, blocks(f, "blocks", LOGS), none, f.atMost("max", f.count("max", 64, 1), MAX_BLOCKS)));
 		crouching("mine_area", On.BLOCK_BREAK, 0, (f, trigger) -> breaking(Shape.AREA, false, false, true,
 				f.atMost("radius", f.count("radius", 1, 1), MAX_AREA), one, blocks(f, "blocks"), none, all));
 		crouching("mine_vein", On.BLOCK_BREAK, 0, (f, trigger) -> breaking(Shape.VEIN, true, false, true,

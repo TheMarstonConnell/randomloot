@@ -5,7 +5,6 @@ import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.util.ExtraCodecs.TagOrElementLocation;
-import org.jspecify.annotations.Nullable;
 
 /**
  * When an effect happens, and to whom.
@@ -15,7 +14,7 @@ import org.jspecify.annotations.Nullable;
  * @param nearbyType what they are narrowed to; empty for all of them
  * @param cost       the durability one event costs, if the effect does something
  */
-public record Trigger(Set<On> on, @Nullable Target target, LevelValue radius, List<TagOrElementLocation> nearbyType,
+public record Trigger(Set<On> on, Target target, LevelValue radius, List<TagOrElementLocation> nearbyType,
 		LevelValue cost) {
 	/** Who an effect happens to. */
 	public enum Target {

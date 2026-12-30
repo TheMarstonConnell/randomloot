@@ -134,30 +134,26 @@ final class HolderEffects {
 			};
 		});
 		// Left out, its target is the enemy of a hit and the holder of the rest.
-		action("well_fed", Set.of(On.HIT, On.HOLD), null, 0, When.ALWAYS, (f, trigger) -> {
+		action("well_fed", Set.of(On.HIT, On.HOLD), Target.HOLDER, 0, When.ALWAYS, (f, trigger) -> {
 			LevelValue share = f.level("share");
 			LevelValue hunger = f.level("hunger", 10);
 			boolean slowWhenHungry = f.flag("slow_when_hungry", true);
 			boolean anybody = !f.has("target");
-			return fx -> {
-				if (anybody) {
-					fx.trigger = new Trigger(trigger.on(), null, trigger.radius(), trigger.nearbyType(), trigger.cost());
+			return fx -> fx.act = (event, chosen) -> {
+				LivingEntity subject = anybody && event.other() != null ? event.other() : chosen;
+				// Somebody without a stomach is always well fed.
+				boolean fed = !(event.holder() instanceof Player player) || player.getFoodData().getFoodLevel() >= fx.at(hunger);
+				if (subject != event.holder()) {
+					// Being hungry cannot weaken a hit that has landed, so that only slows mining.
+					return fed && dealBonusDamage(event, subject, weaponDamage(event) * fx.at(share));
 				}
-				fx.act = (event, subject) -> {
-					// Somebody without a stomach is always well fed.
-					boolean fed = !(event.holder() instanceof Player player) || player.getFoodData().getFoodLevel() >= fx.at(hunger);
-					if (subject != event.holder()) {
-						// Being hungry cannot weaken a hit that has landed, so that only slows mining.
-						return fed && dealBonusDamage(event, subject, weaponDamage(event) * fx.at(share));
-					}
-					if (!(subject instanceof Player) || !fed && !slowWhenHungry) {
-						return false;
-					}
-					// Renewed every tick while held; anything else happens once, so it lasts a while.
-					subject.addEffect(new MobEffectInstance(fed ? MobEffects.HASTE : MobEffects.MINING_FATIGUE,
-							event.on() == On.HOLD ? 2 : 100, 0, true, false));
-					return true;
-				};
+				if (!(subject instanceof Player) || !fed && !slowWhenHungry) {
+					return false;
+				}
+				// Renewed every tick while held; anything else happens once, so it lasts a while.
+				subject.addEffect(new MobEffectInstance(fed ? MobEffects.HASTE : MobEffects.MINING_FATIGUE,
+						event.on() == On.HOLD ? 2 : 100, 0, true, false));
+				return true;
 			};
 		});
 		action("ignite", (f, trigger) -> {

@@ -69,7 +69,7 @@ public final class TraitEffect {
 	final List<Stored<?>> stored = new ArrayList<>();
 	private final Map<String, Stored<? extends Number>> shown = new HashMap<>();
 
-	Trigger trigger;
+	final Trigger trigger;
 	@Nullable
 	Act act;
 	/** Asked once per event, before any subject. */
@@ -133,12 +133,6 @@ public final class TraitEffect {
 
 	void startCooldown(TraitEvent event) {
 		this.declaration.conditions().ran(new Moment(this.trait, event));
-	}
-
-	/** Runs {@code action} on this effect and all those in it. */
-	void forEach(Consumer<TraitEffect> action) {
-		action.accept(this);
-		this.children.forEach(child -> child.forEach(action));
 	}
 
 	// ---- numbers and what the gear keeps ----
@@ -259,7 +253,6 @@ public final class TraitEffect {
 
 	private List<? extends LivingEntity> subjects(TraitEvent event) {
 		return switch (this.trigger.target()) {
-		case null -> List.of(event.other() != null ? event.other() : event.holder());
 		case HOLDER -> List.of(event.holder());
 		case TARGET -> event.other() == null ? List.of() : List.of(event.other());
 		// Monster covers most hostile mobs.
