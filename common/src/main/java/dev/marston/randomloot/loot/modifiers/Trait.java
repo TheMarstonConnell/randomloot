@@ -3,16 +3,14 @@ package dev.marston.randomloot.loot.modifiers;
 import dev.marston.randomloot.loot.LootUtils;
 import dev.marston.randomloot.loot.NameGenerator;
 import dev.marston.randomloot.loot.ToolType;
+import java.util.List;
+import java.util.Set;
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Set;
 
 /**
  * A trait on a piece of gear: its {@link TraitDeclaration} plus what the gear stores for
@@ -41,13 +39,7 @@ public final class Trait implements Modifier {
 		this.name = declaration.name;
 		this.level = declaration.minLevel;
 
-		List<TraitEffect> effects = new ArrayList<>(declaration.effects.size());
-		for (EffectDeclaration declared : declaration.effects) {
-			TraitEffect effect = declared.factory().get();
-			effect.bind(this, declared);
-			effects.add(effect);
-		}
-		this.effects = effects;
+		this.effects = declaration.effects.stream().map(effect -> new TraitEffect(this, effect, null)).toList();
 	}
 
 	@Override
@@ -220,7 +212,7 @@ public final class Trait implements Modifier {
 	public Modifier granted(RandomSource random) {
 		Trait fresh = fromNBT(toNBT());
 		for (TraitEffect effect : fresh.effects) {
-			effect.granted(random);
+			effect.granted.accept(random);
 		}
 		return fresh;
 	}

@@ -3,10 +3,6 @@ package dev.marston.randomloot.loot.modifiers;
 import dev.marston.randomloot.RandomLoot;
 import dev.marston.randomloot.loot.LootUtils;
 import dev.marston.randomloot.loot.modifiers.TraitDeclaration.Group;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.Nullable;
-
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -15,6 +11,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Trait registry: the traits in play, by tag, and the one place a trait instance is made.
@@ -36,7 +35,7 @@ import java.util.TreeMap;
 public final class ModifierRegistry {
 
 	/** One loaded set of traits. Swapped whole, so a reader never sees half of a reload. */
-	private record Loaded(Map<String, Modifier> traits, List<PreHitModifier> preHit, List<String> heldSpeed) {
+	private record Loaded(Map<String, Modifier> traits, List<String> heldSpeed) {
 	}
 
 	private static final Map<String, TraitDeclaration> BUILT_IN = TraitLoader.readBuiltIn();
@@ -78,11 +77,6 @@ public final class ModifierRegistry {
 		return Collections.unmodifiableSet(members);
 	}
 
-	/** The effects that look at a victim before damage lands. */
-	static List<PreHitModifier> preHitEffects() {
-		return loaded.preHit();
-	}
-
 	/** Whether the gear has a trait switched on whose mining speed depends on the holder. Reads no more than the gear's trait keys. */
 	static boolean hasHeldSpeed(ItemStack gear) {
 		for (String tag : loaded.heldSpeed()) {
@@ -106,23 +100,15 @@ public final class ModifierRegistry {
 
 	private static Loaded load(Collection<TraitDeclaration> declarations) {
 		Map<String, Modifier> traits = new TreeMap<>();
-		List<PreHitModifier> preHit = new ArrayList<>();
 		List<String> heldSpeed = new ArrayList<>();
 		for (TraitDeclaration declaration : declarations) {
 			Trait trait = declaration.create();
 			traits.put(declaration.tag, trait);
-			for (TraitEffect effect : trait.effects()) {
-				effect.forEach(part -> {
-					if (part instanceof PreHitModifier reader) {
-						preHit.add(reader);
-					}
-				});
-				if (effect instanceof HeldSpeedModifier speed && speed.changesHeldSpeed()) {
-					heldSpeed.add(declaration.tag);
-				}
+			if (trait.effects().stream().anyMatch(effect -> effect.heldSpeed)) {
+				heldSpeed.add(declaration.tag);
 			}
 		}
-		return new Loaded(Collections.unmodifiableMap(traits), List.copyOf(preHit), List.copyOf(heldSpeed));
+		return new Loaded(Collections.unmodifiableMap(traits), List.copyOf(heldSpeed));
 	}
 
 	/** A new instance of the named trait holding what {@code tag} stores, or null for a name nobody defined. */

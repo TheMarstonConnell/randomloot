@@ -1,7 +1,7 @@
 package dev.marston.randomloot.loot.modifiers;
 
-import net.minecraft.resources.Identifier;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
@@ -42,68 +42,61 @@ public record TraitEvent(On on, ItemStack gear, Level level, LivingEntity holder
 	/** The kinds of event, by the names a definition uses. */
 	public enum On {
 		/** A melee hit with the gear landed. */
-		HIT(EntityHurtModifier.class),
+		HIT,
 		/** The gear got credit for a kill. */
-		KILL(EntityKillModifier.class),
+		KILL,
 		/** The gear broke a block. */
-		BLOCK_BREAK(BlockBreakModifier.class),
+		BLOCK_BREAK,
 		/** A tick of the gear being held or worn. */
-		HOLD(HoldModifier.class),
+		HOLD,
 		/** The wearer of the armor is about to take damage. */
-		HURT(WearerHurtModifier.class),
+		HURT,
 		/** A right-click, whatever it was aimed at. */
-		USE(UseModifier.class),
+		USE,
 		/** A right-click on a block. */
-		USE_ON_BLOCK(UseModifier.class),
+		USE_ON_BLOCK,
 		/** The holder jumped. */
-		JUMP(HolderModifier.class),
+		JUMP,
 		/** The holder came down after being in the air. */
-		LAND(HolderModifier.class),
+		LAND,
 		/** The holder started to sneak. */
-		SNEAK(HolderModifier.class),
+		SNEAK,
 		/** The holder stopped sneaking. */
-		UNSNEAK(HolderModifier.class),
+		UNSNEAK,
 		/** The holder finished eating or drinking. */
-		EAT(HolderModifier.class),
+		EAT,
 		/** The holder took the gear in hand, or put it on. */
-		EQUIP(HolderModifier.class),
+		EQUIP,
 		/** The holder's shield stopped damage. */
-		SHIELD_BLOCK(HolderModifier.class),
+		SHIELD_BLOCK,
 		/** The holder landed a critical hit. */
-		CRITICAL_HIT(HolderModifier.class),
+		CRITICAL_HIT,
 		/** The holder's health dropped below the share of it the effect asks for. */
-		LOW_HEALTH(HolderModifier.class),
+		LOW_HEALTH,
 		/** The holder is about to die, and lives on if the effects leave them with any health. */
-		DEATH(HolderModifier.class),
+		DEATH,
 		/** The gear is about to break, and does not if the effects repair it. */
-		ITEM_BREAK(HolderModifier.class),
+		ITEM_BREAK,
 		/** The gear gained a level. */
-		LEVEL_UP(HolderModifier.class),
+		LEVEL_UP,
 		/** The holder picked up an item. */
-		PICKUP(HolderModifier.class),
+		PICKUP,
 		/** The holder picked up an experience orb. */
-		PICKUP_EXPERIENCE(HolderModifier.class),
+		PICKUP_EXPERIENCE,
 		/** The holder came into another biome. */
-		ENTER_BIOME(HolderModifier.class),
+		ENTER_BIOME,
 		/** The holder came into another dimension. */
-		ENTER_DIMENSION(HolderModifier.class),
+		ENTER_DIMENSION,
 		/** The holder got up after a full sleep. */
-		SLEEP(HolderModifier.class),
+		SLEEP,
 		/** The holder reeled in a catch. */
-		FISH(HolderModifier.class),
+		FISH,
 		/** The holder bred two animals. */
-		BREED(HolderModifier.class),
+		BREED,
 		/** The holder traded with a villager. */
-		TRADE(HolderModifier.class),
+		TRADE,
 		/** Somebody ran {@code /randomloot trigger}. */
-		CUSTOM(HolderModifier.class);
-
-		/** The interface an effect answers this event through. */
-		public final Class<?> hook;
-
-		On(Class<?> hook) {
-			this.hook = hook;
-		}
+		CUSTOM
 	}
 
 	public ServerLevel serverLevel() {
@@ -146,7 +139,8 @@ public record TraitEvent(On on, ItemStack gear, Level level, LivingEntity holder
 	}
 
 	public static TraitEvent hit(ItemStack weapon, LivingEntity target, LivingEntity attacker, float damage) {
-		return new TraitEvent(On.HIT, weapon, target.level(), attacker, target, target.position(), null, null, null, damage);
+		return new TraitEvent(On.HIT, weapon, target.level(), attacker, target, target.position(), null, null, null, damage,
+				null, null, TraitDispatch.wasUnhurt(target) ? 1 : 0, null);
 	}
 
 	public static TraitEvent kill(ItemStack weapon, LivingEntity victim, LivingEntity killer) {

@@ -1,0 +1,416 @@
+package dev.marston.randomloot.loot.modifiers;
+
+import static dev.marston.randomloot.loot.modifiers.TraitEffect.dealBonusDamage;
+import static dev.marston.randomloot.loot.modifiers.TraitEffect.weaponDamage;
+import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.SOUND;
+import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.action;
+import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.needsPace;
+import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.passive;
+import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.shareOrAmount;
+
+import com.google.gson.JsonParseException;
+import com.mojang.serialization.Codec;
+import dev.marston.randomloot.Config;
+import dev.marston.randomloot.RandomLoot;
+import dev.marston.randomloot.advancements.ModCriteria;
+import dev.marston.randomloot.loot.modifiers.Conditions.When;
+import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
+import dev.marston.randomloot.loot.modifiers.Trigger.Target;
+import dev.marston.randomloot.loot.modifiers.effects.AttributeBoost;
+import dev.marston.randomloot.loot.modifiers.effects.WhisperLimiter;
+import java.util.List;
+import java.util.Set;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.RandomSource;
+import net.minecraft.util.Util;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectCategory;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.hurtingprojectile.LargeFireball;
+import net.minecraft.world.food.FoodData;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+
+/** Effects on the holder or somebody else, on the gear itself, and on the world around them. */
+final class HolderEffects {
+	private static final WhisperLimiter WHISPERS = new WhisperLimiter();
+	private static final List<String> WHISPER_LINES = List.of("pssst...", "hi...", "hissss...", "shhhh...", "hey...",
+			"over here...", "...hello?", "mmm...");
+	private static final int MAX_FIREBALL = 64;
+
+	private HolderEffects() {
+	}
+
+	private static Holder<MobEffect> effect(JsonFields f) {
+		Holder<MobEffect> effect = f.decode("effect", BuiltInRegistries.MOB_EFFECT.holderByNameCodec());
+		f.words.put("effect", () -> effect.value().getDisplayName().getString().toLowerCase());
+		return effect;
+	}
+
+	/** The ground with room to stand on at {@code target} or up to 5 blocks below, or null. */
+	@Nullable
+	private static BlockPos landing(Level level, BlockPos target) {
+		for (int down = 0; down <= 5; down++) {
+			BlockPos feet = target.above().below(down);
+			if (level.getBlockState(feet.below()).isSolid() && level.getBlockState(feet).isAir()
+					&& level.getBlockState(feet.above()).isAir()) {
+				return feet;
+			}
+		}
+		return null;
+	}
+
+	private static void ownGear(JsonFields f, Trigger trigger, String does) {
+		if (trigger.target() != Target.HOLDER) {
+			throw new JsonParseException(f.at("target") + " should be holder, whose own gear " + does);
+		}
+	}
+
+	static void register() {
+		action("apply_effect", (f, trigger) -> {
+			Holder<MobEffect> effect = effect(f);
+			LevelValue seconds = f.level("seconds");
+			LevelValue amplifier = f.level("amplifier", 0);
+			if (!amplifier.isLive()) {
+				// What the game calls it: amplifier 1 is Poison II.
+				f.numbers.put("tier", step -> amplifier.at(step) + 1);
+			}
+			boolean ambient = f.flag("ambient", false);
+			boolean particles = f.flag("particles", false);
+			boolean onlyIfAbsent = f.flag("only_if_absent", false);
+			return fx -> fx.act = (event, subject) -> !(onlyIfAbsent && subject.hasEffect(effect))
+					&& subject.addEffect(new MobEffectInstance(effect, Math.round(fx.at(seconds) * 20),
+							Math.max(0, fx.whole(amplifier)), ambient, particles));
+		});
+		action("remove_effect", (f, trigger) -> {
+			Holder<MobEffect> effect = effect(f);
+			return fx -> fx.act = (event, subject) -> subject.removeEffect(effect);
+		});
+		action("extend_effects", On.HOLD, Target.HOLDER, 0, (f, trigger) -> {
+			LevelValue multiplier = f.level("multiplier");
+			LevelValue max = f.notNegative("max", f.level("max", 600));
+			MobEffectCategory kind = f.choice("kind", MobEffectCategory.class, MobEffectCategory.BENEFICIAL);
+			return fx -> fx.act = (event, subject) -> {
+				boolean acted = false;
+				// A copy, since addEffect changes the list. None and infinite cannot get longer.
+				for (MobEffectInstance active : List.copyOf(subject.getActiveEffects())) {
+					int ticks = active.getDuration();
+					if (active.getEffect().value().getCategory() != kind || ticks <= 0) {
+						continue;
+					}
+					// Held, it gives back a tick now and then; anything else happens once, so that adds all of it.
+					int longer = event.on() != On.HOLD
+							? (int) Math.min((double) ticks * fx.at(multiplier), Math.min(fx.at(max), 1_000_000) * 20.0)
+							: event.level().getRandom().nextFloat() < 1.0f - 1.0f / fx.at(multiplier) ? ticks + 1 : ticks;
+					if (longer > ticks) {
+						acted = true;
+						subject.addEffect(new MobEffectInstance(active.getEffect(), longer, active.getAmplifier(), active.isAmbient(),
+								active.isVisible(), active.showIcon()));
+					}
+				}
+				return acted;
+			};
+		});
+		// Left out, its target is the enemy of a hit and the holder of the rest.
+		action("well_fed", Set.of(On.HIT, On.HOLD), null, 0, When.ALWAYS, (f, trigger) -> {
+			LevelValue share = f.level("share");
+			LevelValue hunger = f.level("hunger", 10);
+			boolean slowWhenHungry = f.flag("slow_when_hungry", true);
+			boolean anybody = !f.has("target");
+			return fx -> {
+				if (anybody) {
+					fx.trigger = new Trigger(trigger.on(), null, trigger.radius(), trigger.nearbyType(), trigger.cost());
+				}
+				fx.act = (event, subject) -> {
+					// Somebody without a stomach is always well fed.
+					boolean fed = !(event.holder() instanceof Player player) || player.getFoodData().getFoodLevel() >= fx.at(hunger);
+					if (subject != event.holder()) {
+						// Being hungry cannot weaken a hit that has landed, so that only slows mining.
+						return fed && dealBonusDamage(event, subject, weaponDamage(event) * fx.at(share));
+					}
+					if (!(subject instanceof Player) || !fed && !slowWhenHungry) {
+						return false;
+					}
+					// Renewed every tick while held; anything else happens once, so it lasts a while.
+					subject.addEffect(new MobEffectInstance(fed ? MobEffects.HASTE : MobEffects.MINING_FATIGUE,
+							event.on() == On.HOLD ? 2 : 100, 0, true, false));
+					return true;
+				};
+			};
+		});
+		action("ignite", (f, trigger) -> {
+			LevelValue seconds = f.level("seconds");
+			return fx -> fx.act = (event, subject) -> {
+				subject.setRemainingFireTicks(Math.round(fx.at(seconds) * 20));
+				return true;
+			};
+		});
+		action("heal", (f, trigger) -> {
+			LevelValue share = shareOrAmount(f);
+			LevelValue flat = f.notNegative("amount", f.optionalLevel("amount", 0));
+			return fx -> fx.act = (event, subject) -> {
+				if (subject.getHealth() >= subject.getMaxHealth()) {
+					return false;
+				}
+				float amount = weaponDamage(event) * fx.at(share) + fx.at(flat);
+				if (event.on() == On.DEATH && subject == event.holder()) {
+					// The game heals nobody who has no health left, and that is what cheats death.
+					subject.setHealth(amount);
+				} else {
+					subject.heal(amount);
+				}
+				return true;
+			};
+		});
+		action("knockback", (f, trigger) -> {
+			LevelValue strength = f.level("strength");
+			LevelValue lift = f.level("lift", 0.3f);
+			return fx -> fx.act = (event, subject) -> {
+				Vec3 away = subject.position().subtract(event.holder().position()).normalize().scale(fx.at(strength));
+				subject.setDeltaMovement(subject.getDeltaMovement().add(away.x, fx.at(lift), away.z));
+				// Players move themselves, so they have to be told.
+				subject.syncVelocity = true;
+				return true;
+			};
+		});
+		action("drain_food", (f, trigger) -> {
+			LevelValue points = f.notNegative("points", f.level("points", 1));
+			return fx -> fx.act = (event, subject) -> {
+				if (subject instanceof Player player) {
+					FoodData food = player.getFoodData();
+					food.setFoodLevel(Math.max(0, food.getFoodLevel() - fx.whole(points)));
+				}
+				return subject instanceof Player;
+			};
+		});
+		action("teleport", On.USE, Target.HOLDER, 10, (f, trigger) -> {
+			LevelValue distance = f.reach("distance");
+			return fx -> fx.act = (event, subject) -> {
+				BlockPos to = landing(event.level(),
+						BlockPos.containing(subject.position().add(subject.getLookAngle().scale(fx.at(distance)))));
+				if (to == null) {
+					return false;
+				}
+				subject.teleportTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5);
+				event.serverLevel().sendParticles(ParticleTypes.PORTAL, subject.getX(), subject.getY() + 1, subject.getZ(), 32, 0.5,
+						0.5, 0.5, 0.1);
+				subject.playSound(SoundEvents.ENDERMAN_TELEPORT, 1.0f, 1.0f);
+				ModCriteria.traitUsed(event.holder(), fx.trait);
+				return true;
+			};
+		});
+		action("throw_fireball", On.USE, null, 20, (f, trigger) -> {
+			LevelValue power = f.count("power", 1, 0);
+			return fx -> {
+				fx.cost = fx.keptWhole("cost", "DAMAGE", trigger.cost());
+				fx.act = (event, subject) -> {
+					LivingEntity holder = event.holder();
+					Vec3 aim = subject == holder ? holder.getLookAngle()
+							: subject.getBoundingBox().getCenter().subtract(holder.getEyePosition()).normalize();
+					LargeFireball fireball = new LargeFireball(event.level(), holder, aim, Math.min(fx.whole(power), MAX_FIREBALL));
+					// Far enough out not to hit the holder.
+					fireball.setPos(holder.getX() + aim.x * 2.5, holder.getY(0.5D) + 0.5D, holder.getZ() + aim.z * 2.5);
+					event.level().addFreshEntity(fireball);
+					return true;
+				};
+			};
+		});
+		action("summon", (f, trigger) -> {
+			EntityType<?> entity = f.decode("entity", EntityType.CODEC);
+			return fx -> fx.act = (event, subject) -> {
+				Vec3 pos = event.at(subject);
+				Entity summoned = entity.create(event.serverLevel(), null, BlockPos.containing(pos),
+						EntitySpawnReason.MOB_SUMMONED, false, false);
+				if (summoned == null) {
+					return false;
+				}
+				summoned.setPos(pos.x, pos.y, pos.z);
+				event.level().addFreshEntity(summoned);
+				ModCriteria.traitUsed(event.holder(), fx.trait);
+				return true;
+			};
+		});
+		action("run_function", (f, trigger) -> {
+			Identifier id = f.decode("function", Identifier.CODEC);
+			return fx -> fx.act = (event, subject) -> {
+				MinecraftServer server = event.serverLevel().getServer();
+				server.getFunctions().get(id).ifPresentOrElse(
+						// As much permission as the server gives any datapack's function, and no chat output.
+						function -> server.getFunctions().execute(function, server.createCommandSourceStack(event.serverLevel())
+								.withPermission(server.getFunctionCompilationPermissions()).withSuppressedOutput().withEntity(subject)
+								.withPosition(event.at(subject)).withRotation(subject.getRotationVector())),
+						() -> RandomLoot.LOGGER.debug("Trait {} runs {}, which is not a function", fx.trait.tagName(), id));
+				return true;
+			};
+		});
+		action("particles", (f, trigger) -> {
+			ParticleOptions particle = f.decode("particle", ParticleTypes.CODEC);
+			return fx -> fx.act = (event, subject) -> {
+				Modifier.TrackEntityParticle(event.serverLevel(), subject, particle);
+				return true;
+			};
+		});
+		action("play_sound", (f, trigger) -> {
+			Holder<SoundEvent> sound = f.decode("sound", SOUND);
+			LevelValue volume = f.level("volume", 1);
+			LevelValue pitch = f.level("pitch", 1);
+			return fx -> fx.act = (event, subject) -> {
+				event.level().playSound(null, subject.getX(), subject.getY(), subject.getZ(), sound, subject.getSoundSource(),
+						fx.at(volume), fx.at(pitch));
+				return true;
+			};
+		});
+		action("pull_items", On.HOLD, Target.HOLDER, 0, (f, trigger) -> {
+			LevelValue radius = f.reach("radius");
+			LevelValue speed = f.level("speed", 0.15f);
+			return fx -> fx.act = (event, subject) -> {
+				List<ItemEntity> items = event.level().getEntitiesOfClass(ItemEntity.class,
+						subject.getBoundingBox().inflate(fx.at(radius)));
+				for (ItemEntity item : items) {
+					Vec3 toSubject = subject.position().add(0, subject.getBbHeight() / 2.0, 0).subtract(item.position());
+					// Closer than that, the subject picks it up.
+					if (toSubject.length() >= 1.0) {
+						item.setDeltaMovement(item.getDeltaMovement().scale(0.8).add(toSubject.normalize().scale(fx.at(speed))));
+					}
+				}
+				return !items.isEmpty();
+			};
+		});
+		action("damage_item", null, Target.HOLDER, 0, (f, trigger) -> {
+			ownGear(f, trigger, "pays");
+			LevelValue points = f.notNegative("points", f.level("points", 1));
+			if (!points.isLive() && !f.isLive("chance")) {
+				LevelValue chance = f.numbers.getOrDefault("chance", LevelValue.constant(1));
+				f.numbers.put("rate", step -> 1 + chance.at(step) * points.at(step));
+			}
+			return fx -> fx.act = (event, subject) -> {
+				if (subject instanceof ServerPlayer player) {
+					TraitDispatch.spendDurability(event.gear(), fx.whole(points), player, player.getEquipmentSlotForItem(event.gear()));
+				}
+				return subject instanceof ServerPlayer;
+			};
+		});
+		action("self_repair", On.HOLD, Target.HOLDER, 0, (f, trigger) -> {
+			LevelValue points = f.notNegative("points", f.level("points", 1));
+			boolean whispers = f.flag("whispers", false);
+			LevelValue whisperChance = f.has("whisper_chance") ? f.chance("whisper_chance") : LevelValue.constant(0.2f);
+			return fx -> fx.act = (event, subject) -> {
+				ItemStack gear = event.gear();
+				if (gear.getDamageValue() == 0) {
+					return false;
+				}
+				gear.setDamageValue(gear.getDamageValue() - fx.whole(points));
+				RandomSource random = event.level().getRandom();
+				if (whispers && random.nextFloat() < fx.at(whisperChance) && event.holder() instanceof Player player
+						&& WHISPERS.tryWhisper(player.getUUID(), Util.getMillis(), Config.LIVING_WHISPERS_PER_MINUTE.get())) {
+					player.sendSystemMessage(Component.literal(Util.getRandom(WHISPER_LINES, random)).withStyle(ChatFormatting.GRAY,
+							ChatFormatting.ITALIC));
+				}
+				return true;
+			};
+		});
+		action("count", null, Target.HOLDER, 0, (f, trigger) -> {
+			ownGear(f, trigger, "counts");
+			needsPace(f, trigger);
+			String counter = f.counter("counter");
+			f.counted.add(counter);
+			boolean set = f.has("set");
+			if (set && f.has("add")) {
+				throw new JsonParseException(f.at("set") + " and " + f.at("add") + " cannot go together");
+			}
+			LevelValue amount = set ? f.level("set") : f.level("add", 1);
+			LevelValue max = f.optionalLevel("max", 1_000_000);
+			LevelValue expiresAfter = f.notNegative("expires_after", f.optionalLevel("expires_after", 0));
+			String tooltip = f.decode("tooltip", Codec.STRING, null);
+			return fx -> {
+				fx.lore = level -> tooltip == null ? null : Modifier.makeComp(tooltip.replace("{count}",
+						Integer.toString(fx.trait.counter(counter, level == null ? 0 : level.getGameTime()))), ChatFormatting.GRAY);
+				fx.act = (event, subject) -> {
+					long time = event.level().getGameTime();
+					int before = Counters.get(event.gear(), fx.trait.tagName(), counter, time);
+					int after = Math.clamp((long) (set ? fx.whole(amount) : before + fx.whole(amount)), 0, Math.max(0, fx.whole(max)));
+					int lasts = Math.round(fx.at(expiresAfter) * 20);
+					// Writing to held gear resets the block its holder is mining, so only when there is something to write.
+					if (after == before && (lasts == 0 || after == 0)) {
+						return false;
+					}
+					Counters.set(event.gear(), fx.trait.tagName(), counter, after, lasts == 0 ? 0 : time + lasts);
+					return true;
+				};
+			};
+		});
+		action("block_experience", On.BLOCK_BREAK, Target.HOLDER, 0, (f, trigger) -> {
+			if (trigger.on().contains(On.HOLD)) {
+				// It counts on the gear, and writing to held gear every tick resets the block being mined.
+				throw new JsonParseException(f.at("on") + " cannot be hold here");
+			}
+			LevelValue blocks = f.count("blocks", 10, 1);
+			LevelValue experience = f.count("experience", 3, 0);
+			return fx -> {
+				LevelValue points = fx.keptWhole("experience", ModifierConstants.POINTS, experience);
+				Stored<Integer> count = fx.stored("count", 0);
+				fx.lore = level -> fx.unknown(blocks) ? null : Modifier.makeComp(
+						String.format("%.0f%% Learned", (float) count.get() / fx.whole(blocks) * 100), ChatFormatting.GRAY);
+				fx.act = (event, subject) -> {
+					if (subject instanceof Player player) {
+						int every = Math.max(1, fx.whole(blocks));
+						// More than one lot at once when the number of blocks went down.
+						player.giveExperiencePoints((count.get() + 1) / every * fx.whole(points));
+						count.set((count.get() + 1) % every);
+					}
+					return subject instanceof Player;
+				};
+			};
+		});
+		passive("attribute", f -> {
+			for (String key : List.of("chance", "interval", "cooldown", "every", "block_type")) {
+				if (f.has(key)) {
+					throw new JsonParseException(f.at(key) + " does not work here: an attribute lasts as long as its when holds");
+				}
+			}
+			Holder<Attribute> attribute = f.decode("attribute", BuiltInRegistries.ATTRIBUTE.holderByNameCodec());
+			f.words.put("attribute", () -> Component.translatable(attribute.value().getDescriptionId()).getString().toLowerCase());
+			LevelValue amount = f.level("amount");
+			AttributeModifier.Operation operation = f.decode("operation", AttributeModifier.Operation.CODEC,
+					AttributeModifier.Operation.ADD_VALUE);
+			String path = f.path();
+			return fx -> fx.act = (event, subject) -> AttributeBoost.renew(event, fx.trait, path, attribute, fx.at(amount), operation);
+		}, f -> Conditions.read(f, Set.of(On.HOLD), When.ALWAYS));
+		passive("stat_boost", f -> {
+			LevelValue share = f.level("share");
+			if (share.isLive() && f.onArmor) {
+				throw new JsonParseException(f.at("share") + " can only follow something in the game on tools; use attribute for armor");
+			}
+			return fx -> {
+				fx.heldSpeed = share.isLive();
+				fx.speed = (gear, holder) -> 1.0f + fx.at(share);
+			};
+		}, Conditions::when);
+		passive("unbreaking", f -> {
+			LevelValue chance = f.chance("chance");
+			return fx -> fx.spared = chance;
+		}, Conditions::when);
+	}
+}

@@ -1,264 +1,311 @@
 package dev.marston.randomloot.loot.modifiers;
 
-import net.minecraft.world.entity.ai.attributes.Attributes;
-import java.util.function.Consumer;
 import dev.marston.randomloot.loot.LootItem;
 import dev.marston.randomloot.loot.LootUtils;
-import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
-import net.minecraft.util.RandomSource;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
-import org.jetbrains.annotations.Nullable;
-
+import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import org.jspecify.annotations.Nullable;
 
 /**
- * Trait effect: one thing a trait does. A trait definition lists its effects by type
- * ({@link TraitEffectTypes}) with the numbers each should use; a subclass holds the code.
- *
- * <p>A subclass implements the hook interface of each event it reacts to
- * ({@link EntityHurtModifier}, {@link HoldModifier}, ...). It takes its numbers in its
- * constructor, turns one that grows with the trait into a value with {@link #at}, and
- * declares a field the gear must keep with {@link #stored}. {@link Trait} makes a fresh
- * instance for every trait it makes, so a stored field belongs to one piece of gear.
+ * One effect of a trait on one piece of gear. What it does is in the functions below, which
+ * its type sets ({@link TraitEffectTypes}): most only set {@link #act}. {@link TraitDispatch}
+ * asks them.
  */
-public abstract class TraitEffect {
+public final class TraitEffect {
 
-	/** Set while bonus damage lands, which looks like one more hit with the weapon. Server thread only. */
+	/** Does it to {@code subject}. True if there was something to do: only then does it cost anything. */
+	@FunctionalInterface
+	interface Act {
+		boolean on(TraitEvent event, LivingEntity subject);
+	}
+
+	/** What a hit's damage, or an event's drops, become. The same object for no change. */
+	@FunctionalInterface
+	interface Change<T> {
+		T of(TraitEvent event, T from);
+	}
+
+	/** What the gear's stats are multiplied by. */
+	@FunctionalInterface
+	interface Speed {
+		float of(ItemStack gear, @Nullable LivingEntity holder);
+	}
+
+	/** The events being answered. An effect that sets off its own event would never stop. */
+	private static final Set<On> ANSWERING = EnumSet.noneOf(On.class);
 	private static boolean dealingBonus;
 
-	private Trait trait;
-	private EffectDeclaration declaration;
-	/** The event being answered, or null outside of one. */
+	final Trait trait;
+	final EffectDeclaration declaration;
+	/** The group it is in. */
+	@Nullable
+	private final TraitEffect group;
+	/** The effects in it, for a group. */
+	List<TraitEffect> children = List.of();
+	/** What it keeps on the gear, and for a group what those in it keep. */
+	final List<Stored<?>> stored = new ArrayList<>();
+	private final Map<String, Stored<? extends Number>> shown = new HashMap<>();
+
+	Trigger trigger;
+	@Nullable
+	Act act;
+	/** Asked once per event, before any subject. */
+	Predicate<TraitEvent> ready = event -> true;
+	/** Told once per event that did something. */
+	Consumer<TraitEvent> ran = event -> {
+	};
+	LevelValue cost;
+	/** What a click does on the client, which most cannot tell. */
+	Function<UseOnContext, InteractionResult> predict = click -> InteractionResult.SUCCESS;
+	@Nullable
+	Change<Float> damage;
+	@Nullable
+	Change<List<ItemStack>> drops;
+	@Nullable
+	Speed speed;
+	/** Whether {@link #speed} depends on the holder, so that only mining can ask for it. */
+	boolean heldSpeed;
+	/** The chance to spare a point of durability. */
+	@Nullable
+	LevelValue spared;
+	/** A line for the tooltip, or null. */
+	Function<@Nullable Level, @Nullable Component> lore = level -> null;
+	Consumer<RandomSource> granted = random -> {
+	};
+
 	@Nullable
 	private Moment moment;
-	/** Gear loads its traits anew for each event, so this is about the current one. */
-	private boolean acted;
+	/** The event it has paid for. */
+	@Nullable
+	private TraitEvent paid;
 
-	final List<Stored<?>> stored = new ArrayList<>();
-	private Map<String, Stored<? extends Number>> shown = Map.of();
-
-	void bind(Trait trait, EffectDeclaration declaration) {
+	TraitEffect(Trait trait, EffectDeclaration declaration, @Nullable TraitEffect group) {
 		this.trait = trait;
 		this.declaration = declaration;
+		this.group = group;
+		this.trigger = declaration.trigger();
+		this.cost = this.trigger.cost();
+		declaration.setup().accept(this);
 	}
 
 	static boolean isDealingBonus() {
 		return dealingBonus;
 	}
 
-	/** The trait this effect belongs to. */
-	protected final Trait trait() {
-		return this.trait;
+	/** Whether it does something on this event. */
+	public boolean answers(On on) {
+		return this.act != null && this.trigger.on().contains(on);
 	}
 
-	/** Whether this effect wants the event {@code hook} carries. */
-	public boolean answers(Class<?> hook) {
-		return hook.isInstance(this);
+	/** Whether the definition's conditions let it happen this time. */
+	boolean allows(TraitEvent event) {
+		during(event);
+		return this.declaration.conditions().allow(this.moment);
 	}
 
-	/** Whether the definition's conditions let this effect answer {@code event} now. Rolls its chance. */
-	final boolean allows(TraitEvent event) {
+	/** From here on, numbers that follow the game follow this event. */
+	void during(TraitEvent event) {
 		this.moment = new Moment(this.trait, event);
-		return wants(event.on()) && this.declaration.conditions().allow(this.moment);
 	}
 
-	/** Whether this effect happens on {@code on}. Several events can share a hook. */
-	protected boolean wants(TraitEvent.On on) {
-		return true;
-	}
-
-	/** The event being answered. */
-	final TraitEvent event() {
-		return this.moment.event();
-	}
-
-	/** The effects inside this one. */
-	List<? extends TraitEffect> children() {
-		return List.of();
-	}
-
-	/**
-	 * An effect with an event of its own calls this when it does something. That starts its
-	 * cooldown; an event it had no use for does not.
-	 */
-	protected final void acted() {
-		this.acted = true;
-	}
-
-	final boolean hasActed() {
-		return this.acted;
-	}
-
-	/** Called once the effect has happened. */
-	final void startCooldown(TraitEvent event) {
+	void startCooldown(TraitEvent event) {
 		this.declaration.conditions().ran(new Moment(this.trait, event));
 	}
 
-	/** What {@code value} is at the trait's level, during the event being answered. */
-	protected final float at(LevelValue value) {
+	/** Runs {@code action} on this effect and all those in it. */
+	void forEach(Consumer<TraitEffect> action) {
+		action.accept(this);
+		this.children.forEach(child -> child.forEach(action));
+	}
+
+	// ---- numbers and what the gear keeps ----
+
+	/** The number at the trait's level, and during the event if it follows the game. */
+	float at(LevelValue value) {
 		return this.moment == null ? value.at(this.trait.step()) : value.at(this.moment);
 	}
 
-	/** {@link #at} for a number that counts something. */
-	protected final int whole(LevelValue value) {
+	int whole(LevelValue value) {
 		return Math.round(at(value));
 	}
 
-	/** Whether {@code value} follows the game and no event is there to ask it about, as in a tooltip. */
-	protected final boolean unknown(LevelValue value) {
+	/** Whether the number cannot be told outside an event, so a tooltip has to leave it out. */
+	boolean unknown(LevelValue value) {
 		return this.moment == null && value.isLive();
 	}
 
-	/** Answers questions about its numbers as of {@code event}, without having been set off by it. */
-	final void during(TraitEvent event) {
-		this.moment = new Moment(this.trait, event);
-	}
-
-	/** Runs {@code action} on this effect and every one inside it. */
-	final void forEach(Consumer<TraitEffect> action) {
-		action.accept(this);
-		children().forEach(child -> child.forEach(action));
-	}
-
-	/** Declares an int this effect keeps on gear under {@code key}, starting at {@code initial}. */
-	protected final Stored<Integer> stored(String key, int initial) {
+	Stored<Integer> stored(String key, int initial) {
 		return stored(key, initial, CompoundTag::getIntOr, CompoundTag::putInt);
 	}
 
-	/** Declares a long this effect keeps on gear under {@code key}, starting at {@code initial}. */
-	protected final Stored<Long> stored(String key, long initial) {
+	Stored<Long> stored(String key, long initial) {
 		return stored(key, initial, CompoundTag::getLongOr, CompoundTag::putLong);
 	}
 
-	/** Declares a float this effect keeps on gear under {@code key}, starting at {@code initial}. */
-	protected final Stored<Float> stored(String key, float initial) {
-		return stored(key, initial, CompoundTag::getFloatOr, CompoundTag::putFloat);
-	}
-
-	/** Declares a field of any other shape, with how to read and write it. */
-	protected final <T> Stored<T> stored(String key, T initial, Stored.Reader<T> reader, Stored.Writer<T> writer) {
+	<T> Stored<T> stored(String key, T initial, Stored.Reader<T> reader, Stored.Writer<T> writer) {
 		Stored<T> field = new Stored<>(key, initial, reader, writer);
-		this.stored.add(field);
+		for (TraitEffect effect = this; effect != null; effect = effect.group) {
+			effect.stored.add(field);
+		}
 		return field;
 	}
 
-	/**
-	 * Makes a description's {@code {name}} show what the gear stores. For a setting that
-	 * gear keeps as it was made with, whatever the definition says since.
-	 */
-	protected final <T extends Number> Stored<T> shownAs(String name, Stored<T> field) {
-		if (this.shown.isEmpty()) {
-			this.shown = new HashMap<>();
-		}
+	/** A number the gear keeps, so that it stays as made when the definition changes. Only a fixed one can be. */
+	LevelValue kept(String name, String key, LevelValue value) {
+		return value.isFixed() ? shown(name, stored(key, value.at(0), CompoundTag::getFloatOr, CompoundTag::putFloat)) : value;
+	}
+
+	LevelValue keptWhole(String name, String key, LevelValue value) {
+		return value.isFixed() ? shown(name, stored(key, Math.round(value.at(0)))) : value;
+	}
+
+	private LevelValue shown(String name, Stored<? extends Number> field) {
 		this.shown.put(name, field);
-		return field;
+		return step -> field.get().floatValue();
 	}
 
-	/**
-	 * A number that gear keeps as it was made with, under {@code key}. One that grows with the
-	 * level or follows the game has nothing to keep, and is read from the definition.
-	 */
-	protected final LevelValue kept(String name, String key, LevelValue value) {
-		if (!value.isFixed()) {
-			return value;
-		}
-		Stored<Float> field = shownAs(name, stored(key, value.at(0)));
-		return step -> field.get();
-	}
-
-	/** The same for a whole number. */
-	protected final LevelValue keptWhole(String name, String key, LevelValue value) {
-		if (!value.isFixed()) {
-			return value;
-		}
-		Stored<Integer> field = shownAs(name, stored(key, Math.round(value.at(0))));
-		return step -> field.get();
-	}
-
-	/** The value of a description's {@code {name}}: a Number, a String, or null when this effect has none. */
+	/** What a description calls {@code name}, or null. */
 	@Nullable
-	final Object described(String name) {
-		Stored<? extends Number> field = this.shown.get(name);
-		if (field != null) {
-			return field.get();
+	Object described(String name) {
+		if (this.shown.containsKey(name)) {
+			return this.shown.get(name).get();
 		}
 		LevelValue number = this.declaration.numbers().get(name);
-		if (number != null) {
-			return at(number);
-		}
-		return this.declaration.words().containsKey(name) ? this.declaration.words().get(name).get() : null;
+		return number != null ? (Object) at(number)
+				: this.declaration.words().containsKey(name) ? this.declaration.words().get(name).get() : null;
 	}
 
-	/** An extra tooltip line for what the gear has stored, or null. The level is null when the tooltip has none. */
 	@Nullable
 	public Component writeDetailsToLore(@Nullable Level level) {
-		return null;
+		return this.lore.apply(level);
 	}
 
-	/** Called once on a trait newly put on gear, to draw anything the effect rolls per grant. */
-	protected void granted(RandomSource random) {
-	}
+	// ---- doing it ----
 
-	/** The weapon's attack damage, which most bonus-damage effects take a share of. */
-	public static float attackDamage(ItemStack weapon) {
-		return LootItem.getAttackDamage(weapon, LootUtils.getToolType(weapon));
-	}
-
-	/**
-	 * The damage of a hit with the gear. For gear that is not a weapon, such as armor that
-	 * strikes back, the damage of whatever the holder has in hand.
-	 */
-	protected static float weaponDamage(TraitEvent event) {
-		if (event.gear().getItem() instanceof LootItem) {
-			return attackDamage(event.gear());
+	/** Does it, unless this kind of event is being answered already. */
+	boolean run(TraitEvent event) {
+		if (!ANSWERING.add(event.on())) {
+			return false;
 		}
-		ItemStack held = event.holder().getMainHandItem();
-		if (held.getItem() instanceof LootItem) {
-			return attackDamage(held);
+		try {
+			return perform(event);
+		} finally {
+			ANSWERING.remove(event.on());
+		}
+	}
+
+	boolean perform(TraitEvent event) {
+		if (!this.ready.test(event)) {
+			return false;
+		}
+		boolean acted = false;
+		for (LivingEntity subject : subjects(event)) {
+			acted |= this.act.on(event, subject);
+		}
+		if (acted) {
+			finish(event);
+		}
+		return acted;
+	}
+
+	/** Pays for the event, once. */
+	private void finish(TraitEvent event) {
+		if (this.paid != event) {
+			this.paid = event;
+			this.ran.accept(event);
+			TraitDispatch.spendDurability(event.gear(), whole(this.cost), event.holder(),
+					event.holder().getEquipmentSlotForItem(event.gear()));
+			startCooldown(event);
+		}
+	}
+
+	/** Changes a block at {@code subject}. The one being broken is still there, so that waits for the next tick. */
+	boolean toBlock(TraitEvent event, LivingEntity subject, BooleanSupplier change) {
+		if (event.on() != On.BLOCK_BREAK || subject != event.holder()) {
+			return change.getAsBoolean();
+		}
+		Later.run(() -> {
+			if (change.getAsBoolean()) {
+				for (TraitEffect effect = this; effect != null; effect = effect.group) {
+					effect.finish(event);
+				}
+			}
+		});
+		return false;
+	}
+
+	private List<? extends LivingEntity> subjects(TraitEvent event) {
+		return switch (this.trigger.target()) {
+		case null -> List.of(event.other() != null ? event.other() : event.holder());
+		case HOLDER -> List.of(event.holder());
+		case TARGET -> event.other() == null ? List.of() : List.of(event.other());
+		// Monster covers most hostile mobs.
+		case NEARBY_MONSTERS -> nearby(event, Monster.class);
+		case NEARBY_PLAYERS -> nearby(event, Player.class);
+		case NEARBY_ENTITIES -> nearby(event, LivingEntity.class);
+		};
+	}
+
+	private <T extends LivingEntity> List<T> nearby(TraitEvent event, Class<T> kind) {
+		double size = 2 * at(this.trigger.radius());
+		return event.level().getEntitiesOfClass(kind, AABB.ofSize(event.holder().position(), size, size, size),
+				entity -> entity != event.holder() && entity.isAlive() && !entity.isSpectator()
+						&& (this.trigger.nearbyType().isEmpty() || Conditions.isOneOf(this.trigger.nearbyType(), entity)));
+	}
+
+	// ---- damage ----
+
+	/** The attack damage a share is a share of: the gear's, or for armor what its wearer hits with. */
+	static float weaponDamage(TraitEvent event) {
+		ItemStack weapon = event.gear().getItem() instanceof LootItem ? event.gear() : event.holder().getMainHandItem();
+		if (weapon.getItem() instanceof LootItem) {
+			return LootItem.getAttackDamage(weapon, LootUtils.getToolType(weapon));
 		}
 		return event.holder().getAttributes().hasAttribute(Attributes.ATTACK_DAMAGE)
 				? (float) event.holder().getAttributeValue(Attributes.ATTACK_DAMAGE) : 1;
 	}
 
 	/**
-	 * Applies follow-up bonus damage after a hit.
-	 *
-	 * <p>The primary melee hit has already set the target's invulnerability frames and
-	 * {@code lastHurt} to the full attack damage; vanilla only lets a second hit land
-	 * during i-frames if it exceeds {@code lastHurt}, so any smaller bonus is silently
-	 * swallowed unless the i-frames are reset first. The damage source mirrors the
-	 * attacker (player vs. mob) so kill credit, knockback and death messages stay correct.
-	 * Non-positive amounts are ignored (a negative {@code hurt} would heal the target), and
-	 * the result is whether the target was hurt.
+	 * Hurts somebody on top of the hit that just landed, whose damage cooldown would swallow
+	 * it. False for no damage, or somebody who cannot be hurt or is already dead.
 	 */
-	protected final boolean dealBonusDamage(LivingEntity hurtee, LivingEntity hurter, float amount) {
+	static boolean dealBonusDamage(TraitEvent event, LivingEntity hurtee, float amount) {
 		if (amount <= 0.0f || !(hurtee.level() instanceof ServerLevel level)) {
 			return false;
 		}
 		hurtee.damageCooldownTime = 0;
+		LivingEntity hurter = event.holder();
 		DamageSource source = hurter instanceof Player player ? hurter.damageSources().playerAttack(player)
 				: hurter.damageSources().mobAttack(hurter);
-		// False for somebody who cannot be hurt, or is already dead.
 		boolean outer = dealingBonus;
 		dealingBonus = true;
-		boolean hurt;
 		try {
-			hurt = hurtee.hurtServer(level, source, amount);
+			return hurtee.hurtServer(level, source, amount);
 		} finally {
 			dealingBonus = outer;
 		}
-		if (hurt) {
-			acted();
-		}
-		return hurt;
 	}
 }

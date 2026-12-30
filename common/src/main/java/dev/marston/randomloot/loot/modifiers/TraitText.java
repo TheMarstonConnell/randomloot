@@ -51,12 +51,12 @@ final class TraitText {
 			if (i >= effects.size()) {
 				return null;
 			}
-			return path.length == 1 ? effects.get(i).described(name) : find(path[1], name, effects.get(i).children());
+			return path.length == 1 ? effects.get(i).described(name) : find(path[1], name, effects.get(i).children);
 		}
 		for (TraitEffect effect : effects) {
 			Object value = effect.described(name);
 			if (value == null) {
-				value = find(null, name, effect.children());
+				value = find(null, name, effect.children);
 			}
 			if (value != null) {
 				return value;

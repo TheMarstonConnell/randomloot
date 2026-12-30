@@ -1,9 +1,10 @@
 package dev.marston.randomloot.loot.modifiers.effects;
 
-import dev.marston.randomloot.loot.modifiers.LevelValue;
-import dev.marston.randomloot.loot.modifiers.TraitAction;
 import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
 import dev.marston.randomloot.loot.modifiers.TraitEvent;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -15,9 +16,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
-import java.util.HashMap;
-import java.util.Map;
-
 /**
  * Highlights blocks near the holder by spawning short-lived invisible glowing shulkers
  * inside them. The marker lifecycle hooks ({@link #onServerStopping()},
@@ -25,25 +23,7 @@ import java.util.Map;
  * by id or tag, not by display name: the name is translated with the integrated server's
  * language, so "contains ore" found nothing outside English and lit up Spore Blossoms in it.
  */
-public class HighlightBlocks extends TraitAction {
-	private final BlockMatch blocks;
-	private final BlockMatch except;
-	private final LevelValue radius;
-	private final LevelValue seconds;
-
-	/**
-	 * @param radius  half the size of the cube around the subject that is searched
-	 * @param seconds how long a block glows after it was last seen
-	 */
-	public HighlightBlocks(Trigger trigger, BlockMatch blocks, BlockMatch except, LevelValue radius, LevelValue seconds) {
-		super(trigger);
-		this.blocks = blocks;
-		this.except = except;
-		this.radius = radius;
-		this.seconds = seconds;
-	}
-
-	/** Ticks between scans; the block sweep is too expensive to run every tick. */
+public final class HighlightBlocks {
 	private static final int SCAN_INTERVAL = 20;
 	/** Ticks between marker lifecycle sweeps. */
 	private static final int CLEANUP_INTERVAL = 10;
@@ -58,10 +38,6 @@ public class HighlightBlocks extends TraitAction {
 	 * instead - so every expired marker piled up in chunk (0, 0)'s entity storage.
 	 */
 	private static final Map<Shulker, Integer> markers = new HashMap<>();
-
-	private boolean isTarget(BlockState state) {
-		return this.blocks.matches(state) && !this.except.matches(state);
-	}
 
 	public static void onServerStopping() {
 		markers.keySet().forEach(Shulker::discard);
@@ -91,23 +67,23 @@ public class HighlightBlocks extends TraitAction {
 		});
 	}
 
-	@Override
-	protected boolean act(TraitEvent event, LivingEntity subject) {
+	/** Marks the matching blocks around {@code subject}. True if it found a new one. */
+	public static boolean around(TraitEvent event, LivingEntity subject, Predicate<BlockState> wanted, int radius,
+			float seconds) {
 		ServerLevel level = event.serverLevel();
 		if (event.on() == On.HOLD && level.getGameTime() % SCAN_INTERVAL != 0) {
 			return false;
 		}
 
-		int radius = Math.min(whole(this.radius), BreakBlocks.MAX_AREA);
 		// A sweep to get going, and one for a marker made right before it.
-		int life = Math.round(at(this.seconds) * 20 / CLEANUP_INTERVAL) + 2;
+		int life = Math.round(seconds * 20 / CLEANUP_INTERVAL) + 2;
 		boolean found = false;
 		for (int i = -radius; i < radius; i++) {
 			for (int j = -radius; j < radius; j++) {
 				for (int k = -radius; k < radius; k++) {
 					BlockPos p = new BlockPos((int) (subject.getX() + i), (int) (subject.getY() + j),
 							(int) (subject.getZ() + k));
-					if (isTarget(level.getBlockState(p))
+					if (wanted.test(level.getBlockState(p))
 							&& level.getEntities(EntityTypes.SHULKER, new AABB(p), e -> true).isEmpty()) {
 						spawnMarker(level, p, life);
 						found = true;

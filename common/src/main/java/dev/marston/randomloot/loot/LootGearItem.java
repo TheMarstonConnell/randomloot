@@ -128,7 +128,7 @@ public abstract class LootGearItem extends Item {
 		}
 
 		if (slot == holdSlot(stack)) {
-			TraitDispatch.tick(stack, level, holder);
+			TraitDispatch.tick(stack, holder);
 		}
 	}
 

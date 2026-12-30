@@ -1,25 +1,24 @@
 package dev.marston.randomloot.loot.modifiers;
 
 import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
-import dev.marston.randomloot.loot.modifiers.effects.BlockMatch;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Predicate;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.ExtraCodecs.TagOrElementLocation;
 import net.minecraft.util.context.ContextKeySet;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
-import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 import org.jetbrains.annotations.Nullable;
-
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
 
 /**
  * What has to hold for a trait effect to happen, whichever type it is. {@link TraitDispatch}
@@ -33,32 +32,33 @@ final class Conditions {
 
 	/** Something about the holder or the world that is cheap enough to ask every tick. */
 	enum When implements Check {
-		ALWAYS, CROUCHING, STANDING, SPRINTING, AIRBORNE, ON_FIRE, IN_WATER, UNDERWATER, IN_RAIN, DAY, NIGHT,
-		CLEAR, RAINING, THUNDERING,
+		ALWAYS(holder -> true),
+		CROUCHING(LivingEntity::isCrouching),
+		STANDING(holder -> !holder.isCrouching()),
+		SPRINTING(LivingEntity::isSprinting),
+		AIRBORNE(holder -> !holder.onGround()),
+		ON_FIRE(LivingEntity::isOnFire),
+		IN_WATER(LivingEntity::isInWater),
+		UNDERWATER(LivingEntity::isUnderWater),
+		IN_RAIN(holder -> holder.level().isRainingAt(holder.blockPosition())),
+		DAY(holder -> holder.level().isBrightOutside()),
+		NIGHT(holder -> holder.level().isDarkOutside()),
+		CLEAR(holder -> !holder.level().isRaining()),
+		RAINING(holder -> holder.level().isRaining()),
+		THUNDERING(holder -> holder.level().isThundering()),
 		/** The first piece in use with this trait, so that a bonus for a whole set comes once. */
-		FIRST_OF_SET;
+		FIRST_OF_SET(null);
+
+		@Nullable
+		private final Predicate<LivingEntity> state;
+
+		When(@Nullable Predicate<LivingEntity> state) {
+			this.state = state;
+		}
 
 		@Override
 		public boolean holds(Moment moment) {
-			LivingEntity holder = moment.event().holder();
-			Level level = holder.level();
-			return switch (this) {
-			case ALWAYS -> true;
-			case CROUCHING -> holder.isCrouching();
-			case STANDING -> !holder.isCrouching();
-			case SPRINTING -> holder.isSprinting();
-			case AIRBORNE -> !holder.onGround();
-			case ON_FIRE -> holder.isOnFire();
-			case IN_WATER -> holder.isInWater();
-			case UNDERWATER -> holder.isUnderWater();
-			case IN_RAIN -> level.isRainingAt(holder.blockPosition());
-			case CLEAR -> !level.isRaining();
-			case RAINING -> level.isRaining();
-			case THUNDERING -> level.isThundering();
-			case DAY -> level.isBrightOutside();
-			case NIGHT -> level.isDarkOutside();
-			case FIRST_OF_SET -> TraitSets.isFirst(moment);
-			};
+			return this.state == null ? TraitSets.isFirst(moment) : this.state.test(moment.event().holder());
 		}
 	}
 
@@ -68,108 +68,77 @@ final class Conditions {
 			.required(LootContextParams.TOOL).optional(LootContextParams.TARGET_ENTITY)
 			.optional(LootContextParams.DAMAGE_SOURCE).optional(LootContextParams.BLOCK_STATE).build();
 
-	/** For an effect that no event sets off. */
-	static final Conditions NONE = new Conditions(List.of(), LevelValue.constant(1), LevelValue.constant(0),
-			LevelValue.constant(0), List.of(), null, null, LevelValue.constant(1), null, null, "");
-
+	/** All of these have to hold. */
 	private final List<Check> when;
-	private final LevelValue chance;
-	private final LevelValue interval;
-	private final LevelValue cooldown;
-	private final List<TagOrElementLocation> targetType;
-	@Nullable
-	private final BlockMatch blockType;
-	@Nullable
-	private final LootItemCondition requirements;
-	private final LevelValue every;
-	@Nullable
-	private final LevelValue healthBelow;
-	@Nullable
-	private final Identifier customEvent;
+	/** The same, but only asked on the server and after the pauses are over. */
+	private final List<Check> then = new ArrayList<>();
+	/** Seconds between runs while held; 0 for every tick. */
+	private LevelValue interval = LevelValue.constant(0);
+	/** Seconds after a run before the next for the same holder. */
+	private LevelValue cooldown = LevelValue.constant(0);
+	/** Only every so many times that all the rest holds. */
+	private LevelValue every = LevelValue.constant(1);
 	/** The counter {@link #every} uses. A dot keeps it apart from the ones a definition names. */
 	private final String everyCounter;
 
 	/** The game time each holder's cooldown ends. Server thread only. */
 	private final Map<UUID, Long> readyAt = new HashMap<>();
 
-	/** Only {@code when}, for what has a chance of its own. */
-	static Conditions when(List<Check> when, String path) {
-		LevelValue none = LevelValue.constant(0);
-		return new Conditions(when, LevelValue.constant(1), none, none, List.of(), null, null, LevelValue.constant(1), null, null, path);
+	/** Only {@code when}, for what no event sets off. */
+	static Conditions when(JsonFields f) {
+		return new Conditions(f, Set.of(On.HOLD), When.ALWAYS);
 	}
 
-	/**
-	 * @param when         all of these have to hold
-	 * @param interval     seconds between runs while held; 0 for every tick
-	 * @param cooldown     seconds after a run before the next for the same holder
-	 * @param targetType   the kinds of entity the other one has to be; empty for any
-	 * @param blockType    what the event's block, or the one the holder stands on, has to be, or null
-	 * @param requirements a vanilla loot condition, or null; never known on a client
-	 * @param every        only every so many times that all the rest holds
-	 * @param healthBelow  the share of health a low_health event has to cross, or null
-	 * @param customEvent  the name a custom event has to have, or null
-	 * @param path         where the effect is in its trait
-	 */
-	Conditions(List<Check> when, LevelValue chance, LevelValue interval, LevelValue cooldown,
-			List<TagOrElementLocation> targetType, @Nullable BlockMatch blockType,
-			@Nullable LootItemCondition requirements, LevelValue every, @Nullable LevelValue healthBelow,
-			@Nullable Identifier customEvent, String path) {
-		this.when = when;
-		this.chance = chance;
-		this.interval = interval;
-		this.cooldown = cooldown;
-		this.targetType = targetType;
-		this.blockType = blockType;
-		this.requirements = requirements;
-		this.every = every;
-		this.healthBelow = healthBelow;
-		this.customEvent = customEvent;
-		this.everyCounter = "every." + path;
+	private Conditions(JsonFields f, Set<On> on, When usual) {
+		this.when = new ArrayList<>(f.has("when") ? Check.readAll(f, "when", on) : List.of(usual));
+		this.everyCounter = "every." + f.path();
 	}
 
-	/**
-	 * Whether the effect may answer {@code event}. A client, which predicts right-clicks on
-	 * blocks, cannot know the chance, cooldown and requirements, and assumes they hold.
-	 */
+	/** The fields every type shares, for one that happens on {@code on}. */
+	static Conditions read(JsonFields f, Set<On> on, When usual) {
+		Conditions read = new Conditions(f, on, usual);
+		TraitEffectTypes.only(f, "interval", on.contains(On.HOLD), "hold");
+		TraitEffectTypes.only(f, "every", !on.contains(On.HOLD), "events other than hold, which has interval");
+		TraitEffectTypes.only(f, "health_below", on.contains(On.LOW_HEALTH), "low_health");
+		TraitEffectTypes.only(f, "custom_event", on.contains(On.CUSTOM), "custom");
+		// Inside a group, the group has asked already.
+		if (f.has("health_below") || on.contains(On.LOW_HEALTH) && f.group == null) {
+			LevelValue below = f.has("health_below") ? f.chance("health_below") : LevelValue.constant(0.3f);
+			// Only as it drops past the line, not with every hit below it.
+			read.when.add(m -> m.event().on() != On.LOW_HEALTH
+					|| m.event().before() > below.at(m) && m.event().amount() <= below.at(m));
+		}
+		if (on.contains(On.CUSTOM) && (f.group == null || f.has("custom_event"))) {
+			Identifier name = f.decode("custom_event", Identifier.CODEC);
+			read.when.add(m -> m.event().on() != On.CUSTOM || name.equals(m.event().name()));
+		}
+		for (String key : List.of("target_type", "block_type", "chance", "requirements")) {
+			if (f.has(key)) {
+				Check check = Check.read(f, key, on);
+				(check.knownToClient() ? read.when : read.then).add(check);
+			}
+		}
+		read.interval = f.notNegative("interval", f.optionalLevel("interval", 0));
+		read.cooldown = f.notNegative("cooldown", f.optionalLevel("cooldown", 0));
+		read.every = f.has("every") ? f.count("every", 1, 1) : read.every;
+		return read;
+	}
+
+	/** Whether the effect may happen. On a client, as far as it knows. */
 	boolean allow(Moment moment) {
 		TraitEvent event = moment.event();
 		boolean client = event.level().isClientSide();
-		if (this.healthBelow != null && event.on() == On.LOW_HEALTH) {
-			float below = this.healthBelow.at(moment);
-			// Only as it drops past the line, not with every hit below it.
-			if (event.before() <= below || event.amount() > below) {
-				return false;
-			}
-		}
-		if (this.customEvent != null && event.on() == On.CUSTOM && !this.customEvent.equals(event.name())) {
-			return false;
-		}
-		for (Check check : this.when) {
-			if ((!client || check.knownToClient()) && !check.holds(moment)) {
-				return false;
-			}
-		}
-		if (!this.targetType.isEmpty() && (event.other() == null || !isOneOf(this.targetType, event.other()))
-				|| this.blockType != null && !this.blockType.matches(event.stateAt(event.holder()))) {
+		if (!this.when.stream().allMatch(check -> client && !check.knownToClient() || check.holds(moment))) {
 			return false;
 		}
 		if (client) {
 			return true;
 		}
-
 		long time = event.level().getGameTime();
 		// Paced off the game clock: state stored on held gear resets the block being mined.
-		if (event.on() == On.HOLD && time % Math.max(1, ticks(this.interval, moment)) != 0) {
-			return false;
-		}
-		if (time < this.readyAt.getOrDefault(event.holder().getUUID(), 0L)) {
-			return false;
-		}
-		float chance = this.chance.at(moment);
-		if (chance < 1.0f && event.level().getRandom().nextFloat() >= chance) {
-			return false;
-		}
-		if (this.requirements != null && !this.requirements.test(contextOf(event))) {
+		if (event.on() == On.HOLD && time % Math.max(1, ticks(this.interval, moment)) != 0
+				|| time < this.readyAt.getOrDefault(event.holder().getUUID(), 0L)
+				|| !this.then.stream().allMatch(check -> check.holds(moment))) {
 			return false;
 		}
 		int every = Math.round(this.every.at(moment));

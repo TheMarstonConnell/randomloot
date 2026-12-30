@@ -3,8 +3,9 @@ package dev.marston.randomloot.loot.modifiers;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import dev.marston.randomloot.loot.modifiers.BlockEffects.Shape;
+import dev.marston.randomloot.loot.modifiers.Trigger.Target;
 import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
-import dev.marston.randomloot.loot.modifiers.effects.BreakBlocks.Shape;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -326,7 +327,7 @@ public final class TraitBlocks {
 		line("");
 		line("Use these for `target`. Left out, it is whoever you hit or killed, and otherwise you. The nearby ones need a `radius` in blocks.");
 		line("");
-		table("`target`", "Who it is", TraitAction.Target.values(), Map.of(
+		table("`target`", "Who it is", Target.values(), Map.of(
 				"holder", "You.",
 				"target", "Whoever you hit or killed, who hurt you, whom you traded with, or the baby you bred.",
 				"nearby_monsters", "Every monster near you.",

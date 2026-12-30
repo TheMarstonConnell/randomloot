@@ -5,7 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import com.google.gson.JsonElement;
-import dev.marston.randomloot.loot.modifiers.TraitAction.Target;
+import dev.marston.randomloot.loot.modifiers.Trigger.Target;
 import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
 import net.minecraft.util.RandomSource;
 

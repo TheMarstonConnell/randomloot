@@ -1,4 +1,4 @@
-package dev.marston.randomloot.loot.modifiers.effects;
+package dev.marston.randomloot.loot.modifiers;
 
 import com.google.gson.JsonParseException;
 import java.util.ArrayList;
@@ -10,7 +10,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.util.ExtraCodecs.TagOrElementLocation;
 
 /** Any of a list of ids and {@code #tags} of one registry. */
-abstract class RegistryMatch<T> {
+final class RegistryMatch<T> {
 	private final List<TagKey<T>> tags = new ArrayList<>();
 	private final List<Identifier> ids = new ArrayList<>();
 
@@ -27,17 +27,7 @@ abstract class RegistryMatch<T> {
 		}
 	}
 
-	final boolean matches(Holder<T> holder) {
-		for (TagKey<T> tag : this.tags) {
-			if (holder.is(tag)) {
-				return true;
-			}
-		}
-		for (Identifier id : this.ids) {
-			if (holder.is(id)) {
-				return true;
-			}
-		}
-		return false;
+	boolean matches(Holder<T> holder) {
+		return this.tags.stream().anyMatch(holder::is) || this.ids.stream().anyMatch(holder::is);
 	}
 }

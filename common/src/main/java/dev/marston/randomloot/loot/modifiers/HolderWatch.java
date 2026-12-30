@@ -71,7 +71,7 @@ public final class HolderWatch {
 		for (ItemStack stack : gear) {
 			// The stack in a slot stays the same object while it is used, damaged and written to.
 			if (!containsSame(last.gear(), stack)) {
-				TraitDispatch.holderEvent(stack, TraitEvent.holder(On.EQUIP, stack, player, null, 0));
+				TraitDispatch.answer(TraitEvent.holder(On.EQUIP, stack, player, null, 0));
 			}
 		}
 		if (player.isCrouching() != last.crouching()) {

@@ -446,7 +446,7 @@ public final class GameTestBodies {
 			player.setItemInHand(InteractionHand.MAIN_HAND, thrower);
 			helper.assertTrue(TraitDispatch.usesAnywhere(thrower) != rolling,
 					"a " + state + " sword " + (rolling ? "must not" : "should") + " claim the click");
-			helper.assertTrue(TraitDispatch.use(thrower, level, player, InteractionHand.MAIN_HAND) != rolling,
+			helper.assertTrue(TraitDispatch.use(thrower, player) != rolling,
 					"a right-click with a " + state + " sword: Flame Thrower "
 							+ (rolling ? "must not" : "should") + " fire");
 			helper.assertTrue((thrower.getDamageValue() > 0) != rolling,
@@ -469,7 +469,7 @@ public final class GameTestBodies {
 			// Tick: Hasty gives its holder Haste.
 			ItemStack hasty = gear(helper, ToolType.PICKAXE, rolling, "hasty");
 			player.removeEffect(MobEffects.HASTE);
-			TraitDispatch.tick(hasty, level, player);
+			TraitDispatch.tick(hasty, player);
 			helper.assertTrue(player.hasEffect(MobEffects.HASTE) != rolling,
 					"a tick of a " + state + " pickaxe: Hasty " + (rolling ? "must not" : "should") + " run");
 
@@ -547,7 +547,7 @@ public final class GameTestBodies {
 		Object traitsBeforeTicks = pick.get(ModDataComponents.TOOL_MODIFIER.get());
 		player.removeEffect(MobEffects.HASTE);
 		for (int tick = 0; tick < 3; tick++) {
-			TraitDispatch.tick(pick, level, player);
+			TraitDispatch.tick(pick, player);
 		}
 		MobEffectInstance haste = player.getEffect(MobEffects.HASTE);
 		helper.assertTrue(haste != null && haste.getAmplifier() == 2,
@@ -967,12 +967,6 @@ public final class GameTestBodies {
 	/** PvP (a game rule in 26.x) is off by default and gates ServerPlayer.hurtServer. */
 	private static void enablePvp(GameTestHelper helper) {
 		helper.getLevel().getGameRules().set(GameRules.PVP, true, helper.getLevel().getServer());
-	}
-
-	/** The registry's own instance of the trait's first effect that answers {@code hook}. */
-	private static <T> T effect(String trait, Class<T> hook) {
-		return ModifierRegistry.getModifier(trait).effects().stream().filter(effect -> effect.answers(hook))
-				.map(hook::cast).findFirst().orElseThrow();
 	}
 
 	/** The gear with the given trait leveled to its max. */
@@ -2711,8 +2705,8 @@ public final class GameTestBodies {
 				TraitDispatch.hit(tool, cow, player);
 				TraitDispatch.kill(tool, cow, player);
 				TraitDispatch.blockBroken(tool, Blocks.COAL_ORE.defaultBlockState(), floor, player);
-				TraitDispatch.tick(tool, level, player);
-				helper.assertFalse(TraitDispatch.use(tool, level, player, InteractionHand.MAIN_HAND), made);
+				TraitDispatch.tick(tool, player);
+				helper.assertFalse(TraitDispatch.use(tool, player), made);
 				helper.assertFalse(TraitDispatch.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND,
 						new BlockHitResult(Vec3.atCenterOf(floor), Direction.UP, floor, false))).consumesAction(), made);
 				float damage = TraitDispatch.wearerHurt(armor, player, player.damageSources().mobAttack(cow), 4.0f);
@@ -3044,15 +3038,15 @@ public final class GameTestBodies {
 			ItemStack chest = newArmor(ToolType.CHESTPLATE, "attr:reach");
 			double before = player.blockInteractionRange();
 			AttributeBoost.onServerTick();
-			TraitDispatch.tick(tool, helper.getLevel(), player);
-			TraitDispatch.tick(chest, helper.getLevel(), player);
+			TraitDispatch.tick(tool, player);
+			TraitDispatch.tick(chest, player);
 			helper.assertTrue(player.blockInteractionRange() == before + 4, "two pieces: " + player.blockInteractionRange());
 			AttributeBoost.onServerTick();
-			TraitDispatch.tick(tool, helper.getLevel(), player);
+			TraitDispatch.tick(tool, player);
 			AttributeBoost.onServerTick();
 			helper.assertTrue(player.blockInteractionRange() == before + 2, "one put away: " + player.blockInteractionRange());
 			player.setPose(Pose.CROUCHING);
-			TraitDispatch.tick(tool, helper.getLevel(), player);
+			TraitDispatch.tick(tool, player);
 			AttributeBoost.onServerTick();
 			helper.assertTrue(player.blockInteractionRange() == before, "crouching: " + player.blockInteractionRange());
 		});
@@ -3869,7 +3863,7 @@ public final class GameTestBodies {
 		// hold() only scans on every 20th game tick, so offer it every tick.
 		helper.onEachTick(() -> {
 			if (scanning[0]) {
-				TraitDispatch.tick(pick, level, player);
+				TraitDispatch.tick(pick, player);
 			}
 		});
 

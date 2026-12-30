@@ -7,6 +7,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DynamicOps;
 import dev.marston.randomloot.RandomLoot;
 import dev.marston.randomloot.loot.ToolType;
+import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
 import net.minecraft.ChatFormatting;
 import org.jetbrains.annotations.Nullable;
 
@@ -151,7 +152,7 @@ public final class TraitDeclaration {
 		this.mentions = Set.copyOf(fields.mentioned);
 		fields.finish();
 
-		this.rightClick = check().effects().stream().anyMatch(effect -> effect.answers(UseModifier.class));
+		this.rightClick = check().effects().stream().anyMatch(effect -> effect.answers(On.USE) || effect.answers(On.USE_ON_BLOCK));
 	}
 
 	private static Set<ToolType> gear(Predicate<ToolType> which) {
