@@ -35,39 +35,20 @@ public interface LevelValue {
 		return false;
 	}
 
-	/** This value kept between two others. */
-	default LevelValue within(float min, float max) {
-		LevelValue value = this;
-		return new LevelValue() {
-			@Override
-			public float at(int step) {
-				return Math.clamp(value.at(step), min, max);
-			}
-
-			@Override
-			public float at(Moment moment) {
-				return Math.clamp(value.at(moment), min, max);
-			}
-
-			@Override
-			public boolean isLive() {
-				return value.isLive();
-			}
-		};
+	static LevelValue constant(float value) {
+		return new Fixed(value);
 	}
 
-	static LevelValue constant(float value) {
-		return new LevelValue() {
-			@Override
-			public float at(int step) {
-				return value;
-			}
+	record Fixed(float value) implements LevelValue {
+		@Override
+		public float at(int step) {
+			return this.value;
+		}
 
-			@Override
-			public boolean isFixed() {
-				return true;
-			}
-		};
+		@Override
+		public boolean isFixed() {
+			return true;
+		}
 	}
 
 	/** Reads the forms that are not an object. */

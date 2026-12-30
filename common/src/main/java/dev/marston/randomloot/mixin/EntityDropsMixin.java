@@ -1,4 +1,4 @@
-package dev.marston.randomloot.neoforge.mixin;
+package dev.marston.randomloot.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -17,7 +17,6 @@ import org.spongepowered.asm.mixin.injection.At;
 
 /**
  * ENTITY_DROPS: hands over what a dead entity's loot table gave, and nothing it carried.
- * Fabric carries the same mixin.
  */
 @Mixin(LivingEntity.class)
 public abstract class EntityDropsMixin {

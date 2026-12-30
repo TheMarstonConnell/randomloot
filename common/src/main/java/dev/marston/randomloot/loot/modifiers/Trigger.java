@@ -26,7 +26,7 @@ public record Trigger(Set<On> on, Target target, LevelValue radius, List<TagOrEl
 	}
 
 	/** The events that can have somebody else in them. */
-	static final Set<On> WITH_TARGET = Set.of(On.HIT, On.KILL, On.HURT, On.SHIELD_BLOCK, On.CRITICAL_HIT, On.DEATH,
+	public static final Set<On> WITH_TARGET = Set.of(On.HIT, On.KILL, On.HURT, On.SHIELD_BLOCK, On.CRITICAL_HIT, On.DEATH,
 			On.BREED, On.TRADE);
 
 	public Trigger {

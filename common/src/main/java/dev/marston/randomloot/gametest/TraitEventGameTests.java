@@ -24,7 +24,7 @@ import dev.marston.randomloot.loot.GearTags;
 import dev.marston.randomloot.loot.LootUtils;
 import dev.marston.randomloot.loot.ToolType;
 import dev.marston.randomloot.loot.modifiers.HolderWatch;
-import dev.marston.randomloot.loot.modifiers.ChargeTracker;
+import dev.marston.randomloot.loot.modifiers.TraitEffectTypes;
 import dev.marston.randomloot.loot.modifiers.Later;
 import dev.marston.randomloot.loot.modifiers.Modifier;
 import dev.marston.randomloot.loot.modifiers.ModifierConstants;
@@ -570,7 +570,7 @@ public final class TraitEventGameTests {
 				helper.assertTrue(details != null && details.getString().contains("Charged") && details.getString().contains(", "),
 						trait + " should show its charge and its own details, got " + details);
 			}
-			helper.assertTrue(ChargeTracker.getCharge(level, level.getGameTime() - 1000, 200_000_000) > 0, "a long charge should still fill up");
+			helper.assertTrue(TraitEffectTypes.charge(level, level.getGameTime() - 1000, 200_000_000) > 0, "a long charge should still fill up");
 
 			ItemStack end = newTool(ToolType.SWORD, "ch:end");
 			player.setItemInHand(InteractionHand.MAIN_HAND, end);

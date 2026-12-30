@@ -22,7 +22,6 @@ import dev.marston.randomloot.loot.LootInjection;
 import dev.marston.randomloot.loot.LootItem;
 import dev.marston.randomloot.loot.LootUtils;
 import dev.marston.randomloot.loot.modifiers.ArmorDispatcher;
-import dev.marston.randomloot.loot.modifiers.KillDispatcher;
 import dev.marston.randomloot.loot.modifiers.TraitDispatch;
 import dev.marston.randomloot.loot.modifiers.TraitLoader;
 import dev.marston.randomloot.loot.modifiers.TraitSync;
@@ -113,7 +112,10 @@ public final class GameHooks {
 	 */
 	public static void kill(LivingEntity victim, DamageSource source) {
 		delivered(GameHook.KILL);
-		KillDispatcher.onLivingDeath(victim, source);
+		// Whatever is in the main hand gets the credit, however it finished the job.
+		if (source.getEntity() instanceof LivingEntity killer && killer.getMainHandItem().getItem() instanceof LootItem) {
+			TraitDispatch.kill(killer.getMainHandItem(), victim, killer);
+		}
 	}
 
 	/**
@@ -193,7 +195,7 @@ public final class GameHooks {
 	 * <p><b>Stage</b>: once the block's loot table has been rolled, before any of it is in
 	 * the world. <b>Side</b>: server. <b>Scope</b>: every block that somebody broke through
 	 * {@code Block.dropResources}, the extra ones of an area trait included. No loader has
-	 * an event at this stage for both kinds of drops, so both shims are the same mixin.
+	 * an event at this stage for both kinds of drops, so a mixin in common delivers it.
 	 *
 	 * <p>Pinned by {@code drops_change}.
 	 */
@@ -241,7 +243,7 @@ public final class GameHooks {
 	 *
 	 * <p><b>Stage</b>: on return from {@code ServerPlayerGameMode.useItem}, with its
 	 * result, on every return path. <b>Side</b>: server. <b>Scope</b>: every use, either
-	 * hand. No loader has an event for the result, so both shims are the same mixin.
+	 * hand. No loader has an event for the result, so a mixin in common delivers it.
 	 *
 	 * <p>Pinned by {@code right_click_traits_yield_to_usable_offhand}.
 	 */

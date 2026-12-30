@@ -190,7 +190,7 @@ public final class TraitLoader extends SimplePreparableReloadListener<Map<String
 	public static TraitSync sync() {
 		Map<String, String> definitions = new HashMap<>();
 		for (Modifier trait : ModifierRegistry.getModifiers().values()) {
-			definitions.put(trait.tagName(), ((Trait) trait).declaration.source.toString());
+			definitions.put(trait.tagName(), trait.declaration.source.toString());
 		}
 		return new TraitSync(definitions);
 	}

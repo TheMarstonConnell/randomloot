@@ -25,9 +25,9 @@ import org.jetbrains.annotations.Nullable;
  * Which blocks an effect is about, read from the fields that every such effect shares:
  * {@code shape} with its size, {@code center}, {@code blocks}, {@code except} and {@code max}.
  */
-final class BlockSelection {
+public final class BlockSelection {
 	/** Where the blocks are, seen from the first one. */
-	enum Shape {
+	public enum Shape {
 		/** Connected blocks, of the same kind unless the definition names some. */
 		VEIN,
 		/** The same, but never downwards. */

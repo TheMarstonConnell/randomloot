@@ -1,7 +1,7 @@
 package dev.marston.randomloot.loot.modifiers.effects;
 
 import dev.marston.randomloot.RandomLoot;
-import dev.marston.randomloot.loot.modifiers.Trait;
+import dev.marston.randomloot.loot.modifiers.Modifier;
 import dev.marston.randomloot.loot.modifiers.TraitEvent;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -29,7 +29,7 @@ public final class AttributeBoost {
 	private static int tick;
 
 	/** Gives the holder the modifier, or keeps it alive for another tick. */
-	public static boolean renew(TraitEvent event, Trait trait, String path, Holder<Attribute> attribute, float amount,
+	public static boolean renew(TraitEvent event, Modifier trait, String path, Holder<Attribute> attribute, float amount,
 			AttributeModifier.Operation operation) {
 		AttributeInstance instance = event.holder().getAttribute(attribute);
 		if (instance != null) {

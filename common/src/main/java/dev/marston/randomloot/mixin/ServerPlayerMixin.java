@@ -1,4 +1,4 @@
-package dev.marston.randomloot.neoforge.mixin;
+package dev.marston.randomloot.mixin;
 
 import dev.marston.randomloot.platform.GameHooks;
 import net.minecraft.server.level.ServerPlayer;
@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** CRITICAL_HIT. Fabric carries the same mixin: neither loader has an event for one that landed. */
+/** CRITICAL_HIT. Neither loader has an event for one that landed. */
 @Mixin(ServerPlayer.class)
 public abstract class ServerPlayerMixin {
 

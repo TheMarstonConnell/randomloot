@@ -77,14 +77,14 @@ interface Check {
 			List<Check> checks = readAll(f, kind, on);
 			Check whole = kind.equals("any_of") ? m -> checks.stream().anyMatch(check -> check.holds(m))
 					: m -> checks.stream().allMatch(check -> check.holds(m)) != kind.equals("not");
-			return checks.stream().allMatch(Check::knownToClient) ? whole : serverOnly(whole);
+			return checks.stream().allMatch(Check::knownToClient) ? whole : new ServerOnly(whole);
 		}
 		case "from" -> {
 			return compare(f);
 		}
 		case "chance" -> {
 			LevelValue chance = f.chance("chance");
-			return serverOnly(m -> m.event().level().getRandom().nextFloat() < chance.at(m));
+			return new ServerOnly(m -> m.event().level().getRandom().nextFloat() < chance.at(m));
 		}
 		case "has_trait" -> {
 			String trait = f.trait("has_trait");
@@ -94,7 +94,7 @@ interface Check {
 			TraitEffectTypes.needsTarget(f, "most_counted", on);
 			String counter = f.counter("most_counted");
 			f.countersRead.putIfAbsent(counter + Counters.PER_TYPE, f.at("most_counted"));
-			return serverOnly(m -> m.event().other() != null && EntityType.getKey(m.event().other().getType()).toString()
+			return new ServerOnly(m -> m.event().other() != null && EntityType.getKey(m.event().other().getType()).toString()
 					.equals(Counters.most(Counters.on(m.event().gear(), m.trait().tagName()), counter, m.event().level().getGameTime())));
 		}
 		case "holder" -> {
@@ -135,7 +135,7 @@ interface Check {
 		}
 		default -> {
 			LootItemCondition requirements = f.serverOnly("requirements", TraitEffectTypes.REQUIREMENTS);
-			return serverOnly(m -> requirements == null || requirements.test(Conditions.contextOf(m.event())));
+			return new ServerOnly(m -> requirements == null || requirements.test(Conditions.contextOf(m.event())));
 		}
 		}
 	}
@@ -150,7 +150,7 @@ interface Check {
 		if (Stream.of("at_least", "at_most", "above", "below").noneMatch(f::has)) {
 			throw new JsonParseException(f.at("from") + " needs at_least, at_most, above or below next to it");
 		}
-		return serverOnly(m -> {
+		return new ServerOnly(m -> {
 			// Asked once, since random answers differently each time. A float, like the bounds:
 			// 0.2 read from the game has to equal 0.2 in a file.
 			float value = (float) source.applyAsDouble(m);
@@ -162,17 +162,16 @@ interface Check {
 		return f.has(key) ? f.still(key) : LevelValue.constant(none);
 	}
 
-	private static Check serverOnly(Check check) {
-		return new Check() {
-			@Override
-			public boolean holds(Moment moment) {
-				return check.holds(moment);
-			}
+	/** A check whose answer only the server knows. */
+	record ServerOnly(Check check) implements Check {
+		@Override
+		public boolean holds(Moment moment) {
+			return this.check.holds(moment);
+		}
 
-			@Override
-			public boolean knownToClient() {
-				return false;
-			}
-		};
+		@Override
+		public boolean knownToClient() {
+			return false;
+		}
 	}
 }

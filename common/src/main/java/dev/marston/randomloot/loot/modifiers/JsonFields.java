@@ -177,8 +177,8 @@ final class JsonFields {
 	 * @param highest the same for {@code max}
 	 */
 	private LevelValue bounded(String key, LevelValue value, float min, float max, float lowest, float highest) {
-		if (value.isLive()) {
-			return value.within(min, max);
+		if (value instanceof LiveValue live) {
+			return live.within(min, max);
 		}
 		for (int step = 0; step <= this.steps; step++) {
 			float at = value.at(step);

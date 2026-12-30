@@ -112,7 +112,6 @@ public final class GameTestHelpers {
 		return gear;
 	}
 
-	/** What the gear stores for a trait. */
 	/** Catches a cod, breeds two cows and buys an emerald, as far as the game's own bookkeeping goes. */
 	static void doDeeds(GameTestHelper helper, ServerPlayer player) {
 		CriteriaTriggers.FISHING_ROD_HOOKED.trigger(player, new ItemStack(Items.FISHING_ROD),

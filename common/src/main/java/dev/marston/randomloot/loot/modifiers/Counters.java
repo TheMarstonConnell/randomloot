@@ -17,7 +17,7 @@ import org.jetbrains.annotations.Nullable;
  */
 final class Counters {
 
-	/** Where a trait's tag keeps them. {@link Trait} carries this along when it is saved whole. */
+	/** Where a trait's tag keeps them. {@link Modifier} carries this along when it is saved whole. */
 	static final String KEY = "counters";
 
 	/** After a counter's name: it is one for each kind of entity, whose id comes next. */

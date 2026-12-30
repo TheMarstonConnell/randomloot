@@ -1,4 +1,4 @@
-package dev.marston.randomloot.neoforge.mixin;
+package dev.marston.randomloot.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -15,7 +15,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** BLOCK_DROPS: hands over what a broken block drops. Fabric carries the same mixin. */
+/** BLOCK_DROPS: hands over what a broken block drops. */
 @Mixin(Block.class)
 public abstract class BlockMixin {
 

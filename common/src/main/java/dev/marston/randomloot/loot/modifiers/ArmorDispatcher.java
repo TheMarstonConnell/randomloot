@@ -93,19 +93,8 @@ public final class ArmorDispatcher {
 	 */
 	public static float onArmorHurt(LivingEntity wearer, ItemStack stack, EquipmentSlot slot,
 			float durabilityDamage) {
-		if (slot == null || slot.getType() != EquipmentSlot.Type.HUMANOID_ARMOR) {
-			return durabilityDamage;
-		}
-
-		// instanceof next: on Fabric this hooks EVERY ItemStack.hurtAndBreak.
-		if (!(stack.getItem() instanceof LootArmorItem)) {
-			return durabilityDamage;
-		}
-
-		if (wearer.level().isClientSide()) {
-			return durabilityDamage;
-		}
-
-		return TraitDispatch.armorDurability(stack, wearer, durabilityDamage);
+		return slot == null || slot.getType() != EquipmentSlot.Type.HUMANOID_ARMOR
+				|| !(stack.getItem() instanceof LootArmorItem) || wearer.level().isClientSide() ? durabilityDamage
+						: TraitDispatch.armorDurability(stack, wearer, durabilityDamage);
 	}
 }

@@ -29,10 +29,10 @@ import org.jetbrains.annotations.Nullable;
  * trait. So the cooldown is the holder's: a second copy of the gear does not get around it.
  * It is not saved with the world.
  */
-final class Conditions {
+public final class Conditions {
 
 	/** Something about the holder or the world that is cheap enough to ask every tick. */
-	enum When implements Check {
+	public enum When implements Check {
 		ALWAYS(holder -> true),
 		CROUCHING(LivingEntity::isCrouching),
 		STANDING(holder -> !holder.isCrouching()),
@@ -68,7 +68,7 @@ final class Conditions {
 		}
 
 		/** Whether it is about the holder's gear, and so about nobody else. */
-		boolean isAboutGear() {
+		public boolean isAboutGear() {
 			return this.state == null;
 		}
 

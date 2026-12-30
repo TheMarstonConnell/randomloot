@@ -1,4 +1,4 @@
-package dev.marston.randomloot.fabric.mixin;
+package dev.marston.randomloot.mixin;
 
 import dev.marston.randomloot.platform.GameHooks;
 import net.minecraft.advancements.triggers.BredAnimalsTrigger;
@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** BREED, which the game tells its advancements in one place. NeoForge carries the same mixin. */
+/** BREED, which the game tells its advancements in one place. */
 @Mixin(BredAnimalsTrigger.class)
 public abstract class BredAnimalsTriggerMixin {
 

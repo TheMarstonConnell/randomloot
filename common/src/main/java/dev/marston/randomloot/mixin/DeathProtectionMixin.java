@@ -1,4 +1,4 @@
-package dev.marston.randomloot.neoforge.mixin;
+package dev.marston.randomloot.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import dev.marston.randomloot.platform.GameHooks;
@@ -7,7 +7,7 @@ import net.minecraft.world.entity.LivingEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** DEATH: has the last word on whether a totem saves an entity. Fabric carries the same mixin. */
+/** DEATH: has the last word on whether a totem saves an entity. */
 @Mixin(LivingEntity.class)
 public abstract class DeathProtectionMixin {
 

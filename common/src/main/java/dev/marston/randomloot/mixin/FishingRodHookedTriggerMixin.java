@@ -1,4 +1,4 @@
-package dev.marston.randomloot.fabric.mixin;
+package dev.marston.randomloot.mixin;
 
 import dev.marston.randomloot.platform.GameHooks;
 import java.util.Collection;
@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** FISH, which the game tells its advancements in one place. NeoForge carries the same mixin. */
+/** FISH, which the game tells its advancements in one place. */
 @Mixin(FishingRodHookedTrigger.class)
 public abstract class FishingRodHookedTriggerMixin {
 

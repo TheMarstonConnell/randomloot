@@ -16,8 +16,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.item.properties.numeric.RangeSelectItemModelProperty;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.core.Registry;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
@@ -46,6 +44,8 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import java.util.*;
 
 public class LootUtils {
@@ -514,12 +514,8 @@ public class LootUtils {
 	 */
 	public static void updateEquippable(ItemStack stack) {
 		ToolType type = getToolType(stack);
-		if (!type.isArmor()) {
-			return;
-		}
-
 		// Rolling gear has no identity yet; finishRoll() re-runs this at the reveal.
-		if (isRolling(stack)) {
+		if (!type.isArmor() || isRolling(stack)) {
 			return;
 		}
 
@@ -531,24 +527,13 @@ public class LootUtils {
 	}
 
 	public static float getTexture(ItemStack stack) {
-		int texture = getTextureIndex(stack);
-
-		return typeOffset(getToolType(stack)) + ((float) texture) / 10000.0f;
+		return typeOffset(getToolType(stack)) + getTextureIndex(stack) / 10000.0f;
 	}
 
 	/** range_dispatch offset per type; must match the entries in items/tool.json + items/armor.json. */
 	public static float typeOffset(ToolType type) {
-		return switch (type) {
-		case PICKAXE -> 0.1f;
-		case SHOVEL -> 0.2f;
-		case AXE -> 0.3f;
-		case SWORD -> 0.4f;
-		case HELMET -> 0.5f;
-		case CHESTPLATE -> 0.6f;
-		case LEGGINGS -> 0.7f;
-		case BOOTS -> 0.8f;
-		default -> 0.0f;
-		};
+		// Not on the wheel, no offset.
+		return (List.of(ROLL_WHEEL).indexOf(type) + 1) / 10.0f;
 	}
 
 	/** How many texture variants exist for the given type. */
@@ -569,10 +554,7 @@ public class LootUtils {
 
 	public static ToolType getToolType(ItemStack item) {
 		String type = GearTags.read(item, GearTags.INFO).getStringOr("type", "");
-		if (type.isEmpty()) {
-			return ToolType.NULL;
-		}
-		return ToolType.valueOf(type);
+		return type.isEmpty() ? ToolType.NULL : ToolType.valueOf(type);
 	}
 
 	public static void setToolType(ItemStack item, ToolType type) {
@@ -645,20 +627,7 @@ public class LootUtils {
 	private static GearRoll.Scene sceneAt(ServerLevel level, BlockPos pos, @Nullable Player opener) {
 		Holder<Biome> biomeHolder = level.getBiome(pos);
 
-		String biomeKey = "unknown";
-		if (biomeHolder.unwrapKey().isPresent()) {
-			biomeKey = biomeHolder.unwrapKey().get().identifier().toString();
-		} else {
-			// Fallback: search registry for this biome
-			Registry<Biome> biomeRegistry = level.registryAccess().lookupOrThrow(Registries.BIOME);
-			for (var entry : biomeRegistry.entrySet()) {
-				if (entry.getValue() == biomeHolder.value()) {
-					biomeKey = entry.getKey().identifier().toString();
-					break;
-				}
-			}
-		}
-
+		String biomeKey = biomeHolder.unwrapKey().map(key -> key.identifier().toString()).orElse("unknown");
 		GearRoll.Place place = new GearRoll.Place(biomeKey, biomeHolder.value().getBaseTemperature(),
 				level.dimension().identifier().toString());
 		long worldSeed = level.getSeed();
@@ -716,17 +685,8 @@ public class LootUtils {
 
 	/** A registry id as words: {@code minecraft:dark_forest} becomes "Dark Forest". */
 	public static String titleCase(String id) {
-		StringBuilder result = new StringBuilder();
-		for (String word : id.substring(id.indexOf(':') + 1).split("_")) {
-			if (word.isEmpty()) {
-				continue;
-			}
-			if (!result.isEmpty()) {
-				result.append(' ');
-			}
-			result.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
-		}
-		return result.toString();
+		return Stream.of(id.substring(id.indexOf(':') + 1).split("_")).filter(word -> !word.isEmpty())
+				.map(word -> Character.toUpperCase(word.charAt(0)) + word.substring(1)).collect(Collectors.joining(" "));
 	}
 
 	private static final int[] ROMAN_VALUES = { 1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1 };

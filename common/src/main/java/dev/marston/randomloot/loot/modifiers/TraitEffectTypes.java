@@ -64,7 +64,7 @@ public final class TraitEffectTypes {
 			.validate(condition -> Validatable.<LootItemCondition>validatorForContext(Conditions.REQUIREMENT_KEYS)
 					.apply(condition));
 	static final List<TagOrElementLocation> LOGS = tag("minecraft", "logs");
-	private static final Set<On> WITH_ITEM = Set.of(On.EAT, On.PICKUP, On.FISH, On.TRADE);
+	public static final Set<On> WITH_ITEM = Set.of(On.EAT, On.PICKUP, On.FISH, On.TRADE);
 	private static final int MAX_WEIGHT = 1_000_000;
 	/** Writing to held gear resets the block its holder is mining, so anything that counts there needs a pause, in seconds. */
 	private static final float MIN_COUNT_INTERVAL = 0.5f;
@@ -151,7 +151,7 @@ public final class TraitEffectTypes {
 						.anyMatch(field -> Set.of(ModifierConstants.POINTS, ModifierConstants.CHARGED).contains(field.key()));
 				LevelValue seconds = fx.keptWhole(name, taken ? "charge" : ModifierConstants.POINTS, time);
 				Stored<Long> last = fx.stored(taken ? "chargedAt" : ModifierConstants.CHARGED, 0L);
-				ToDoubleFunction<Level> full = level -> ChargeTracker.getCharge(level, last.get(), fx.whole(seconds));
+				ToDoubleFunction<Level> full = level -> charge(level, last.get(), fx.whole(seconds));
 				// 0 is gear that has not had the event yet, not one at the start of the world.
 				Predicate<Level> soon = level -> last.get() != 0 && full.applyAsDouble(level) < 1;
 				alsoShow(fx, level -> level == null || fx.unknown(seconds) ? null
@@ -381,10 +381,8 @@ public final class TraitEffectTypes {
 		return f.notNegative("share", f.optionalLevel("share", 0));
 	}
 
-	/** For something nobody would do to themselves. */
-	static void requireOther(JsonFields f, Trigger trigger) {
-		if (trigger.target() == Target.HOLDER) {
-			throw new JsonParseException(f.at("target") + " cannot be the holder here");
-		}
+	/** How full a charge of so many seconds is, from 0 to 1. Gear can come from a world with a later time. */
+	public static float charge(Level level, long since, int seconds) {
+		return Math.clamp((level.getGameTime() - since) / (seconds * 20.0f), 0.0f, 1.0f);
 	}
 }

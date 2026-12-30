@@ -6,7 +6,6 @@ import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.SOUND;
 import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.action;
 import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.choosing;
 import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.only;
-import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.requireOther;
 import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.shareOrAmount;
 
 import com.google.gson.JsonParseException;
@@ -42,7 +41,9 @@ final class HitEffects {
 
 	static void register() {
 		action("bonus_damage", (f, trigger) -> {
-			requireOther(f, trigger);
+			if (trigger.target() == Trigger.Target.HOLDER) {
+				throw new JsonParseException(f.at("target") + " cannot be the holder here");
+			}
 			LevelValue share = shareOrAmount(f);
 			LevelValue amount = f.notNegative("amount", f.optionalLevel("amount", 0));
 			return fx -> fx.act = (event, subject) -> dealBonusDamage(event, subject,

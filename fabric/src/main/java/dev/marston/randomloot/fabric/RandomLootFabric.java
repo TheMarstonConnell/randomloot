@@ -31,12 +31,12 @@ import net.fabricmc.fabric.api.util.TriState;
  * the loader hook contract: each listener unpacks one Fabric API event and makes one call
  * to {@link GameHooks}, whose javadoc says what that hook has to be handed.
  *
- * <p>Fabric API has no event, or none at the right stage, for seven hooks; those are
+ * <p>Fabric API has no event, or none at the right stage, for these hooks; they are
  * mixins, listed in {@code randomloot.fabric.mixins.json}: DAMAGE_PRE and DAMAGE_POST
  * ({@code LivingEntityMixin} and {@code PlayerMixin}), ARMOR_HURT
- * ({@code ItemStackMixin}), BREAK_SPEED ({@code PlayerMixin}), AFTER_USE_ITEM
- * ({@code ServerPlayerGameModeMixin}), ANVIL_COMBINE ({@code AnvilMenuMixin}) and
- * SMITHING_TAKE ({@code SmithingMenuMixin}). The client's two hooks, SERVER_TOGGLES and
+ * ({@code ItemStackMixin}), BREAK_SPEED ({@code PlayerMixin}), ANVIL_COMBINE
+ * ({@code AnvilMenuMixin}) and SMITHING_TAKE ({@code SmithingMenuMixin}). Those neither
+ * loader has are in common, in {@code randomloot.mixins.json}. The client's two hooks, SERVER_TOGGLES and
  * CLIENT_CONNECTION, are in {@link RandomLootFabricClient}.
  */
 public class RandomLootFabric implements ModInitializer {

@@ -24,10 +24,10 @@ import net.minecraft.world.phys.AABB;
  *
  * <p>Only {@code from} is required. The rest may grow with the trait's level.
  */
-final class LiveValue implements LevelValue {
+public record LiveValue(ToDoubleFunction<Moment> number) implements LevelValue {
 
 	/** What a number can follow. */
-	enum Source {
+	public enum Source {
 		HEALTH(m -> holder(m).getHealth()),
 		MAX_HEALTH(m -> holder(m).getMaxHealth()),
 		MISSING_HEALTH(m -> missingHealth(holder(m))),
@@ -70,7 +70,7 @@ final class LiveValue implements LevelValue {
 
 		private final ToDoubleFunction<Moment> reader;
 		/** The events that have it; empty for all. */
-		final Set<On> needs;
+		public final Set<On> needs;
 
 		Source(ToDoubleFunction<Moment> reader, On... needs) {
 			this(reader, Set.of(needs));
@@ -88,27 +88,29 @@ final class LiveValue implements LevelValue {
 	/** What needs no holder. */
 	static final Set<Source> ABOUT_GEAR = Set.of(Source.DURABILITY, Source.DURABILITY_USED, Source.GEAR_LEVEL, Source.TRAIT_LEVEL);
 
-	private final ToDoubleFunction<Moment> source;
-	private final LevelValue power;
-	private final LevelValue times;
-	private final LevelValue plus;
-	private final LevelValue min;
-	private final LevelValue max;
-
-	private LiveValue(ToDoubleFunction<Moment> source, LevelValue power, LevelValue times, LevelValue plus, LevelValue min, LevelValue max) {
-		this.source = source;
-		this.power = power;
-		this.times = times;
-		this.plus = plus;
-		this.min = min;
-		this.max = max;
-	}
-
 	/** Reads {@code from} with everything that scales it. */
 	static LiveValue read(JsonFields f) {
-		return new LiveValue(source(f), f.still("power", 1), f.still("times", 1), f.still("plus", 0),
-				f.has("min") ? f.still("min", 0) : LevelValue.constant((float) -LIMIT),
-				f.has("max") ? f.still("max", 0) : LevelValue.constant((float) LIMIT));
+		ToDoubleFunction<Moment> source = source(f);
+		LevelValue power = f.still("power", 1);
+		LevelValue times = f.still("times", 1);
+		LevelValue plus = f.still("plus", 0);
+		LevelValue min = f.has("min") ? f.still("min", 0) : LevelValue.constant((float) -LIMIT);
+		LevelValue max = f.has("max") ? f.still("max", 0) : LevelValue.constant((float) LIMIT);
+		return new LiveValue(moment -> {
+			int step = moment.trait().step();
+			// A negative number has no square root.
+			double from = finite(Math.pow(finite(source.applyAsDouble(moment)), power.at(step)));
+			return finite(Math.min(Math.max(from * times.at(step) + plus.at(step), min.at(step)), max.at(step)));
+		});
+	}
+
+	private static double finite(double value) {
+		return Double.isNaN(value) ? 0 : Math.clamp(value, -LIMIT, LIMIT);
+	}
+
+	/** This number kept between two others. */
+	LiveValue within(float min, float max) {
+		return new LiveValue(moment -> Math.clamp((float) this.number.applyAsDouble(moment), min, max));
 	}
 
 	/** Reads {@code from} and the fields its source takes. */
@@ -162,13 +164,7 @@ final class LiveValue implements LevelValue {
 
 	@Override
 	public float at(Moment moment) {
-		int step = moment.trait().step();
-		double from = Math.clamp(this.source.applyAsDouble(moment), -LIMIT, LIMIT);
-		double raised = Math.pow(from, this.power.at(step));
-		// A negative number has no square root.
-		from = Double.isNaN(raised) ? 0 : Math.clamp(raised, -LIMIT, LIMIT);
-		double value = Math.min(Math.max(from * this.times.at(step) + this.plus.at(step), this.min.at(step)), this.max.at(step));
-		return Double.isNaN(value) ? 0 : (float) Math.clamp(value, -LIMIT, LIMIT);
+		return (float) this.number.applyAsDouble(moment);
 	}
 
 	private static LivingEntity holder(Moment moment) {

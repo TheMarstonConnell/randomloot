@@ -1,4 +1,4 @@
-package dev.marston.randomloot.neoforge.mixin;
+package dev.marston.randomloot.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -9,7 +9,7 @@ import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** PICKUP. Fabric carries the same mixin. */
+/** PICKUP. */
 @Mixin(ItemEntity.class)
 public abstract class ItemEntityMixin {
 

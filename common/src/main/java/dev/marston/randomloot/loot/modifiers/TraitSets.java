@@ -24,8 +24,8 @@ final class TraitSets {
 
 	/** The trait's level on {@code gear}, counting from 1, or 0 without it. */
 	static int level(ItemStack gear, String tag) {
-		return has(gear, tag) && ModifierRegistry.loadModifier(tag,
-				GearTags.read(gear, Modifier.MODTAG).getCompoundOrEmpty(tag)) instanceof Trait trait ? trait.step() + 1 : 0;
+		return has(gear, tag) ? ModifierRegistry.loadModifier(tag,
+				GearTags.read(gear, Modifier.MODTAG).getCompoundOrEmpty(tag)).step() + 1 : 0;
 	}
 
 	/** How many pieces {@code holder} has in use with the trait. */

@@ -102,7 +102,7 @@ public final class ModifierRegistry {
 		Map<String, Modifier> traits = new TreeMap<>();
 		List<String> heldSpeed = new ArrayList<>();
 		for (TraitDeclaration declaration : declarations) {
-			Trait trait = declaration.create();
+			Modifier trait = declaration.create();
 			traits.put(declaration.tag, trait);
 			if (trait.effects().stream().anyMatch(effect -> effect.heldSpeed)) {
 				heldSpeed.add(declaration.tag);

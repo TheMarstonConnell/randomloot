@@ -6,8 +6,13 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import dev.marston.randomloot.loot.ToolType;
+import dev.marston.randomloot.loot.modifiers.BlockSelection;
+import dev.marston.randomloot.loot.modifiers.Conditions.When;
+import dev.marston.randomloot.loot.modifiers.LiveValue;
 import dev.marston.randomloot.loot.modifiers.TraitDeclaration;
+import dev.marston.randomloot.loot.modifiers.TraitEffectTypes;
 import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
+import dev.marston.randomloot.loot.modifiers.Trigger;
 import dev.marston.randomloot.loot.modifiers.Trigger.Target;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -75,12 +80,13 @@ public final class TraitFuzz {
 		}
 	}
 
+	/** The options of an enum, as a definition writes them. */
+	private static List<String> names(Stream<? extends Enum<?>> options) {
+		return options.map(option -> option.name().toLowerCase(Locale.ROOT)).toList();
+	}
+
 	private static final Set<On> ANY = EnumSet.allOf(On.class);
 	private static final Set<On> ATTACKS = EnumSet.of(On.HIT, On.KILL, On.CRITICAL_HIT);
-	private static final Set<On> WITH_TARGET = EnumSet.of(On.HIT, On.KILL, On.HURT, On.SHIELD_BLOCK, On.CRITICAL_HIT,
-			On.DEATH, On.BREED, On.TRADE);
-	private static final Set<On> WITH_ITEM = EnumSet.of(On.EAT, On.PICKUP, On.FISH, On.TRADE);
-	private static final Set<On> WITH_DAMAGE = EnumSet.of(On.HIT, On.HURT, On.SHIELD_BLOCK, On.CRITICAL_HIT);
 	/** The most a field takes, if that is less than any number. */
 	private static final Map<String, Float> MOST = Map.of("target_radius", 64f, "radius", 64f, "reach", 64f, "length", 64f,
 			"depth", 64f, "distance", 64f, "weight", 1_000_000f);
@@ -94,19 +100,11 @@ public final class TraitFuzz {
 			"#minecraft:is_ocean", "#minecraft:is_nether", "fuzz:missing");
 	private static final List<String> DIMENSIONS = List.of("minecraft:overworld", "minecraft:the_nether",
 			"minecraft:the_end", "fuzz:missing");
-	private static final List<String> STATES = List.of("always", "crouching", "standing", "sprinting", "airborne",
-			"full_health", "on_fire", "in_water", "underwater", "in_rain", "day", "night", "clear", "raining",
-			"thundering");
+	private static final List<String> STATES = names(Stream.of(When.values()).filter(state -> !state.isAboutGear()));
 	/** These are about the holder's gear, so a target has none. */
-	private static final List<String> GEAR_STATES = List.of("owner", "first_of_set");
-	private static final List<String> SHAPES = List.of("vein", "tree", "area", "line", "box", "disc");
+	private static final List<String> GEAR_STATES = names(Stream.of(When.values()).filter(When::isAboutGear));
+	private static final List<String> SHAPES = names(Stream.of(BlockSelection.Shape.values()));
 	private static final List<String> TRAITS = List.of("veiny", "randomloot:critical", "fuzz:t1", "fuzz:nobody");
-	private static final List<String> SOURCES = List.of("health", "max_health", "missing_health", "health_share", "hunger",
-			"armor", "experience_level", "height", "light", "fall_distance", "durability", "durability_used", "trait_level",
-			"random", "trait_pieces", "trait_levels", "amount", "gear_level");
-	private static final List<String> TARGET_SOURCES = List.of("target_health", "target_max_health",
-			"target_missing_health", "target_health_share", "target_armor", "target_distance", "target_crowd");
-	private static final List<String> NEARBY = List.of("nearby_monsters", "nearby_players", "nearby_entities");
 	private static final List<String> OPERATIONS = Stream.of(AttributeModifier.Operation.values())
 			.map(AttributeModifier.Operation::getSerializedName).toList();
 	private static final List<String> NEVER = List.of("[\"crouching\", \"standing\"]", "{ \"not\": \"always\" }",
@@ -491,7 +489,7 @@ public final class TraitFuzz {
 				return;
 			}
 			List<Target> targets = new ArrayList<>(List.of(Target.values()));
-			if (!WITH_TARGET.containsAll(this.on)) {
+			if (!Trigger.WITH_TARGET.containsAll(this.on)) {
 				targets.remove(Target.TARGET);
 			}
 			if (type.kind() == Kind.ACTION_ON_OTHERS) {
@@ -529,7 +527,7 @@ public final class TraitFuzz {
 			} else if (!this.json.has("interval")) {
 				rarely(() -> level("interval", 0, 0.5f));
 			}
-			if (WITH_TARGET.containsAll(this.on)) {
+			if (Trigger.WITH_TARGET.containsAll(this.on)) {
 				rarely(() -> ids("target_type", BuiltInRegistries.ENTITY_TYPE, ENTITIES));
 			}
 			rarely(() -> blocks("block_type"));
@@ -570,13 +568,13 @@ public final class TraitFuzz {
 			if (!this.clientOnly) {
 				kinds.addAll(List.of("chance", "from", "from", "requirements"));
 			}
-			if (WITH_TARGET.containsAll(this.on)) {
+			if (Trigger.WITH_TARGET.containsAll(this.on)) {
 				kinds.addAll(List.of("target", "target_type"));
 				if (perType().isPresent()) {
 					kinds.add("most_counted");
 				}
 			}
-			if (WITH_ITEM.containsAll(this.on)) {
+			if (TraitEffectTypes.WITH_ITEM.containsAll(this.on)) {
 				kinds.add("item_type");
 			}
 			JsonObject made = new JsonObject();
@@ -613,18 +611,10 @@ public final class TraitFuzz {
 
 		/** Something in the game that a number can follow, during any of the effect's events. */
 		private void source(JsonObject into) {
-			List<String> sources = new ArrayList<>(SOURCES);
-			sources.addAll(NEARBY);
-			if (WITH_TARGET.containsAll(this.on)) {
-				sources.addAll(TARGET_SOURCES);
-			}
-			if (WITH_DAMAGE.containsAll(this.on)) {
-				sources.add("damage");
-			}
-			if (!this.counted.isEmpty()) {
-				sources.add("counter");
-			}
-			String source = one(sources);
+			// Few traits count, so those that do often read it.
+			String source = !this.counted.isEmpty() && this.random.nextInt(4) == 0 ? "counter"
+					: one(names(Stream.of(LiveValue.Source.values()).filter(from -> from != LiveValue.Source.COUNTER
+							&& (from.needs.isEmpty() || from.needs.containsAll(this.on)))));
 			into.addProperty("from", source);
 			if (source.equals("counter")) {
 				Counter counter = one(List.copyOf(this.counted));
@@ -636,7 +626,7 @@ public final class TraitFuzz {
 				if (this.random.nextBoolean()) {
 					into.addProperty("trait", one(TRAITS));
 				}
-			} else if (this.random.nextBoolean() && (NEARBY.contains(source) || source.equals("target_crowd"))) {
+			} else if (this.random.nextBoolean() && (source.startsWith("nearby_") || source.equals("target_crowd"))) {
 				into.add("radius", still(1, 8, 64, false));
 			}
 		}
@@ -757,7 +747,7 @@ public final class TraitFuzz {
 		}
 
 		private void count() {
-			boolean perType = WITH_TARGET.containsAll(this.on) && this.random.nextBoolean();
+			boolean perType = Trigger.WITH_TARGET.containsAll(this.on) && this.random.nextBoolean();
 			String name = one(List.of("a", "b", "c", "hits_" + this.random.nextInt(100)));
 			if (perType) {
 				this.json.addProperty("per_type", true);

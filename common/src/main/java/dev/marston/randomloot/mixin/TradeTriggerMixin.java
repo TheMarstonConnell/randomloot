@@ -1,4 +1,4 @@
-package dev.marston.randomloot.neoforge.mixin;
+package dev.marston.randomloot.mixin;
 
 import dev.marston.randomloot.platform.GameHooks;
 import net.minecraft.advancements.triggers.TradeTrigger;
@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** TRADE, which the game tells its advancements in one place. Fabric carries the same mixin. */
+/** TRADE, which the game tells its advancements in one place. */
 @Mixin(TradeTrigger.class)
 public abstract class TradeTriggerMixin {
 

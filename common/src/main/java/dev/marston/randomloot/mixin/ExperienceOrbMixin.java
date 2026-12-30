@@ -1,4 +1,4 @@
-package dev.marston.randomloot.neoforge.mixin;
+package dev.marston.randomloot.mixin;
 
 import dev.marston.randomloot.platform.GameHooks;
 import net.minecraft.world.entity.ExperienceOrb;
@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** PICKUP_EXPERIENCE. Fabric carries the same mixin. */
+/** PICKUP_EXPERIENCE. */
 @Mixin(ExperienceOrb.class)
 public abstract class ExperienceOrbMixin {
 

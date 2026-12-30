@@ -12,6 +12,9 @@ dependencies {
     // Compile stub for NeoForge's ModConfigSpec so Config.java can live in common.
     // At runtime NeoForge provides it natively and Fabric gets it from Forge Config API Port.
     compileOnly "fuzs.forgeconfigapiport:forgeconfigapiport-common-neoforgeapi:${forge_config_api_port_version}"
+    // The mixins both loaders share (randomloot.mixins.json). Each loader brings its own at runtime.
+    compileOnly("net.fabricmc:sponge-mixin:0.17.5+mixin.0.8.7") { transitive = false }
+    compileOnly "io.github.llamalad7:mixinextras-neoforge:0.5.5"
 }
 
 configurations {

@@ -1,5 +1,6 @@
 package dev.marston.randomloot.loot.modifiers;
 
+import com.mojang.serialization.Codec;
 import dev.marston.randomloot.advancements.ModCriteria;
 import dev.marston.randomloot.loot.GearTags;
 import dev.marston.randomloot.loot.LootItem;
@@ -15,7 +16,6 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
@@ -54,7 +54,7 @@ public final class TraitEffect {
 	private static final Set<On> ANSWERING = EnumSet.noneOf(On.class);
 	private static boolean dealingBonus;
 
-	final Trait trait;
+	final Modifier trait;
 	final EffectDeclaration declaration;
 	/** The group it is in. */
 	@Nullable
@@ -99,7 +99,7 @@ public final class TraitEffect {
 	@Nullable
 	private TraitEvent paid;
 
-	TraitEffect(Trait trait, EffectDeclaration declaration, @Nullable TraitEffect group) {
+	TraitEffect(Modifier trait, EffectDeclaration declaration, @Nullable TraitEffect group) {
 		this.trait = trait;
 		this.declaration = declaration;
 		this.group = group;
@@ -149,15 +149,15 @@ public final class TraitEffect {
 	}
 
 	Stored<Integer> stored(String key, int initial) {
-		return stored(key, initial, CompoundTag::getIntOr, CompoundTag::putInt);
+		return stored(key, initial, Codec.INT);
 	}
 
 	Stored<Long> stored(String key, long initial) {
-		return stored(key, initial, CompoundTag::getLongOr, CompoundTag::putLong);
+		return stored(key, initial, Codec.LONG);
 	}
 
-	<T> Stored<T> stored(String key, T initial, Stored.Reader<T> reader, Stored.Writer<T> writer) {
-		Stored<T> field = new Stored<>(key, initial, reader, writer);
+	<T> Stored<T> stored(String key, T initial, Codec<T> codec) {
+		Stored<T> field = new Stored<>(key, initial, codec);
 		for (TraitEffect effect = this; effect != null; effect = effect.group) {
 			effect.stored.add(field);
 		}
@@ -166,7 +166,7 @@ public final class TraitEffect {
 
 	/** A number the gear keeps, so that it stays as made when the definition changes. Only a fixed one can be. */
 	LevelValue kept(String name, String key, LevelValue value) {
-		return value.isFixed() ? shown(name, stored(key, value.at(0), CompoundTag::getFloatOr, CompoundTag::putFloat)) : value;
+		return value.isFixed() ? shown(name, stored(key, value.at(0), Codec.FLOAT)) : value;
 	}
 
 	LevelValue keptWhole(String name, String key, LevelValue value) {

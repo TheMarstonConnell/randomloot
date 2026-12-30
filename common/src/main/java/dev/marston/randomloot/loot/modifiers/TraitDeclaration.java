@@ -30,7 +30,7 @@ import java.util.stream.Stream;
  * how likely it is to be rolled, and the list of {@link TraitEffect effects} that do the
  * work. TRAITS.md documents the file.
  *
- * <p>The registry makes a fresh {@link Trait} from the declaration for every grant and
+ * <p>The registry makes a fresh {@link Modifier} from the declaration for every grant and
  * every load, so no two pieces of gear ever share a trait object.
  */
 public final class TraitDeclaration {
@@ -111,11 +111,7 @@ public final class TraitDeclaration {
 
 		EnumSet<Group> groups = EnumSet.noneOf(Group.class);
 		for (String group : fields.decode("wiki_groups", Codec.STRING.listOf(), List.of())) {
-			try {
-				groups.add(Group.valueOf(group.toUpperCase(Locale.ROOT)));
-			} catch (IllegalArgumentException e) {
-				throw new JsonParseException("wiki_groups: there is no group " + group);
-			}
+			groups.add(fields.option("wiki_groups", Group.class, group));
 		}
 		this.groups = Collections.unmodifiableSet(groups);
 
@@ -170,11 +166,7 @@ public final class TraitDeclaration {
 				fits.addAll(set);
 				continue;
 			}
-			try {
-				fits.add(ToolType.valueOf(entry.toUpperCase(Locale.ROOT)));
-			} catch (IllegalArgumentException e) {
-				throw new JsonParseException("fits: there is no gear type " + entry);
-			}
+			fits.add(fields.option("fits", ToolType.class, entry));
 		}
 		if (fits.isEmpty()) {
 			throw new JsonParseException("fits should name at least one gear type");
@@ -203,8 +195,8 @@ public final class TraitDeclaration {
 	 * Makes one trait and looks for what only shows then: two effects storing the same
 	 * field on gear, and a description that refers to nothing.
 	 */
-	private Trait check() {
-		Trait trait = create();
+	private Modifier check() {
+		Modifier trait = create();
 		Set<String> keys = new HashSet<>(Set.of(Modifier.NAME, Counters.KEY));
 		if (Counters.shippedKey(this.tag) != null) {
 			keys.add(Counters.shippedKey(this.tag));
@@ -263,7 +255,7 @@ public final class TraitDeclaration {
 	}
 
 	/** A new instance of the trait, as a fresh grant starts out. */
-	Trait create() {
-		return new Trait(this);
+	Modifier create() {
+		return new Modifier(this);
 	}
 }
