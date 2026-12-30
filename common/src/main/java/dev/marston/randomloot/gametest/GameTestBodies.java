@@ -3801,7 +3801,6 @@ public final class GameTestBodies {
 
 	/** Drops come to the holder a moment later, which is when the effect knows whether it did anything. */
 	public static void pullingDropsOnlyCostsIfThereAreAny(GameTestHelper helper) {
-		List<ItemStack> picks = new ArrayList<>();
 		ServerPlayer player = survivalPlayerHolding(helper, ItemStack.EMPTY);
 		player.setPos(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(0, 1, 0))));
 		BlockPos drop = helper.absolutePos(new BlockPos(5, 2, 5));
@@ -3812,23 +3811,33 @@ public final class GameTestBodies {
 		helper.getLevel().addFreshEntity(coal);
 		withPack(helper, writePack("pd/randomloot/trait/pull.json", """
 				{ "name": "Pull", "description": "x", "fits": ["#any"],
-				  "effects": [{ "type": "pull_drops", "items": "minecraft:coal", "cost": 7 }] }"""), () -> {
-			for (BlockPos pos : List.of(helper.absolutePos(new BlockPos(1, 5, 1)), drop)) {
-				ItemStack pick = newTool(ToolType.PICKAXE, "pd:pull");
-				picks.add(pick);
-				TraitDispatch.blockBroken(pick, Blocks.STONE.defaultBlockState(), pos, player);
-			}
+				  "effects": [{ "type": "pull_drops", "items": "minecraft:coal", "cost": 7 }] }""",
+				"pd/randomloot/trait/lone.json", """
+				{ "name": "Lone", "description": "x", "fits": ["#any"],
+				  "effects": [{ "type": "pull_drops", "on": "use" }] }""",
+				"pd/randomloot/trait/click.json", """
+				{ "name": "Click", "description": "x", "fits": ["#any"],
+				  "effects": [{ "type": "pull_drops", "on": "use", "cost": 7 }, { "type": "heal", "on": "use", "amount": 1, "cost": 50 }] }"""), () -> {
+			ItemStack unlucky = newTool(ToolType.PICKAXE, "pd:pull");
+			TraitDispatch.blockBroken(unlucky, Blocks.STONE.defaultBlockState(), helper.absolutePos(new BlockPos(1, 5, 1)), player);
+			ItemStack lucky = newTool(ToolType.PICKAXE, "pd:pull");
+			TraitDispatch.blockBroken(lucky, Blocks.STONE.defaultBlockState(), drop, player);
+			int before = unlucky.getDamageValue();
+			// The effect waits in real time. So does this, because by the next tick the fuzz arena may have cleared the coal away.
+			long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+			helper.getLevel().getServer().managedBlock(() -> lucky.getDamageValue() > before || System.nanoTime() > end);
+			helper.assertTrue(lucky.getDamageValue() == before + 7, "should pay for the coal, paid " + (lucky.getDamageValue() - before));
+			helper.assertTrue(coal.distanceTo(player) < 2, "the coal should be at the player");
+			helper.assertTrue(unlucky.getDamageValue() == before, "should not pay for nothing");
+
+			// With a click it is known at once, so that nothing else answers the same one.
+			coal.setPos(player.position().add(0.5, 0, 0));
+			ItemStack clicked = newTool(ToolType.PICKAXE, "pd:click");
+			helper.assertTrue(TraitDispatch.use(clicked, player), "should answer the click");
+			helper.assertTrue(clicked.getDamageValue() == 7, "only the first effect should answer it, cost " + clicked.getDamageValue());
+			coal.discard();
+			helper.assertFalse(TraitDispatch.use(newTool(ToolType.PICKAXE, "pd:lone"), player), "nothing to pull, nothing done");
 		});
-		ItemStack lucky = picks.get(1);
-		ItemStack unlucky = picks.get(0);
-		int before = unlucky.getDamageValue();
-		// The effect waits in real time. So does this, because by the next tick the fuzz arena may have cleared the coal away.
-		long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
-		helper.getLevel().getServer().managedBlock(() -> lucky.getDamageValue() > before || System.nanoTime() > end);
-		helper.assertTrue(lucky.getDamageValue() == before + 7, "should pay for the coal, paid " + (lucky.getDamageValue() - before));
-		helper.assertTrue(coal.distanceTo(player) < 2, "the coal should be at the player");
-		helper.assertTrue(unlucky.getDamageValue() == before, "should not pay for nothing");
-		coal.discard();
 		helper.succeed();
 	}
 

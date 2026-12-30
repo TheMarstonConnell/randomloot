@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -162,13 +163,17 @@ final class DropEffects {
 				BlockPos pos = event.blockPos() != null && subject == event.holder() ? event.blockPos() : subject.blockPosition();
 				AABB box = new AABB(Vec3.atCenterOf(pos.east().south().below()), Vec3.atCenterOf(pos.west().north().above()));
 				ServerLevel level = event.serverLevel();
+				BooleanSupplier pull = () -> {
+					List<ItemEntity> drops = level.getEntities(EntityTypes.ITEM, box, entity -> items.test(entity.getItem()));
+					drops.forEach(item -> item.setPos(event.holder().position()));
+					return !drops.isEmpty();
+				};
+				if (event.on() != On.BLOCK_BREAK && event.on() != On.KILL) {
+					return pull.getAsBoolean();
+				}
 				// The drops need a moment to appear.
-				CompletableFuture.delayedExecutor(100, TimeUnit.MILLISECONDS).execute(() -> level.getServer().execute(
-						() -> fx.afterwards(event, () -> {
-							List<ItemEntity> drops = level.getEntities(EntityTypes.ITEM, box, entity -> items.test(entity.getItem()));
-							drops.forEach(item -> item.setPos(event.holder().position()));
-							return !drops.isEmpty();
-						})));
+				CompletableFuture.delayedExecutor(100, TimeUnit.MILLISECONDS)
+						.execute(() -> level.getServer().execute(() -> fx.afterwards(event, pull)));
 				return false;
 			};
 		});
