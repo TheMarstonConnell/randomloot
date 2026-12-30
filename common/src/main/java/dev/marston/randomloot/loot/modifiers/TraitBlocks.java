@@ -50,21 +50,18 @@ public final class TraitBlocks {
 				"'on': 'hit', 'share': { 'from': 'durability_used', 'times': 0.5 }");
 		effect("change_damage", "Changes the hit itself. Use it to reduce, multiply, add to, limit or cancel damage. `hit` is what you deal, `hurt` is what you take.",
 				"'on': 'hurt', 'reduce': 0.5, 'chance': 0.2");
-		effect("combo", "More damage for attacks in quick succession.", "'share': 0.1, 'seconds': 2");
-		effect("most_killed_bonus", "More damage to the kind of mob the weapon has killed most.", "'share': 0.2");
 		effect("execute", "Kills the target. Say below what health with `when`.",
 				"'on': 'hit', 'when': { 'from': 'target_health_share', 'at_most': 0.1 }");
 
-		section("Health, food and potion effects");
-		effect("heal", "Restores health.", "'on': 'kill', 'target': 'holder', 'amount': 2");
+		section("Giving, taking and potion effects");
+		effect("give", "Gives `health`, `food`, `experience`, `fire` (seconds to burn) or `durability`. A negative `amount` takes food, experience or durability away.",
+				"'what': 'health', 'on': 'kill', 'target': 'holder', 'amount': 2");
 		effect("apply_effect", "Gives any potion effect.",
 				"'on': 'hit', 'effect': 'minecraft:slowness', 'seconds': 3");
 		effect("remove_effect", "Takes a potion effect away.", "'on': 'eat', 'effect': 'minecraft:poison'");
 		effect("extend_effects", "Potion effects last longer: slowly while you hold the gear, or at once on any other event.", "'multiplier': 1.5");
-		effect("drain_food", "Uses up hunger.", "'on': 'use', 'points': 2");
 
 		section("Doing things to a target");
-		effect("ignite", "Sets on fire.", "'on': 'hit', 'seconds': 4");
 		effect("explode", "Makes an explosion.", "'on': 'kill', 'power': 2");
 		effect("summon", "Spawns any entity: a bee, a lightning bolt, anything. With a `direction` you throw it, such as this fireball.",
 				"'on': 'use', 'entity': 'minecraft:fireball', 'direction': 'look', 'power': 1, 'cost': 20");
@@ -74,24 +71,17 @@ public final class TraitBlocks {
 				"'on': 'block_break', 'when': 'crouching', 'shape': 'vein', 'reach': 5");
 
 		section("Drops and experience");
-		effect("multiply_drops", "Drops more, less or nothing. Works with `block_break` and `kill`. Careful: blocks that players placed count too.",
-				"'on': 'kill', 'times': 2");
-		effect("replace_drops", "Drops another item instead, or with `\"smelted\": true` what it smelts into. Works with `block_break` and `kill`.",
-				"'on': 'kill', 'items': 'minecraft:rotten_flesh', 'with': 'minecraft:leather'");
-		effect("add_drops", "Drops something extra. Works with `block_break` and `kill`.",
+		effect("change_drops", "Changes what a block or mob drops: `times` for more, less or nothing, `with` for another item, or `smelted`. Works with `block_break` and `kill`. Careful: blocks that players placed count too.",
+				"'on': 'kill', 'items': 'minecraft:rotten_flesh', 'with': 'minecraft:leather', 'times': 2");
+		effect("drop", "Drops something extra: an `item`, or loot from any `loot_table`.",
 				"'on': 'kill', 'chance': 0.05, 'item': 'minecraft:emerald'");
-		effect("pull_drops", "Brings what drops to you, or only some `items`.", "");
-		effect("find_loot", "Drops loot from any loot table.",
-				"'on': 'block_break', 'chance': 0.01, 'loot_table': 'minecraft:chests/simple_dungeon'");
-		effect("block_experience", "Gives experience every few times it happens. Works with everything but `hold`.",
-				"'on': 'block_break', 'blocks': 10, 'experience': 3");
-		effect("pull_items", "Pulls in items lying nearby. `speed` is how hard.", "'on': 'hold', 'radius': 5, 'speed': 0.15");
+		effect("pull_items", "Pulls items to you from around you, or from around what you broke or killed. `instant` brings them at once.",
+				"'on': 'block_break', 'radius': 1, 'instant': true");
 
 		section("The world around you");
 		effect("change_blocks", "Turns blocks into other blocks: the one you click or break, or the one somebody stands on, and those around it or in a [shape](#shapes-of-blocks). This one lets you walk on lava.",
 				"'on': 'hold', 'center': 'below', 'shape': 'disc', 'radius': 2, 'blocks': 'minecraft:lava', 'into': 'minecraft:obsidian'");
-		effect("place_block", "Places a block where you right-click, while you crouch.", "'block': 'minecraft:torch', 'wall_block': 'minecraft:wall_torch'");
-		effect("light_fire", "Lights a fire where you right-click, while you crouch. `block` picks another fire.", "'cost': 2, 'block': 'minecraft:soul_fire'");
+		effect("place_block", "Places a block where you right-click, while you crouch. A `minecraft:fire` is lit, as with flint and steel.", "'block': 'minecraft:torch', 'wall_block': 'minecraft:wall_torch'");
 		effect("bone_meal", "Grows a nearby plant.", "'on': 'hold', 'interval': 10, 'radius': 5");
 		effect("highlight_blocks", "Makes blocks glow through walls.", "'on': 'hold', 'blocks': 'minecraft:diamond_ore', 'radius': 10, 'seconds': 5");
 
@@ -104,19 +94,19 @@ public final class TraitBlocks {
 				"'attribute': 'minecraft:max_health', 'amount': 4");
 		effect("stat_boost", "Raises a tool's mining speed or armor's defense. A trait only for tools can add a `when`, such as `owner`.", "'share': 0.2");
 		effect("unbreaking", "A chance to lose no durability. Add a `when` to limit it.", "'chance': 0.3");
-		effect("self_repair", "Repairs the gear.", "'on': 'hold', 'interval': 60, 'points': 1");
-		effect("damage_item", "Costs the gear durability.", "'on': 'hit', 'points': 2");
 
 		section("Looks and sounds");
 		effect("particles", "Shows particles.", "'on': 'hit', 'particle': { 'type': 'minecraft:crit' }");
+		effect("message", "Says something to a player, or one of a list. As a `whisper`, it is small and does not come often.",
+				"'on': 'level_up', 'text': ['Nice!', 'Stronger...']");
 		effect("play_sound", "Plays a sound.", "'on': 'kill', 'sound': 'minecraft:entity.player.levelup'");
 
 		section("Combining and going further");
 		effect("run_all", "Does several effects together, behind one roll of the chance.",
-				"'on': 'hit', 'chance': 0.2, 'effects': [{ 'type': 'ignite', 'seconds': 4 }, { 'type': 'launch', 'strength': 1 }]");
+				"'on': 'hit', 'chance': 0.2, 'effects': [{ 'type': 'give', 'what': 'fire', 'amount': 4 }, { 'type': 'launch', 'strength': 1 }]");
 		effect("pick_one", "Does one of several effects at random. A higher `weight` makes one more likely.",
-				"'on': 'hit', 'effects': [{ 'type': 'ignite', 'seconds': 4, 'weight': 3 }, { 'type': 'summon', 'entity': 'minecraft:lightning_bolt' }]");
-		effect("count", "Remembers a number on the gear, for other effects of the trait to use.",
+				"'on': 'hit', 'effects': [{ 'type': 'give', 'what': 'fire', 'amount': 4, 'weight': 3 }, { 'type': 'summon', 'entity': 'minecraft:lightning_bolt' }]");
+		effect("count", "Remembers a number on the gear, for other effects of the trait to use. With `per_type`, it counts each kind of mob apart.",
 				"'on': 'kill', 'counter': 'kills', 'max': 10, 'tooltip': 'Kills: {count}'");
 		effect("run_function", "Runs your own `.mcfunction`, for anything there is no block for.",
 				"'on': 'hit', 'function': 'mypack:my_function'");
@@ -139,7 +129,7 @@ public final class TraitBlocks {
 				  "fits": ["#weapons"],
 				  "levels": { "max": 3 },
 				  "effects": [
-				    { "type": "heal", "on": "hit", "target": "holder", "amount": 2, "when": "night",
+				    { "type": "give", "what": "health", "on": "hit", "target": "holder", "amount": 2, "when": "night",
 				      "chance": { "base": 0.1, "per_level": 1, "operation": "add_multiplied_total" } }
 				  ]
 				}""");
@@ -206,7 +196,7 @@ public final class TraitBlocks {
 	}
 
 	private static String heal(String on, String fields) {
-		return "{ \"type\": \"heal\", \"on\": \"" + on + "\", \"target\": \"holder\", " + fields + " }";
+		return "{ \"type\": \"give\", \"what\": \"health\", \"on\": \"" + on + "\", \"target\": \"holder\", " + fields + " }";
 	}
 
 	/**
@@ -243,14 +233,14 @@ public final class TraitBlocks {
 		line("");
 		line("| Question | Field | Example |");
 		line("|---|---|---|");
-		line("| **What** happens? | `type` | `\"type\": \"ignite\"` |");
+		line("| **What** happens? | `type` | `\"type\": \"give\", \"what\": \"fire\"` |");
 		line("| **When** does it happen? | `on` | `\"on\": \"hit\"` |");
 		line("| **Who** does it happen to? | `target` | `\"target\": \"nearby_monsters\"` |");
 		line("| **Only if** what? | `chance`, `when` and others | `\"chance\": 0.5, \"when\": \"night\"` |");
 		line("");
 		line("Together: half the time, a hit at night sets every monster near you on fire.");
 		line("");
-		effectCode("{ \"type\": \"ignite\", \"on\": \"hit\", \"target\": \"nearby_monsters\", \"radius\": 5, \"chance\": 0.5, \"when\": \"night\", \"seconds\": 4 }");
+		effectCode("{ \"type\": \"give\", \"what\": \"fire\", \"amount\": 4, \"on\": \"hit\", \"target\": \"nearby_monsters\", \"radius\": 5, \"chance\": 0.5, \"when\": \"night\" }");
 		line("An effect goes inside the `effects` list of a trait, like the ones below.");
 		line("");
 
@@ -288,8 +278,8 @@ public final class TraitBlocks {
 				Map.entry("equip", "You take the gear in hand or put it on."),
 				Map.entry("critical_hit", "You land a critical hit."),
 				Map.entry("low_health", "Your health drops below 30%. Set another line with `health_below`."),
-				Map.entry("death", "You are about to die. If you `heal` the `holder` now, you live."),
-				Map.entry("item_break", "The gear is about to break. If you `self_repair` it now, it does not."),
+				Map.entry("death", "You are about to die. If you `give` the `holder` `health` now, you live."),
+				Map.entry("item_break", "The gear is about to break. If you `give` it `durability` now, it does not."),
 				Map.entry("level_up", "The gear gains a level."),
 				Map.entry("pickup", "You pick up an item."),
 				Map.entry("pickup_experience", "You pick up an experience orb."),
@@ -303,7 +293,7 @@ public final class TraitBlocks {
 				value -> loadsWith(value, "\"amount\": 1" + (value.equals("custom") ? ", \"custom_event\": \"mypack:thing\"" : "")));
 		line("`custom` lets anything that can run a command set off a trait: a function, a command block, an advancement or a quest. This one answers `/randomloot trigger @a mypack:blessing`:");
 		line("");
-		effectCode("{ \"type\": \"heal\", \"on\": \"custom\", \"custom_event\": \"mypack:blessing\", \"amount\": 10 }");
+		effectCode("{ \"type\": \"give\", \"what\": \"health\", \"on\": \"custom\", \"custom_event\": \"mypack:blessing\", \"amount\": 10 }");
 
 		line("## Who: targets");
 		line("");
@@ -315,9 +305,9 @@ public final class TraitBlocks {
 				"nearby_monsters", "Every monster near you.",
 				"nearby_players", "Every other player near you.",
 				"nearby_entities", "Every other living thing near you."),
-				value -> loads("{ \"type\": \"ignite\", \"on\": \"hit\", \"seconds\": 4, \"target\": \"" + value + "\""
+				value -> loads("{ \"type\": \"give\", \"what\": \"fire\", \"on\": \"hit\", \"amount\": 4, \"target\": \"" + value + "\""
 						+ (value.startsWith("nearby") ? ", \"radius\": 5" : "") + " }"));
-		line("Some effects are choosy. `bonus_damage` and `execute` never happen to you, so on an event such as `jump` give them a nearby target. `combo` and `most_killed_bonus` are the same. `count` and `damage_item` are always about you and your gear.");
+		line("Some effects are choosy. `bonus_damage` and `execute` never happen to you, so on an event such as `jump` give them a nearby target. `count`, and `give` with `durability`, are always about you and your gear, so on a hit set `target` to `holder`.");
 		line("");
 
 		line("## Only if: conditions");
@@ -329,6 +319,7 @@ public final class TraitBlocks {
 		condition("chance", "Happens only some of the time.", "hit", "0.25", " is 25%");
 		condition("cooldown", "Waits this many seconds before it can happen again.", "hit", "10", "");
 		condition("charge", "Charges up for this many seconds first, and again after each time. The gear shows how full it is.", "hit", "10", "");
+		condition("within", "Only if the same event also happened in the last so many seconds. Use it for combos.", "hit", "2", "");
 		condition("interval", "With `hold`: happens once in this many seconds.", "hold", "5", "");
 		condition("every", "Happens every so many times.", "hit", "10", " is every 10th hit");
 		condition("target_type", "Only for these mobs.", "hit", "\"minecraft:zombie\"", "");
@@ -366,6 +357,7 @@ public final class TraitBlocks {
 		questions.put("any_of", new String[] { "{ \"any_of\": [\"crouching\", \"in_rain\"] }", "At least one of the list holds." });
 		questions.put("all_of", new String[] { "{ \"all_of\": [\"crouching\", \"in_rain\"] }", "All of the list hold." });
 		questions.put("has_trait", new String[] { "{ \"has_trait\": \"veiny\" }", "The same gear also has that trait." });
+		questions.put("most_counted", new String[] { "{ \"most_counted\": \"x\" }", "The target is of the kind that a `count` with `per_type` has counted most." });
 		questions.put("chance", new String[] { "{ \"chance\": 0.5 }", "A roll succeeds." });
 		questions.put("target", new String[] { "{ \"target\": \"full_health\" }", "The target is in that state, any of the ones above but `owner` and `first_of_set`. For a hit, `full_health` is from before it landed." });
 		questions.put("holder", new String[] { "{ \"holder\": \"full_health\" }", "You are in that state. The same as writing just the state." });
@@ -378,7 +370,9 @@ public final class TraitBlocks {
 		same("questions for when", Check.KINDS, questions.keySet());
 		questions.forEach((kind, question) -> {
 			line("| `" + question[0] + "` | " + question[1] + " |");
-			loadsWith(kind.equals("item_type") ? "fish" : "hit", "\"amount\": 1, \"when\": " + question[0]);
+			String effect = heal(kind.equals("item_type") ? "fish" : "hit", "\"amount\": 1, \"when\": " + question[0]);
+			loads(!kind.equals("most_counted") ? effect
+					: effect + ", { \"type\": \"count\", \"on\": \"kill\", \"target\": \"holder\", \"counter\": \"x\", \"per_type\": true }");
 		});
 		line("");
 
@@ -452,7 +446,7 @@ public final class TraitBlocks {
 		line("");
 		line("Almost every effect works on any event: add an `on`. An example without one does its usual thing. The ones that say \"while you crouch\" only need that on their usual event, until you add a `when`. Most effects also take a `cost`: the durability the gear pays each time.");
 		line("");
-		line("Only a few are tied to something: `change_damage` to `hit` and `hurt`, the three `_drops` effects that say so to `block_break` and `kill`, and `attribute`, `stat_boost` and `unbreaking` to the gear being in use.");
+		line("Only a few are tied to something: `change_damage` to `hit` and `hurt`, `change_drops` to `block_break` and `kill`, and `attribute`, `stat_boost` and `unbreaking` to the gear being in use.");
 		line("");
 		line("\"See it in\" links to traits of the mod that use the block. Their files are good ones to copy from.");
 		line("");

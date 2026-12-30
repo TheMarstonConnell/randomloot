@@ -36,6 +36,7 @@ import net.minecraft.world.level.Level.ExplosionInteraction;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.BonemealSource;
 import net.minecraft.world.level.block.BonemealableBlock;
 import net.minecraft.world.level.block.CampfireBlock;
@@ -201,14 +202,11 @@ final class BlockEffects {
 				};
 			};
 		});
-		crouching("light_fire", On.USE_ON_BLOCK, 2, (f, trigger) -> {
-			Block fire = f.decode("block", BLOCK, null);
-			return fx -> placing(fx, click -> lightFire(click, fire));
-		});
 		crouching("place_block", On.USE_ON_BLOCK, 1, (f, trigger) -> {
 			Block block = f.decode("block", BLOCK);
 			Block wallBlock = f.decode("wall_block", BLOCK, null);
-			return fx -> placing(fx, click -> placeBlock(click, block, wallBlock));
+			return fx -> placing(fx, click -> block instanceof BaseFireBlock ? lightFire(click, block == Blocks.FIRE ? null : block)
+					: placeBlock(click, block, wallBlock));
 		});
 		action("explode", On.BLOCK_BREAK, null, 0, (f, trigger) -> {
 			LevelValue size = f.notNegative("power", f.level("power", 4));

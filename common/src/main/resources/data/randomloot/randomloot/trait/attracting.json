@@ -10,7 +10,10 @@
   ],
   "effects": [
     {
-      "type": "pull_drops"
+      "type": "pull_items",
+      "on": "block_break",
+      "instant": true,
+      "radius": 1
     }
   ]
 }

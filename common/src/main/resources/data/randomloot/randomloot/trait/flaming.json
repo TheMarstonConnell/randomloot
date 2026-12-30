@@ -1,7 +1,7 @@
 {
   "name": "Flaming",
   "color": "red",
-  "description": "Sets enemy on fire for {seconds} seconds.",
+  "description": "Sets enemy on fire for {amount} seconds.",
   "fits": [
     "#weapons"
   ],
@@ -14,9 +14,10 @@
   ],
   "effects": [
     {
-      "type": "ignite",
+      "type": "give",
+      "what": "fire",
       "on": "hit",
-      "seconds": {
+      "amount": {
         "base": 2,
         "per_level": 1
       }

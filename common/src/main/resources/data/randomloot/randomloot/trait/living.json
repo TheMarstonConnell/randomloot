@@ -13,13 +13,39 @@
   ],
   "effects": [
     {
-      "type": "self_repair",
+      "type": "run_all",
+      "on": "hold",
+      "when": {
+        "from": "durability_used",
+        "above": 0
+      },
       "chance": [
         0.005,
         0.01,
         0.02
       ],
-      "whispers": true
+      "effects": [
+        {
+          "type": "give",
+          "what": "durability",
+          "amount": 1
+        },
+        {
+          "type": "message",
+          "whisper": true,
+          "chance": 0.2,
+          "text": [
+            "pssst...",
+            "hi...",
+            "hissss...",
+            "shhhh...",
+            "hey...",
+            "over here...",
+            "...hello?",
+            "mmm..."
+          ]
+        }
+      ]
     }
   ]
 }

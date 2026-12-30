@@ -126,8 +126,10 @@ final class LiveValue implements LevelValue {
 		}
 		case COUNTER -> {
 			String name = f.counter("counter");
-			f.countersRead.putIfAbsent(name, f.at("counter"));
-			yield m -> Counters.get(m.event().gear(), m.trait().tagName(), name, m.event().level().getGameTime());
+			boolean perType = f.flag("per_type", false);
+			f.countersRead.putIfAbsent(perType ? name + Counters.PER_TYPE : name, f.at("counter"));
+			yield m -> perType && m.event().other() == null ? 0 : Counters.get(m.event().gear(), m.trait().tagName(),
+					perType ? Counters.of(name, m.event().other()) : name, m.event().level().getGameTime());
 		}
 		case TRAIT_LEVEL -> {
 			if (!f.has("trait")) {

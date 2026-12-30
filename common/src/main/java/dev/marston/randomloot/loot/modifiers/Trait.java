@@ -147,9 +147,7 @@ public final class Trait implements Modifier {
 				field.save(tag);
 			}
 		}
-		if (!this.counters.isEmpty()) {
-			tag.put(Counters.KEY, this.counters.copy());
-		}
+		Counters.save(tagName(), this.counters, tag);
 		return tag;
 	}
 
@@ -182,12 +180,18 @@ public final class Trait implements Modifier {
 				field.load(tag);
 			}
 		}
-		this.counters = tag.getCompoundOrEmpty(Counters.KEY).copy();
+		this.counters = Counters.load(tagName(), tag);
 	}
 
 	/** For a tooltip: what one of the trait's counters is at. */
 	int counter(String name, long time) {
 		return Counters.get(this.counters, name, time);
+	}
+
+	/** The kind of entity a counter is highest for, or null. */
+	@Nullable
+	String mostCounted(String counter, long time) {
+		return Counters.most(this.counters, counter, time);
 	}
 
 	private String forged(String forger) {

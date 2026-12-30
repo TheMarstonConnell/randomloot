@@ -192,7 +192,8 @@ public final class TraitDeclaration {
 		}
 		fields.countersRead.forEach((counter, where) -> {
 			if (!fields.counted.contains(counter)) {
-				throw new JsonParseException(where + ": no count effect of this trait counts " + counter);
+				throw new JsonParseException(where + ": no count effect of this trait counts " + (counter.endsWith(Counters.PER_TYPE)
+						? counter.substring(0, counter.length() - 1) + " with per_type" : counter));
 			}
 		});
 		return List.copyOf(effects);
@@ -205,6 +206,9 @@ public final class TraitDeclaration {
 	private Trait check() {
 		Trait trait = create();
 		Set<String> keys = new HashSet<>(Set.of(Modifier.NAME, Counters.KEY));
+		if (Counters.shippedKey(this.tag) != null) {
+			keys.add(Counters.shippedKey(this.tag));
+		}
 		if (this.levels) {
 			keys.add(this.storedLevels.key());
 			if (this.storedLevels.mirror() != null) {
@@ -220,6 +224,7 @@ public final class TraitDeclaration {
 			}
 		}
 		trait.description();
+		trait.writeDetailsToLore(null);
 		return trait;
 	}
 

@@ -91,13 +91,41 @@ public final class TraitFuzz {
 				"minecraft:absorption").level("seconds", 0, 5).maybe(() -> e.level("amplifier", 0, 3))
 				.flag("ambient").flag("particles").flag("only_if_absent"));
 		action("remove_effect", e -> e.pick("effect", "minecraft:slowness", "minecraft:speed"));
-		action("ignite", e -> e.level("seconds", 0, 3));
+		action("give", e -> {
+			boolean holder = e.json.get("target").getAsString().equals("holder");
+			e.pick("what", holder ? List.of("health", "food", "experience", "fire", "durability")
+					: List.of("health", "food", "experience", "fire"));
+			switch (e.json.get("what").getAsString()) {
+			case "health" -> e.shareOrAmount();
+			case "fire" -> e.level("amount", 0, 3);
+			default -> {
+				e.level("amount", -4, 5);
+				e.rarely(() -> {
+					if (e.kept.add("points")) {
+						e.json.addProperty("keep_amount", true);
+					}
+				});
+			}
+			}
+		});
+		action("message", e -> e.json("text", e.random.nextBoolean() ? "\"hi\"" : "[\"hi\", { \"text\": \"ho\", \"color\": \"red\" }]").flag("whisper"));
+		action("drop", e -> {
+			if (e.random.nextBoolean()) {
+				e.pick("item", "minecraft:stick", "minecraft:diamond_sword").maybe(() -> e.level("count", 0, 5));
+			} else {
+				e.pick("loot_table", "minecraft:blocks/stone", "minecraft:entities/cow", "fuzz:missing");
+			}
+		});
+		action("pull_items", e -> {
+			e.level("radius", 0, 4).maybe(() -> e.pick("items", ITEMS));
+			if (e.random.nextBoolean()) {
+				e.json.addProperty("instant", true);
+			} else {
+				e.maybe(() -> e.level("speed", 0, 1));
+			}
+		});
 		TYPES.put("bonus_damage", new Type(ANY, Kind.ACTION_ON_OTHERS, Set.of(), Effect::shareOrAmount));
-		action("heal", Effect::shareOrAmount);
 		action("launch", e -> e.direction().level("strength", -1, 2).maybe(() -> e.level("lift", 0, 1)));
-		action("drain_food", e -> e.maybe(() -> e.level("points", 0, 4)));
-		TYPES.put("damage_item", new Type(ANY, Kind.ACTION_ON_HOLDER, Set.of(),
-				e -> e.maybe(() -> e.level("points", 0, 5))));
 		action("particles", e -> e.json("particle", "{ \"type\": \"minecraft:crit\" }"));
 		action("play_sound", e -> e.pick("sound", SOUNDS).maybe(() -> e.level("volume", 0, 1))
 				.maybe(() -> e.level("pitch", 0, 2)));
@@ -120,12 +148,7 @@ public final class TraitFuzz {
 		});
 		action("run_function", e -> e.pick("function", "fuzz:missing"));
 		others("execute", Set.of(), e -> { });
-		TYPES.put("block_experience", new Type(EnumSet.complementOf(EnumSet.of(On.HOLD)), Kind.ACTION,
-				Set.of("count", "points"),
-				e -> e.maybe(() -> e.level("blocks", 1, 4)).maybe(() -> e.level("experience", 0, 5))));
 		action("explode", Set.of("power"), e -> e.level("power", 0, 1.5f));
-		action("find_loot", Set.of("totalFinds"), e -> e.pick("loot_table", "minecraft:blocks/stone",
-				"minecraft:entities/cow", "fuzz:missing").maybe(() -> e.blocks("blocks")));
 		action("teleport", e -> e.level("distance", 0, 4).maybe(() -> {
 			e.direction();
 			if (e.json.get("direction").getAsString().equals("down")) {
@@ -134,29 +157,20 @@ public final class TraitFuzz {
 		}));
 		action("bone_meal", e -> e.maybe(e::shape).paced());
 		action("highlight_blocks", e -> e.maybe(() -> e.level("seconds", 0, 3)).maybe(e::shape).blocks("blocks"));
-		action("pull_items", e -> e.level("radius", 0, 4).maybe(() -> e.level("speed", 0, 1)));
-		action("self_repair", e -> e.maybe(() -> e.level("points", 0, 20)).flag("whispers")
-				.maybe(() -> e.level("whisper_chance", 0, 1)));
 
 		TYPES.put("count", new Type(ANY, Kind.ACTION_ON_HOLDER, Set.of(), Effect::count));
 		TYPES.put("break_blocks", new Type(ANY, Kind.ACTION, Set.of(), Effect::shape));
 		TYPES.put("change_damage", new Type(EnumSet.of(On.HIT, On.HURT), Kind.CHOICE, Set.of(), Effect::damageChange));
-		drops("multiply_drops", e -> e.level("times", 0, 3).maybe(() -> e.pick("items", ITEMS))
-				.maybe(() -> e.pick("except", ITEMS)));
-		drops("replace_drops", e -> {
-			if (e.random.nextBoolean()) {
-				e.pick("with", "minecraft:stick", "minecraft:diamond_sword");
-			} else {
-				e.json("smelted", "true");
+		drops("change_drops", e -> {
+			switch (e.random.nextInt(3)) {
+			case 0 -> e.pick("with", "minecraft:stick", "minecraft:diamond_sword");
+			case 1 -> e.json("smelted", "true");
+			default -> e.level("times", 0, 3);
+			}
+			if (!e.json.has("times")) {
+				e.maybe(() -> e.level("times", 0, 3));
 			}
 			e.maybe(() -> e.pick("items", ITEMS)).maybe(() -> e.pick("except", ITEMS));
-		});
-		drops("add_drops", e -> {
-			if (e.random.nextBoolean()) {
-				e.pick("item", "minecraft:stick", "minecraft:diamond_sword").maybe(() -> e.level("count", 0, 5));
-			} else {
-				e.pick("loot_table", "minecraft:entities/cow", "minecraft:chests/simple_dungeon", "fuzz:missing");
-			}
 		});
 		TYPES.put("run_all", new Type(ANY, Kind.GROUP, Set.of(), e -> e.group(false)));
 		TYPES.put("pick_one", new Type(ANY, Kind.GROUP, Set.of(), e -> e.group(true)));
@@ -169,12 +183,7 @@ public final class TraitFuzz {
 				}
 			})));
 
-		others("combo", Set.of("charged", "points"), e -> e.level("share", 0, 2).maybe(() -> e.level("seconds", 1, 3)).paced());
-		TYPES.put("most_killed_bonus", new Type(WITH_TARGET, Kind.ACTION_ON_TARGET, Set.of("killCounts"),
-				e -> e.level("share", 0, 2)));
-		action("pull_drops", e -> e.maybe(() -> e.pick("items", ITEMS)));
-		action("light_fire", Set.of("DAMAGE"), e -> e.maybe(() -> e.pick("block", "minecraft:soul_fire", "minecraft:fire")));
-		action("place_block", Set.of("DAMAGE"), e -> e.pick("block", "minecraft:torch", "minecraft:dirt")
+		action("place_block", Set.of("DAMAGE"), e -> e.pick("block", "minecraft:torch", "minecraft:dirt", "minecraft:fire", "minecraft:soul_fire")
 				.maybe(() -> e.pick("wall_block", "minecraft:wall_torch")));
 		action("change_blocks", e -> e.pick("into", "minecraft:glass", "minecraft:sand", "minecraft:air", "minecraft:torch")
 				.maybe(e::shape));
@@ -314,7 +323,12 @@ public final class TraitFuzz {
 				rarely(() -> {
 					if (!this.kept.contains("charged") && this.kept.add("points")) {
 						this.kept.add("charged");
-						level("charge", 1, 2);
+						if (this.random.nextBoolean()) {
+							level("charge", 1, 2);
+						} else {
+							level("within", 1, 2);
+							paced();
+						}
 					}
 				});
 			}
@@ -373,7 +387,12 @@ public final class TraitFuzz {
 			rarely(() -> level("chance", 0, 1));
 			rarely(() -> level("cooldown", 0, 1));
 			if (!this.on.contains(On.HOLD)) {
-				rarely(() -> level("every", 1, 3));
+				rarely(() -> {
+					level("every", 1, 3);
+					if (!this.lasting && this.json.has("target")) {
+						maybe(() -> pick("every_tooltip", "{count} is {percent}%"));
+					}
+				});
 			} else if (!this.json.has("interval")) {
 				rarely(() -> level("interval", 0, 0.5f));
 			}
@@ -408,7 +427,12 @@ public final class TraitFuzz {
 			}
 			case 4 -> {
 				if (WITH_TARGET.containsAll(this.on) && this.random.nextBoolean()) {
-					made.addProperty("target", STATES.get(this.random.nextInt(STATES.size())));
+					List<String> perType = this.counted.stream().filter(name -> name.endsWith("/")).toList();
+					if (perType.isEmpty() || this.random.nextBoolean()) {
+						made.addProperty("target", STATES.get(this.random.nextInt(STATES.size())));
+					} else {
+						made.addProperty("most_counted", perType.getFirst().replace("/", ""));
+					}
 				} else if (this.random.nextInt(4) == 0) {
 					made.addProperty("holder", holderState());
 				} else {
@@ -451,7 +475,11 @@ public final class TraitFuzz {
 			String source = sources.get(this.random.nextInt(sources.size()));
 			into.addProperty("from", source);
 			if (source.equals("counter")) {
-				into.addProperty("counter", List.copyOf(this.counted).get(this.random.nextInt(this.counted.size())));
+				String counter = List.copyOf(this.counted).get(this.random.nextInt(this.counted.size()));
+				into.addProperty("counter", counter.replace("/", ""));
+				if (counter.endsWith("/")) {
+					into.addProperty("per_type", true);
+				}
 			} else if (source.startsWith("trait_")) {
 				if (this.random.nextBoolean()) {
 					into.addProperty("trait", TRAITS.get(this.random.nextInt(TRAITS.size())));
@@ -462,7 +490,11 @@ public final class TraitFuzz {
 		}
 
 		private void count() {
+			boolean perType = WITH_TARGET.containsAll(this.on) && this.random.nextBoolean();
 			String name = List.of("a", "b", "c").get(this.random.nextInt(3));
+			if (perType) {
+				this.json.addProperty("per_type", true);
+			}
 			this.json.addProperty("counter", name);
 			if (this.random.nextInt(4) == 0) {
 				level("set", 0, 5);
@@ -470,9 +502,9 @@ public final class TraitFuzz {
 				maybe(() -> level("add", -2, 4));
 			}
 			maybe(() -> level("max", 0, 9)).maybe(() -> level("expires_after", 0, 2));
-			maybe(() -> pick("tooltip", "{count} counted"));
+			maybe(() -> pick("tooltip", "{count} counted", "{most}: {count}")).maybe(() -> pick("tooltip_zero", "nothing yet"));
 			paced();
-			this.counted.add(name);
+			this.counted.add(perType ? name + "/" : name);
 		}
 
 		/** What writes to the gear cannot do so on every tick. */

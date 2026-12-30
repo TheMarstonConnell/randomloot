@@ -13,16 +13,34 @@
   ],
   "effects": [
     {
-      "type": "find_loot",
+      "type": "run_all",
+      "on": "block_break",
       "chance": {
         "base": 0.04,
         "per_level": 0.01
       },
-      "blocks": [
+      "block_type": [
         "#minecraft:base_stone_overworld",
         "#minecraft:base_stone_nether"
       ],
-      "loot_table": "randomloot:prospector_drops"
+      "effects": [
+        {
+          "type": "drop",
+          "loot_table": "randomloot:prospector_drops"
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:entity.experience_orb.pickup",
+          "volume": 0.5,
+          "pitch": 1.2
+        },
+        {
+          "type": "count",
+          "counter": "finds",
+          "tooltip": "{count} minerals found",
+          "tooltip_zero": "No minerals found yet"
+        }
+      ]
     }
   ]
 }

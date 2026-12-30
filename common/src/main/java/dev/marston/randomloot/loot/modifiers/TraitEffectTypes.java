@@ -132,29 +132,71 @@ public final class TraitEffectTypes {
 			Trigger trigger = trigger(f, on, target, cost);
 			// First, so that a reader can use the chance.
 			Conditions conditions = Conditions.read(f, trigger.on(), trigger.on().equals(on) ? when : When.ALWAYS);
-			return declare(f, trigger, charging(f, reader.read(f, trigger)), conditions);
+			return declare(f, trigger, timing(f, trigger, reader.read(f, trigger), conditions), conditions);
 		});
 	}
 
-	/** With a {@code charge}, it waits until the gear has filled up again, and the gear shows how far it is. */
-	private static Consumer<TraitEffect> charging(JsonFields f, Consumer<TraitEffect> setup) {
-		if (!f.has("charge")) {
-			return setup;
+	/**
+	 * What the gear remembers about when the effect happened. With a {@code charge}, it waits
+	 * until the gear has filled up again. With {@code within}, it only happens if its event
+	 * also did a moment ago. The tooltip shows both, and {@code every} if it has a text for it.
+	 */
+	private static Consumer<TraitEffect> timing(JsonFields f, Trigger trigger, Consumer<TraitEffect> setup, Conditions conditions) {
+		Consumer<TraitEffect> timed = setup;
+		boolean charges = f.has("charge");
+		if (charges || f.has("within")) {
+			String name = charges ? "charge" : "within";
+			if (charges && f.has("within")) {
+				throw new JsonParseException(f.at("charge") + " and " + f.at("within") + " cannot go together");
+			}
+			if (!charges) {
+				needsPace(f, trigger);
+			}
+			LevelValue time = f.count(name, 1, 1);
+			timed = timed.andThen(fx -> {
+				// Some effects keep something of their own under the usual names.
+				boolean taken = fx.trait.declaration.storedLevels.key().equals(ModifierConstants.POINTS) || fx.stored.stream()
+						.anyMatch(field -> Set.of(ModifierConstants.POINTS, ModifierConstants.CHARGED).contains(field.key()));
+				LevelValue seconds = fx.keptWhole(name, taken ? "charge" : ModifierConstants.POINTS, time);
+				Stored<Long> last = fx.stored(taken ? "chargedAt" : ModifierConstants.CHARGED, 0L);
+				ToDoubleFunction<Level> full = level -> ChargeTracker.getCharge(level, last.get(), fx.whole(seconds));
+				alsoShow(fx, level -> level == null || fx.unknown(seconds) ? null
+						: charges ? Modifier.makeComp(String.format("%.0f%% Charged", full.applyAsDouble(level) * 100), ChatFormatting.GREEN)
+						: Modifier.makeComp(full.applyAsDouble(level) < 1 ? "Ready" : "Not Ready", ChatFormatting.RED));
+				if (charges) {
+					fx.ready = event -> full.applyAsDouble(event.level()) >= 1;
+					fx.ran = event -> last.set(event.level().getGameTime());
+				} else {
+					fx.ready = event -> {
+						boolean soon = full.applyAsDouble(event.level()) < 1;
+						last.set(event.level().getGameTime());
+						return soon;
+					};
+				}
+			});
 		}
-		LevelValue charge = f.count("charge", 1, 1);
-		return setup.andThen(fx -> {
-			// Some effects keep something of their own under the usual names.
-			boolean taken = fx.trait.declaration.storedLevels.key().equals(ModifierConstants.POINTS) || fx.stored.stream()
-					.anyMatch(field -> Set.of(ModifierConstants.POINTS, ModifierConstants.CHARGED).contains(field.key()));
-			LevelValue seconds = fx.keptWhole("charge", taken ? "charge" : ModifierConstants.POINTS, charge);
-			Stored<Long> last = fx.stored(taken ? "chargedAt" : ModifierConstants.CHARGED, 0L);
-			ToDoubleFunction<Level> full = level -> ChargeTracker.getCharge(level, last.get(), fx.whole(seconds));
-			Function<Level, Component> own = fx.lore;
-			fx.lore = level -> TraitText.join(Stream.of(own.apply(level), level == null || fx.unknown(seconds) ? null
-					: Modifier.makeComp(String.format("%.0f%% Charged", full.applyAsDouble(level) * 100), ChatFormatting.GREEN)));
-			fx.ready = event -> full.applyAsDouble(event.level()) >= 1;
-			fx.ran = event -> last.set(event.level().getGameTime());
-		});
+		if (f.has("every_tooltip")) {
+			String tooltip = f.string("every_tooltip");
+			LevelValue every = conditions.every;
+			if (!f.has("every")) {
+				throw new JsonParseException(f.at("every_tooltip") + " needs every");
+			}
+			timed = timed.andThen(fx -> alsoShow(fx, level -> {
+				if (fx.unknown(every)) {
+					return null;
+				}
+				int count = fx.trait.counter(conditions.everyCounter, 0);
+				return Modifier.makeComp(tooltip.replace("{count}", Integer.toString(count))
+						.replace("{percent}", String.format("%.0f", 100f * count / Math.max(1, fx.whole(every)))), ChatFormatting.GRAY);
+			}));
+		}
+		return timed;
+	}
+
+	/** Adds something to what the effect has to say on the tooltip. */
+	private static void alsoShow(TraitEffect fx, Function<Level, Component> more) {
+		Function<Level, Component> own = fx.lore;
+		fx.lore = level -> TraitText.join(Stream.of(own.apply(level), more.apply(level)));
 	}
 
 	/** One that changes what its event does, so only {@code allowed} ones will do. */
@@ -210,7 +252,7 @@ public final class TraitEffectTypes {
 				throw new JsonParseException(f.at("effects") + " should have at least one weight above 0");
 			}
 			List<EffectDeclaration> declared = List.copyOf(effects);
-			return declare(f, trigger, charging(f, fx -> EffectGroup.setUp(fx, declared, weights)), conditions);
+			return declare(f, trigger, timing(f, trigger, fx -> EffectGroup.setUp(fx, declared, weights), conditions), conditions);
 		});
 	}
 

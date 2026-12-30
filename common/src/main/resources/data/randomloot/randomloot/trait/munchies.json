@@ -20,12 +20,14 @@
       "share": 0.15
     },
     {
-      "type": "drain_food",
+      "type": "give",
+      "what": "food",
       "on": [
         "hit",
         "block_break"
       ],
       "target": "holder",
+      "amount": -1,
       "chance": {
         "base": 0.1,
         "per_level": -0.02

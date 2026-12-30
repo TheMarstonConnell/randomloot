@@ -4,6 +4,7 @@ import static dev.marston.randomloot.loot.modifiers.TraitEffect.weaponDamage;
 import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.SOUND;
 import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.action;
 import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.needsPace;
+import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.needsTarget;
 import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.only;
 import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.passive;
 import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.shareOrAmount;
@@ -13,6 +14,7 @@ import com.mojang.serialization.Codec;
 import dev.marston.randomloot.Config;
 import dev.marston.randomloot.RandomLoot;
 import dev.marston.randomloot.advancements.ModCriteria;
+import dev.marston.randomloot.loot.LootUtils;
 import dev.marston.randomloot.loot.modifiers.Conditions.When;
 import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
 import dev.marston.randomloot.loot.modifiers.Trigger.Target;
@@ -31,12 +33,13 @@ import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.util.RandomSource;
+import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.Util;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
@@ -49,11 +52,10 @@ import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.hurtingprojectile.LargeFireball;
-import net.minecraft.world.food.FoodData;
+import net.minecraft.world.food.FoodConstants;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -62,11 +64,67 @@ import org.jetbrains.annotations.Nullable;
 /** Effects on the holder or somebody else, on the gear itself, and on the world around them. */
 final class HolderEffects {
 	private static final WhisperLimiter WHISPERS = new WhisperLimiter();
-	private static final List<String> WHISPER_LINES = List.of("pssst...", "hi...", "hissss...", "shhhh...", "hey...",
-			"over here...", "...hello?", "mmm...");
 	private static final int MAX_FIREBALL = 64;
 
 	private HolderEffects() {
+	}
+
+	/** What {@code give} can give, or take. */
+	private enum What {
+		HEALTH, FOOD, EXPERIENCE, FIRE, DURABILITY
+	}
+
+	/** False when that changes nothing. */
+	private static boolean give(What what, TraitEvent event, LivingEntity subject, float amount) {
+		int whole = Math.round(amount);
+		switch (what) {
+		case HEALTH -> {
+			if (amount <= 0 || subject.getHealth() >= subject.getMaxHealth()) {
+				return false;
+			}
+			if (event.on() == On.DEATH && subject == event.holder()) {
+				// The game heals nobody who has no health left, and that is what cheats death.
+				subject.setHealth(amount);
+			} else {
+				subject.heal(amount);
+			}
+			return true;
+		}
+		case FOOD -> {
+			if (!(subject instanceof Player player)) {
+				return false;
+			}
+			int before = player.getFoodData().getFoodLevel();
+			int after = (int) Math.clamp((long) before + whole, 0, Math.max(before, FoodConstants.MAX_FOOD));
+			player.getFoodData().setFoodLevel(after);
+			return after != before;
+		}
+		case EXPERIENCE -> {
+			if (whole == 0 || !(subject instanceof Player player)) {
+				return false;
+			}
+			player.giveExperiencePoints(whole);
+			return true;
+		}
+		case FIRE -> {
+			subject.setRemainingFireTicks(Math.round(amount * 20));
+			return true;
+		}
+		default -> {
+			ItemStack gear = event.gear();
+			if (whole < 0) {
+				if (subject instanceof ServerPlayer player) {
+					TraitDispatch.spendDurability(gear, -whole, player, player.getEquipmentSlotForItem(gear));
+				}
+				return subject instanceof ServerPlayer;
+			}
+			if (whole == 0 || gear.getDamageValue() == 0) {
+				return false;
+			}
+			gear.setDamageValue(gear.getDamageValue() - whole);
+			return true;
+		}
+		}
 	}
 
 	private static Holder<MobEffect> effect(JsonFields f) {
@@ -167,27 +225,41 @@ final class HolderEffects {
 				return acted;
 			};
 		});
-		action("ignite", (f, trigger) -> {
-			LevelValue seconds = f.level("seconds");
-			return fx -> fx.act = (event, subject) -> {
-				subject.setRemainingFireTicks(Math.round(fx.at(seconds) * 20));
-				return true;
+		action("give", (f, trigger) -> {
+			What what = f.choice("what", What.class);
+			boolean health = what == What.HEALTH;
+			only(f, "share", health, "health");
+			LevelValue share = health ? shareOrAmount(f) : LevelValue.constant(0);
+			LevelValue given = health ? f.optionalLevel("amount", 0) : f.level("amount");
+			LevelValue amount = health || what == What.FIRE ? f.notNegative("amount", given) : given;
+			boolean keep = f.flag("keep_amount", false);
+			only(f, "keep_amount", !health && what != What.FIRE, "whole numbers: food, experience and durability");
+			if (what == What.DURABILITY) {
+				ownGear(f, trigger, "changes");
+				if (!amount.isLive() && !f.isLive("chance")) {
+					// How many times as fast the gear wears.
+					LevelValue chance = f.numbers.getOrDefault("chance", LevelValue.constant(1));
+					f.numbers.put("rate", step -> 1 - chance.at(step) * amount.at(step));
+				}
+			}
+			return fx -> {
+				LevelValue much = keep ? fx.keptWhole("amount", ModifierConstants.POINTS, amount) : amount;
+				fx.act = (event, subject) -> give(what, event, subject, weaponDamage(event) * fx.at(share) + fx.at(much));
 			};
 		});
-		action("heal", (f, trigger) -> {
-			LevelValue share = shareOrAmount(f);
-			LevelValue flat = f.notNegative("amount", f.optionalLevel("amount", 0));
+		action("message", (f, trigger) -> {
+			List<Component> lines = f.decode("text", ExtraCodecs.compactListCodec(ComponentSerialization.CODEC));
+			if (lines.isEmpty()) {
+				throw new JsonParseException(f.at("text") + " should not be empty");
+			}
+			boolean whisper = f.flag("whisper", false);
 			return fx -> fx.act = (event, subject) -> {
-				if (subject.getHealth() >= subject.getMaxHealth()) {
+				if (!(subject instanceof ServerPlayer player)
+						|| whisper && !WHISPERS.tryWhisper(player.getUUID(), Util.getMillis(), Config.LIVING_WHISPERS_PER_MINUTE.get())) {
 					return false;
 				}
-				float amount = weaponDamage(event) * fx.at(share) + fx.at(flat);
-				if (event.on() == On.DEATH && subject == event.holder()) {
-					// The game heals nobody who has no health left, and that is what cheats death.
-					subject.setHealth(amount);
-				} else {
-					subject.heal(amount);
-				}
+				Component line = Util.getRandom(lines, event.level().getRandom());
+				player.sendSystemMessage(whisper ? line.copy().withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC) : line);
 				return true;
 			};
 		});
@@ -205,16 +277,6 @@ final class HolderEffects {
 				// Players move themselves, so they have to be told.
 				subject.syncVelocity = true;
 				return true;
-			};
-		});
-		action("drain_food", (f, trigger) -> {
-			LevelValue points = f.notNegative("points", f.level("points", 1));
-			return fx -> fx.act = (event, subject) -> {
-				if (subject instanceof Player player) {
-					FoodData food = player.getFoodData();
-					food.setFoodLevel(Math.max(0, food.getFoodLevel() - fx.whole(points)));
-				}
-				return subject instanceof Player;
 			};
 		});
 		action("teleport", On.USE, Target.HOLDER, 10, (f, trigger) -> {
@@ -320,57 +382,9 @@ final class HolderEffects {
 			LevelValue volume = f.level("volume", 1);
 			LevelValue pitch = f.level("pitch", 1);
 			return fx -> fx.act = (event, subject) -> {
-				event.level().playSound(null, subject.getX(), subject.getY(), subject.getZ(), sound, subject.getSoundSource(),
+				Vec3 pos = subject == event.holder() ? event.at(subject) : subject.position();
+				event.level().playSound(null, pos.x, pos.y, pos.z, sound, subject.getSoundSource(),
 						fx.at(volume), fx.at(pitch));
-				return true;
-			};
-		});
-		action("pull_items", On.HOLD, Target.HOLDER, 0, (f, trigger) -> {
-			LevelValue radius = f.reach("radius");
-			LevelValue speed = f.level("speed", 0.15f);
-			return fx -> fx.act = (event, subject) -> {
-				List<ItemEntity> items = event.level().getEntitiesOfClass(ItemEntity.class,
-						subject.getBoundingBox().inflate(fx.at(radius)));
-				for (ItemEntity item : items) {
-					Vec3 toSubject = subject.position().add(0, subject.getBbHeight() / 2.0, 0).subtract(item.position());
-					// Closer than that, the subject picks it up.
-					if (toSubject.length() >= 1.0) {
-						item.setDeltaMovement(item.getDeltaMovement().scale(0.8).add(toSubject.normalize().scale(fx.at(speed))));
-					}
-				}
-				return !items.isEmpty();
-			};
-		});
-		action("damage_item", null, Target.HOLDER, 0, (f, trigger) -> {
-			ownGear(f, trigger, "pays");
-			LevelValue points = f.notNegative("points", f.level("points", 1));
-			if (!points.isLive() && !f.isLive("chance")) {
-				LevelValue chance = f.numbers.getOrDefault("chance", LevelValue.constant(1));
-				f.numbers.put("rate", step -> 1 + chance.at(step) * points.at(step));
-			}
-			return fx -> fx.act = (event, subject) -> {
-				if (subject instanceof ServerPlayer player) {
-					TraitDispatch.spendDurability(event.gear(), fx.whole(points), player, player.getEquipmentSlotForItem(event.gear()));
-				}
-				return subject instanceof ServerPlayer;
-			};
-		});
-		action("self_repair", On.HOLD, Target.HOLDER, 0, (f, trigger) -> {
-			LevelValue points = f.notNegative("points", f.level("points", 1));
-			boolean whispers = f.flag("whispers", false);
-			LevelValue whisperChance = f.has("whisper_chance") ? f.chance("whisper_chance") : LevelValue.constant(0.2f);
-			return fx -> fx.act = (event, subject) -> {
-				ItemStack gear = event.gear();
-				if (gear.getDamageValue() == 0) {
-					return false;
-				}
-				gear.setDamageValue(gear.getDamageValue() - fx.whole(points));
-				RandomSource random = event.level().getRandom();
-				if (whispers && random.nextFloat() < fx.at(whisperChance) && event.holder() instanceof Player player
-						&& WHISPERS.tryWhisper(player.getUUID(), Util.getMillis(), Config.LIVING_WHISPERS_PER_MINUTE.get())) {
-					player.sendSystemMessage(Component.literal(Util.getRandom(WHISPER_LINES, random)).withStyle(ChatFormatting.GRAY,
-							ChatFormatting.ITALIC));
-				}
 				return true;
 			};
 		});
@@ -378,7 +392,11 @@ final class HolderEffects {
 			ownGear(f, trigger, "counts");
 			needsPace(f, trigger);
 			String counter = f.counter("counter");
-			f.counted.add(counter);
+			boolean perType = f.flag("per_type", false);
+			if (perType) {
+				needsTarget(f, "per_type", trigger.on());
+			}
+			f.counted.add(perType ? counter + Counters.PER_TYPE : counter);
 			boolean set = f.has("set");
 			if (set && f.has("add")) {
 				throw new JsonParseException(f.at("set") + " and " + f.at("add") + " cannot go together");
@@ -387,43 +405,31 @@ final class HolderEffects {
 			LevelValue max = f.optionalLevel("max", 1_000_000);
 			LevelValue expiresAfter = f.notNegative("expires_after", f.optionalLevel("expires_after", 0));
 			String tooltip = f.decode("tooltip", Codec.STRING, null);
+			String tooltipZero = f.decode("tooltip_zero", Codec.STRING, tooltip);
 			return fx -> {
-				fx.lore = level -> tooltip == null ? null : Modifier.makeComp(tooltip.replace("{count}",
-						Integer.toString(fx.trait.counter(counter, level == null ? 0 : level.getGameTime()))), ChatFormatting.GRAY);
+				fx.lore = level -> {
+					long time = level == null ? 0 : level.getGameTime();
+					String most = perType ? fx.trait.mostCounted(counter, time) : null;
+					int count = fx.trait.counter(most == null ? counter : Counters.of(counter, most), time);
+					String text = count == 0 ? tooltipZero : tooltip;
+					return text == null ? null : Modifier.makeComp(TraitText.fill(text.replace("{count}", Integer.toString(count))
+							.replace("{most}", most == null ? "" : LootUtils.titleCase(most)), fx.trait.effects()), ChatFormatting.GRAY);
+				};
 				fx.act = (event, subject) -> {
+					if (perType && event.other() == null) {
+						return false;
+					}
+					String name = perType ? Counters.of(counter, event.other()) : counter;
 					long time = event.level().getGameTime();
-					int before = Counters.get(event.gear(), fx.trait.tagName(), counter, time);
+					int before = Counters.get(event.gear(), fx.trait.tagName(), name, time);
 					int after = Math.clamp((long) (set ? fx.whole(amount) : before + fx.whole(amount)), 0, Math.max(0, fx.whole(max)));
 					int lasts = Math.round(fx.at(expiresAfter) * 20);
 					// Writing to held gear resets the block its holder is mining, so only when there is something to write.
 					if (after == before && (lasts == 0 || after == 0)) {
 						return false;
 					}
-					Counters.set(event.gear(), fx.trait.tagName(), counter, after, lasts == 0 ? 0 : time + lasts);
+					Counters.set(event.gear(), fx.trait.tagName(), name, after, lasts == 0 ? 0 : time + lasts);
 					return true;
-				};
-			};
-		});
-		action("block_experience", On.BLOCK_BREAK, Target.HOLDER, 0, (f, trigger) -> {
-			if (trigger.on().contains(On.HOLD)) {
-				// It counts on the gear, and writing to held gear every tick resets the block being mined.
-				throw new JsonParseException(f.at("on") + " cannot be hold here");
-			}
-			LevelValue blocks = f.count("blocks", 10, 1);
-			LevelValue experience = f.count("experience", 3, 0);
-			return fx -> {
-				LevelValue points = fx.keptWhole("experience", ModifierConstants.POINTS, experience);
-				Stored<Integer> count = fx.stored("count", 0);
-				fx.lore = level -> fx.unknown(blocks) ? null : Modifier.makeComp(
-						String.format("%.0f%% Learned", (float) count.get() / fx.whole(blocks) * 100), ChatFormatting.GRAY);
-				fx.act = (event, subject) -> {
-					if (subject instanceof Player player) {
-						int every = Math.max(1, fx.whole(blocks));
-						// More than one lot at once when the number of blocks went down.
-						player.giveExperiencePoints((count.get() + 1) / every * fx.whole(points));
-						count.set((count.get() + 1) % every);
-					}
-					return subject instanceof Player;
 				};
 			};
 		});

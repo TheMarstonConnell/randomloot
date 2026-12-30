@@ -1,7 +1,7 @@
 {
   "name": "Dexterous",
   "color": "yellow",
-  "description": "Hitting enemies within {seconds} seconds after hitting them deals an extra {share:percent}% damage.",
+  "description": "Hitting enemies within {within} seconds after hitting them deals an extra {share:percent}% damage.",
   "fits": [
     "#weapons"
   ],
@@ -10,9 +10,21 @@
   ],
   "effects": [
     {
-      "type": "combo",
-      "share": 0.25,
-      "seconds": 2
+      "type": "run_all",
+      "on": "hit",
+      "within": 2,
+      "effects": [
+        {
+          "type": "bonus_damage",
+          "share": 0.25
+        },
+        {
+          "type": "particles",
+          "particle": {
+            "type": "minecraft:crit"
+          }
+        }
+      ]
     }
   ]
 }

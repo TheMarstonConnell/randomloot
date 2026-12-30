@@ -10,7 +10,7 @@
   ],
   "effects": [
     {
-      "type": "replace_drops",
+      "type": "change_drops",
       "on": "block_break",
       "smelted": true
     }

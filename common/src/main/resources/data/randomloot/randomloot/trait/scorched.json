@@ -1,7 +1,7 @@
 {
   "name": "Scorched",
   "color": "gold",
-  "description": "Sets enemies on fire for {seconds} seconds. Grants fire resistance while held.",
+  "description": "Sets enemies on fire for {amount} seconds. Grants fire resistance while held.",
   "fits": [
     "#weapons"
   ],
@@ -25,9 +25,10 @@
   ],
   "effects": [
     {
-      "type": "ignite",
+      "type": "give",
+      "what": "fire",
       "on": "hit",
-      "seconds": {
+      "amount": {
         "base": 4,
         "per_level": 2
       }

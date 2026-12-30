@@ -143,7 +143,7 @@ class TraitDefinitionTest {
 		for (String tag : List.of("flaming", "necrotic")) {
 			file("hot", "randomloot/randomloot/trait/" + tag + ".json", """
 					{ "name": "Hot", "description": "x", "fits": ["#any"], "levels": { "max": 3 },
-					  "effects": [{ "type": "ignite", "on": "hit", "seconds": 1, "charge": 5 }] }""");
+					  "effects": [{ "type": "give", "what": "fire", "on": "hit", "amount": 1, "charge": 5 }] }""");
 		}
 		load("hot");
 		for (String tag : List.of("flaming", "necrotic")) {
@@ -290,13 +290,13 @@ class TraitDefinitionTest {
 		assertProblem("effects[0].on", FROSTBITE.replace("\"on\": \"hit\"", "\"on\": \"hold\", \"target\": \"target\""));
 		assertProblem("effects[1].blocks: there is no block", """
 				{ "name": "Dig", "description": "x", "fits": ["pickaxe"],
-				  "effects": [{ "type": "pull_drops" }, { "type": "break_blocks", "shape": "tree", "blocks": "minecraft:stoen" }] }""");
+				  "effects": [{ "type": "pull_items", "radius": 1 }, { "type": "break_blocks", "shape": "tree", "blocks": "minecraft:stoen" }] }""");
 		assertProblem("effects[0].target", """
 				{ "name": "Ouch", "description": "x", "fits": ["sword"],
 				  "effects": [{ "type": "bonus_damage", "on": "hit", "target": "holder", "amount": 1 }] }""");
 		assertProblem("effects[0].target should be holder", """
 				{ "name": "Rust", "description": "x", "fits": ["sword"],
-				  "effects": [{ "type": "damage_item", "on": "hit", "target": "target" }] }""");
+				  "effects": [{ "type": "give", "what": "durability", "on": "hit", "target": "target", "amount": -1 }] }""");
 		assertProblem("levels.max should be at most", FROSTBITE.replace("\"max\": 3", "\"max\": 2147483647"));
 		assertProblem("effects[0].interval only works for hold", FROSTBITE.replace("\"on\":", "\"interval\": 1, \"on\":"));
 		assertProblem("effects[0].when[1] should be one of", FROSTBITE.replace("\"on\":", "\"when\": [\"day\", \"noon\"], \"on\":"));
@@ -305,10 +305,13 @@ class TraitDefinitionTest {
 		assertProblem("effects[0].cooldown is not a known field", """
 				{ "name": "Fast", "description": "x", "fits": ["pickaxe"],
 				  "effects": [{ "type": "stat_boost", "share": 1, "cooldown": 5 }] }""");
+		assertProblem("tooltip: {nothing}", """
+				{ "name": "Tally", "description": "x", "fits": ["sword"],
+				  "effects": [{ "type": "count", "on": "hit", "counter": "x", "tooltip": "a", "tooltip_zero": "{nothing}" }] }""");
 		// Both keep "points" on the gear.
 		assertProblem("cannot share", """
 				{ "name": "Both", "description": "x", "fits": ["sword"],
-				  "effects": [{ "type": "combo", "share": 1 }, { "type": "heal", "amount": 1, "on": "hit", "charge": 5 }] }""");
+				  "effects": [{ "type": "give", "what": "experience", "amount": 1, "on": "hit", "keep_amount": true }, { "type": "give", "what": "experience", "amount": 1, "on": "hit", "keep_amount": true }] }""");
 	}
 
 	private static void assertProblem(String mention, String json) {
@@ -404,7 +407,7 @@ class TraitDefinitionTest {
 	@Test
 	void traitsThatUseRightClicksExcludeEachOther() {
 		String heal = """
-				{ "name": "Heal", "description": "x", "fits": ["sword"], "effects": [{ "type": "heal", "amount": 1, "on": "%s" }] }""";
+				{ "name": "Heal", "description": "x", "fits": ["sword"], "effects": [{ "type": "give", "what": "health", "amount": 1, "on": "%s" }] }""";
 		TraitDeclaration fireball = ModifierRegistry.builtIn().get("flame_thrower");
 		assertTrue(read(heal.formatted("use_on_block")).excludes(fireball));
 		assertFalse(read(heal.formatted("hit")).excludes(fireball));

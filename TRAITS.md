@@ -162,7 +162,7 @@ These four take only the forms of the section above, not another `from`.
 | `random` | A new number from 0 to 1 each time. |
 | `target_crowd` | How many more of the target's kind are within `radius` (8, at most 64) of it. |
 | `nearby_monsters`, `nearby_players`, `nearby_entities` | How many are within `radius` (8, at most 64) of the holder, who does not count. |
-| `counter` | One of the trait's [counters](#counters), named by `counter`. |
+| `counter` | One of the trait's [counters](#counters), named by `counter`. One that counts `per_type` needs `per_type` here too, and gives the number for the target's kind. |
 | `damage` | With `hit`, `critical_hit`, `hurt` and `shield_block`: the damage dealt, about to be taken, or blocked. |
 | `amount` | How much of the event there was: the damage, the blocks fallen with `land`, the items of a `pickup`, `trade` or `fish`, the experience of an orb, the new level with `level_up`, the share of health left with `low_health`, or the number given to a `custom` event. Otherwise 0. |
 | `gear_level` | The level of the gear itself. |
@@ -241,8 +241,8 @@ This one strikes everyone near the wearer with lightning when they are hurt at n
 | `equip` | The holder takes the gear in hand or puts it on. Not on joining the world. |
 | `critical_hit` | A melee hit was a critical one. Comes after `hit`. |
 | `low_health` | The holder's health drops below `health_below` (0.3 ↑, a share from 0 to 1). Once each time it drops past the line. |
-| `death` | The holder is about to die, after any totem. If the effects leave them with health, for example with `heal`, they live. `/kill` and the void still kill. |
-| `item_break` | The gear is about to break. If the effects repair it, for example with `self_repair`, it does not. Players only. |
+| `death` | The holder is about to die, after any totem. If the effects leave them with health, for example with `give`, they live. `/kill` and the void still kill. |
+| `item_break` | The gear is about to break. If the effects repair it, for example with `give`, it does not. Players only. |
 | `level_up` | The gear gains a level. |
 | `pickup` | The holder picks up an item. |
 | `pickup_experience` | The holder picks up an experience orb. |
@@ -261,7 +261,8 @@ This one strikes everyone near the wearer with lightning when they are hurt at n
 
 ```json
 {
-  "type": "heal",
+  "type": "give",
+  "what": "health",
   "on": "custom",
   "custom_event": "mypack:blessing",
   "amount": { "from": "amount" }
@@ -277,6 +278,7 @@ This one strikes everyone near the wearer with lightning when they are hurt at n
 | `nearby_type` | Entity ids or `#tags`: only nearby entities of these kinds. |
 | `cost` ↑ | Durability the gear pays each time the effect does something. Default 0. |
 | `charge` ↑ | Whole seconds the gear needs to charge up before the effect can happen again. Unlike a `cooldown`, it is saved on this one piece of gear, which shows how full it is, unless the number follows the game. One effect of a trait can have it, and a group counts as one. |
+| `within` ↑ | The effect only happens if its event did so in the last so many whole seconds too, which makes a combo. The gear remembers when, and shows whether it is ready. Not together with `charge`, and also for one effect of a trait. |
 
 ### Conditions
 
@@ -287,7 +289,7 @@ Every effect takes these, with a few exceptions: `unbreaking` takes only `when`,
 | `chance` ↑ | From 0 to 1. Default 1. |
 | `cooldown` ↑ | Seconds before the effect can happen again for the same player, on any of their gear. It starts when the effect does something, and a restart or `/reload` clears it. |
 | `interval` ↑ | With `hold`: seconds between runs. |
-| `every` ↑ | Only every so many times that all the other conditions hold: `10` is every 10th hit. Counted on the gear. Not with `hold`. |
+| `every` ↑ | Only every so many times that all the other conditions hold: `10` is every 10th hit. Counted on the gear. Not with `hold`. `every_tooltip` adds a line to the gear, where `{count}` is how many times it has been, and `{percent}` how far along that is. |
 | `when` | A state, a [question](#asking-more-with-when), or a list that must all hold. The states are `always`, `crouching`, `standing` (not crouching), `sprinting`, `airborne`, `full_health`, `owner` (the first to get the gear), `on_fire`, `in_water`, `underwater`, `in_rain`, `day`, `night`, `clear`, `raining`, `thundering` and [`first_of_set`](#sets-of-gear). |
 | `target_type` | With an event that has a `target`: only when the other entity is one of these ids or `#tags`. |
 | `block_type` | Only for these block ids or `#tags`: the block broken or clicked, and for other events the one the holder stands on. |
@@ -315,6 +317,7 @@ Wherever `when` takes a state, it also takes an object with one of these:
 | `{ "all_of": [ … ] }` | All of the list hold. |
 | `{ "chance": 0.5 }` | A roll succeeds. |
 | `{ "has_trait": "veiny" }` | The same piece of gear also has that trait. |
+| `{ "most_counted": "kills" }` | With an event that has a `target`: it is of the kind that a [counter](#counters) with `per_type` is highest for. |
 | `{ "biome": "#minecraft:is_ocean" }` | The holder is in one of these biome ids or `#tags`. |
 | `{ "dimension": "minecraft:the_nether" }` | The holder is in one of these dimensions. |
 | `{ "item_type": "minecraft:cod" }` | With `eat`, `pickup`, `fish` and `trade`: the item is one of these ids or `#tags`. Of several caught at once, the first. |
@@ -372,48 +375,56 @@ These work with any `on`, except where it says so. One with a usual event needs 
 | `apply_effect` | Gives a potion effect. | `effect`, `seconds` ↑, `amplifier` ↑ (0), `ambient` (false), `particles` (false), `only_if_absent` (false) | |
 | `remove_effect` | Takes a potion effect away. | `effect` | |
 | `extend_effects` | Makes potion effects last longer: with `hold` they run down slower, and any other event lengthens them at once, but not past `max`. | `multiplier` ↑, `kind` (`beneficial`, `harmful` or `neutral`), `max` ↑ (600 seconds) | `hold` |
-| `ignite` | Sets on fire. | `seconds` ↑ | |
-| `heal` | Restores health. | `share` ↑ of the weapon's damage, `amount` ↑, or both | |
+| `give` | [Gives or takes](#giving-and-taking) health, food, experience, fire or durability. | `what`, `amount` ↑, `share` ↑ of the weapon's damage, `keep_amount` (false: gear keeps the amount it was made with) | |
 | `launch` | Throws in a [direction](#directions). | `direction` (`away`), `strength` ↑, `lift` ↑ (0.3 for `away`, else 0) | |
-| `drain_food` | Uses up hunger. | `points` ↑ (1) | |
 | `teleport` | Teleports in a [direction](#directions), to ground with room to stand. | `direction` (`look`), `distance` ↑, `into_blocks` (false), `cost` ↑ (10) | `use` |
 | `particles` | Shows particles. | `particle`, such as `{ "type": "minecraft:crit" }` | |
 | `play_sound` | Plays a sound. | `sound`, `volume` ↑ (1), `pitch` ↑ (1) | |
 | `summon` | Spawns any entity, or throws it in a [direction](#directions). A `minecraft:lightning_bolt` strikes the target, and nobody else. | `entity`, `direction`, `strength` ↑ (1), `power` ↑ of a `minecraft:fireball` (1, at most 64), `keep_cost` (false: gear keeps the cost it was made with) | |
+| `message` | Says something to a player. | `text` (a string, a [text component](https://minecraft.wiki/w/Text_component_format), or a list to pick one of), `whisper` (false) | |
 | `run_function` | Runs an `.mcfunction`, as and at the target. | `function` | |
 | `explode` | Explodes at the block, or at the target. | `power` ↑ (4, at most 128) | `block_break` |
 | **Damage to anyone but the holder** | | | |
 | `bonus_damage` | Deals extra damage. With `hurt` or `shield_block` it is thorns damage. | `share` ↑ of the weapon's damage, `amount` ↑, or both | |
 | `execute` | Kills the target. Say below what health with [`when`](#asking-more-with-when). | | `hit` |
-| `combo` | Bonus damage when it happens in quick succession. | `share` ↑, `seconds` ↑ (2) | `hit` |
-| `most_killed_bonus` | Bonus damage to the kind of mob the weapon has killed most. A kill only counts when the conditions hold. `on` has to include `kill`. | `share` ↑ | `hit`, `kill` |
 | **Blocks** | | | |
 | `break_blocks` | Breaks more blocks in a [shape](#shapes-of-blocks). | `shape`, its size, `blocks`, `except`, `max` ↑ (64), `keep_size` (false: gear keeps the size it was made with) | `block_break` |
 | `change_blocks` | Turns blocks [into another](#changing-blocks). | `into`, and which blocks in a [shape](#shapes-of-blocks) (any but air) | |
-| `light_fire` | Lights a fire. | `block` (the fire that burns there), `cost` ↑ (2) | `use_on_block`, crouching |
-| `place_block` | Places a block. | `block`, `wall_block`, `cost` ↑ (1) | `use_on_block`, crouching |
+| `place_block` | Places a block. A `minecraft:fire` or `minecraft:soul_fire` is lit, and lights campfires and candles too. | `block`, `wall_block`, `cost` ↑ (1) | `use_on_block`, crouching |
 | `bone_meal` | Grows one plant out of a [shape](#shapes-of-blocks). With `hold` it needs an `interval` of at least 0.5 seconds. | `radius` ↑ (5), `blocks` (`#randomloot:naturalist_targets`) | `hold` |
 | `highlight_blocks` | Makes blocks in a [shape](#shapes-of-blocks) glow through walls. | `blocks`, `radius` ↑ (10), `seconds` ↑ (5) | `hold` |
-| **Items and experience** | | | |
-| `pull_drops` | Brings the drops to the player. | `items` (any) | `block_break` |
-| `find_loot` | Drops loot from a table. | `loot_table`, `blocks` (any) | `block_break` |
-| `pull_items` | Pulls in nearby items. | `radius` ↑, `speed` ↑ (0.15) | `hold` |
-| `block_experience` | Gives a player experience every few times it happens. Not with `hold`. | `blocks` ↑ (10), `experience` ↑ (3) | `block_break` |
+| **Items** | | | |
+| `drop` | Drops something at the block, or at the target. | `item` and `count` ↑ (1), or `loot_table` | |
+| `pull_items` | Pulls items to the holder, from around the block, or the target. Those of a broken block or a kill get a moment to drop. | `radius` ↑, `items` (any), `speed` ↑ (0.15), or `instant` (false) | `hold` |
 | **The holder and their gear** | | | |
-| `self_repair` | Repairs the gear. | `points` ↑ (1), `whispers` (false), `whisper_chance` ↑ (0.2) | `hold` |
-| `damage_item` | Costs the gear durability. Always happens to the `holder`. | `points` ↑ (1) | |
-| `count` | Changes a [counter](#counters). Always happens to the `holder`. | `counter`, `add` ↑ (1) or `set` ↑, `max` ↑, `expires_after` ↑ (never), `tooltip` | |
+| `count` | Changes a [counter](#counters). Always happens to the `holder`. | `counter`, `add` ↑ (1) or `set` ↑, `max` ↑, `expires_after` ↑ (never), `per_type` (false), `tooltip`, `tooltip_zero` | |
 | **Several at once** | | | |
 | `run_all` | Does all of the [effects inside it](#groups). Has no `target`. | `effects` | |
 | `pick_one` | Does one of the [effects inside it](#groups). Has no `target`. | `effects` | |
 
 - **Crouching:** the ones marked so have `when` set to `crouching` on their usual event. Set `when` to change that. On any other event they start out without it.
-- **Which block:** the one broken or clicked. For another event, or another target, it is the one that they stand on, and `place_block` and `light_fire` then put theirs on top.
-- **To the holder:** `block_experience`, `teleport`, `break_blocks`, `bone_meal`, `highlight_blocks`, `pull_items`, `extend_effects` and `self_repair` happen to the holder unless you set a `target`, on every event. The holder is still the one who breaks and places blocks.
+- **Which block:** the one broken or clicked. For another event, or another target, it is the one that they stand on, and `place_block` then puts its own on top.
+- **To the holder:** `teleport`, `break_blocks`, `bone_meal`, `highlight_blocks` and `extend_effects` happen to the holder unless you set a `target`, on every event. The holder is still the one who breaks and places blocks.
 - **Weapon damage:** a `share` is of the gear's own damage, or for armor, of whatever the holder has in hand.
 
 - **Limits:** a distance or radius is at most 64 blocks, and the radius of `break_blocks`, `change_blocks`, `bone_meal` and `highlight_blocks` at most 16. One run changes at most 4,096 blocks. A trait that asks for more is refused.
 - **Protection:** these effects never break, place or change blocks where the player may not, such as in spawn protection or outside the world border, and do nothing for a mob that has the gear. Mining effects do break blocks with contents, such as chests, and the contents drop as usual. Explosions, fireballs and functions follow their own rules.
+
+#### Giving and taking
+
+`give` changes the `what` of whomever it happens to:
+
+| `what` | `amount` |
+|---|---|
+| `health` | Half hearts to heal. Or a `share` of the weapon's damage, or both. To hurt somebody, use `bonus_damage`. |
+| `food` | Points of food, from 0 to 20 in all. Less than 0 takes some away. Players only. |
+| `experience` | Points of experience, which can also be less than 0. Players only. |
+| `fire` | Seconds to burn. 0 puts the fire out. |
+| `durability` | Points to repair the gear by. Less than 0 wears it down. The `target` has to be `holder`. |
+
+A description can show how much faster a trait with a negative `durability` wears the gear as `{rate:.1}`: 1.5 for a chance of half to lose one more point.
+
+A `message` with `whisper` is gray, and a player gets no more of them a minute than the server's config allows Living.
 
 #### Directions
 
@@ -460,7 +471,7 @@ It never touches a block with contents such as a chest, one that cannot be broke
 
 #### Counters
 
-A counter is a whole number that a trait remembers on the gear. `count` changes it, and the trait's other effects read it with `"from": "counter"`. It never goes below 0 or above `max`. With `expires_after`, it goes back to 0 that many seconds after the last count. `tooltip` adds a line to the gear, where `{count}` is the number.
+A counter is a whole number that a trait remembers on the gear. `count` changes it, and the trait's other effects read it with `"from": "counter"`. It never goes below 0 or above `max`. With `expires_after`, it goes back to 0 that many seconds after the last count. `tooltip` adds a line to the gear, where `{count}` is the number and [placeholders](#placeholders) work too. `tooltip_zero` replaces it at 0.
 
 This trait builds up a charge by sneaking, up to 5, and spends it on the next hit:
 
@@ -473,7 +484,17 @@ This trait builds up a charge by sneaking, up to 5, and spends it on the next hi
 ]
 ```
 
-Effects run in the order they are listed, so the hit deals its damage before the charge is reset. With `hold`, `count` and `combo` need an `interval` of at least 0.5 seconds. Each count interrupts the block the player is mining, so add a condition such as `crouching`.
+Effects run in the order they are listed, so the hit deals its damage before the charge is reset. With `hold`, `count` and anything with `within` need an `interval` of at least 0.5 seconds. Each count interrupts the block the player is mining, so add a condition such as `crouching`.
+
+With `per_type`, it counts each kind of entity apart. `{most}` in the tooltip is then the kind with the highest number, which is also what `{count}` shows. This is Nemesis, with more damage to what the weapon has killed most:
+
+```json
+"effects": [
+  { "type": "bonus_damage", "on": "hit", "share": 0.05, "when": { "most_counted": "kills" } },
+  { "type": "count", "on": "kill", "counter": "kills", "per_type": true,
+    "tooltip": "{most} +{share:percent}%", "tooltip_zero": "No nemesis yet" }
+]
+```
 
 #### Groups
 
@@ -485,9 +506,9 @@ Effects run in the order they are listed, so the hit deals its damage before the
   "on": "hit",
   "chance": 0.2,
   "effects": [
-    { "type": "ignite", "seconds": 4, "weight": 3 },
+    { "type": "give", "what": "fire", "amount": 4, "weight": 3 },
     { "type": "summon", "entity": "minecraft:lightning_bolt" },
-    { "type": "heal", "target": "holder", "amount": 2 }
+    { "type": "give", "what": "health", "target": "holder", "amount": 2 }
   ]
 }
 ```
@@ -522,15 +543,13 @@ These change the damage or the drops themselves. They need an `on`, take the [co
 | Type | `on` | What it does | Its fields |
 |---|---|---|---|
 | `change_damage` | `hit`, `hurt` | Changes the damage of the hit: less the share `reduce`, times `multiply`, plus `add`, and then no more than `max`. | `reduce` ↑ (0), `multiply` ↑ (1), `add` ↑ (0), `max` ↑, `sound`, and with only `hurt`, `damage_type` (a `#tag`) |
-| `multiply_drops` | `block_break`, `kill` | Drops more, less, or with 0 nothing. A part is a chance: `1.5` of one item is one or two. | `times` ↑, `items`, `except` |
-| `replace_drops` | `block_break`, `kill` | Drops another item in place of each one: `with`, or with `"smelted": true` what it smelts into. | `with` or `smelted`, `items`, `except` |
-| `add_drops` | `block_break`, `kill` | Drops something more. | `item` and `count` ↑ (1), or `loot_table` |
+| `change_drops` | `block_break`, `kill` | Changes each item that drops: into another one, or what it `smelted` into, and how many. | `with` or `smelted`, `times` ↑ (1: `1.5` of one item is one or two, 0 is nothing), `items`, `except` |
 
 `items` and `except` take an item id or `#tag`, or a list of them. This one gives a chance of double drops from ores, which grows with the level:
 
 ```json
 {
-  "type": "multiply_drops",
+  "type": "change_drops",
   "on": "block_break",
   "block_type": "#c:ores",
   "chance": { "base": 0.1, "per_level": 0.1 },
@@ -540,7 +559,7 @@ These change the damage or the drops themselves. They need an `on`, take the [co
 ```
 
 - **Damage** is what is left after armor and enchantments. With `hit` it only covers melee hits with the gear, each mob of a sweep on its own, and not the bonus damage of other effects. With `hurt`, `/kill` and the void always get through.
-- **Order:** drops go through the effects one after another, so an item that one adds is changed by the next.
+- **Order:** drops go through the effects one after another. What a `drop` adds is not one of them.
 - **Placed blocks count too.** Multiplying a block that drops itself lets players copy it, which is why the example leaves out the ore that Silk Touch drops.
 - **Left alone:** items with data of their own, such as a full shulker box or an enchanted bow, and whatever a mob or player wore or carried.
 - **Limit:** one effect makes at most 64 stacks of one drop. All of the gear's effects together make at most 64 for each stack the block or mob dropped, plus 64 more, and one that would go over that changes nothing.

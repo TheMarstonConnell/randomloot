@@ -18,7 +18,7 @@ A trait is a list of effects. Each effect answers four questions:
 
 | Question | Field | Example |
 |---|---|---|
-| **What** happens? | `type` | `"type": "ignite"` |
+| **What** happens? | `type` | `"type": "give", "what": "fire"` |
 | **When** does it happen? | `on` | `"on": "hit"` |
 | **Who** does it happen to? | `target` | `"target": "nearby_monsters"` |
 | **Only if** what? | `chance`, `when` and others | `"chance": 0.5, "when": "night"` |
@@ -26,7 +26,7 @@ A trait is a list of effects. Each effect answers four questions:
 Together: half the time, a hit at night sets every monster near you on fire.
 
 ```json
-{ "type": "ignite", "on": "hit", "target": "nearby_monsters", "radius": 5, "chance": 0.5, "when": "night", "seconds": 4 }
+{ "type": "give", "what": "fire", "amount": 4, "on": "hit", "target": "nearby_monsters", "radius": 5, "chance": 0.5, "when": "night" }
 ```
 
 An effect goes inside the `effects` list of a trait, like the ones below.
@@ -61,7 +61,7 @@ With levels, a chance and a condition. It only works at night, and the chance do
   "fits": ["#weapons"],
   "levels": { "max": 3 },
   "effects": [
-    { "type": "heal", "on": "hit", "target": "holder", "amount": 2, "when": "night",
+    { "type": "give", "what": "health", "on": "hit", "target": "holder", "amount": 2, "when": "night",
       "chance": { "base": 0.1, "per_level": 1, "operation": "add_multiplied_total" } }
   ]
 }
@@ -121,8 +121,8 @@ Use these for `on`. A list, such as `["hit", "kill"]`, means any of them.
 | `shield_block` | Your shield stops damage. |
 | `critical_hit` | You land a critical hit. |
 | `low_health` | Your health drops below 30%. Set another line with `health_below`. |
-| `death` | You are about to die. If you `heal` the `holder` now, you live. |
-| `item_break` | The gear is about to break. If you `self_repair` it now, it does not. |
+| `death` | You are about to die. If you `give` the `holder` `health` now, you live. |
+| `item_break` | The gear is about to break. If you `give` it `durability` now, it does not. |
 | `level_up` | The gear gains a level. |
 | `pickup` | You pick up an item. |
 | `pickup_experience` | You pick up an experience orb. |
@@ -137,7 +137,7 @@ Use these for `on`. A list, such as `["hit", "kill"]`, means any of them.
 `custom` lets anything that can run a command set off a trait: a function, a command block, an advancement or a quest. This one answers `/randomloot trigger @a mypack:blessing`:
 
 ```json
-{ "type": "heal", "on": "custom", "custom_event": "mypack:blessing", "amount": 10 }
+{ "type": "give", "what": "health", "on": "custom", "custom_event": "mypack:blessing", "amount": 10 }
 ```
 
 ## Who: targets
@@ -152,7 +152,7 @@ Use these for `target`. Left out, it is whoever you hit or killed, and otherwise
 | `nearby_players` | Every other player near you. |
 | `nearby_entities` | Every other living thing near you. |
 
-Some effects are choosy. `bonus_damage` and `execute` never happen to you, so on an event such as `jump` give them a nearby target. `combo` and `most_killed_bonus` are the same. `count` and `damage_item` are always about you and your gear.
+Some effects are choosy. `bonus_damage` and `execute` never happen to you, so on an event such as `jump` give them a nearby target. `count`, and `give` with `durability`, are always about you and your gear, so on a hit set `target` to `holder`.
 
 ## Only if: conditions
 
@@ -163,6 +163,7 @@ Add any of these to an effect. All of them have to hold. `unbreaking` takes only
 | `chance` | Happens only some of the time. | `"chance": 0.25` is 25% |
 | `cooldown` | Waits this many seconds before it can happen again. | `"cooldown": 10` |
 | `charge` | Charges up for this many seconds first, and again after each time. The gear shows how full it is. | `"charge": 10` |
+| `within` | Only if the same event also happened in the last so many seconds. Use it for combos. | `"within": 2` |
 | `interval` | With `hold`: happens once in this many seconds. | `"interval": 5` |
 | `every` | Happens every so many times. | `"every": 10` is every 10th hit |
 | `target_type` | Only for these mobs. | `"target_type": "minecraft:zombie"` |
@@ -199,6 +200,7 @@ Add any of these to an effect. All of them have to hold. `unbreaking` takes only
 | `{ "any_of": ["crouching", "in_rain"] }` | At least one of the list holds. |
 | `{ "all_of": ["crouching", "in_rain"] }` | All of the list hold. |
 | `{ "has_trait": "veiny" }` | The same gear also has that trait. |
+| `{ "most_counted": "x" }` | The target is of the kind that a `count` with `per_type` has counted most. |
 | `{ "chance": 0.5 }` | A roll succeeds. |
 | `{ "target": "full_health" }` | The target is in that state, any of the ones above but `owner` and `first_of_set`. For a hit, `full_health` is from before it landed. |
 | `{ "holder": "full_health" }` | You are in that state. The same as writing just the state. |
@@ -272,12 +274,12 @@ These are the numbers `from` can follow. The `target_` ones and `damage` need an
 
 Almost every effect works on any event: add an `on`. An example without one does its usual thing. The ones that say "while you crouch" only need that on their usual event, until you add a `when`. Most effects also take a `cost`: the durability the gear pays each time.
 
-Only a few are tied to something: `change_damage` to `hit` and `hurt`, the three `_drops` effects that say so to `block_break` and `kill`, and `attribute`, `stat_boost` and `unbreaking` to the gear being in use.
+Only a few are tied to something: `change_damage` to `hit` and `hurt`, `change_drops` to `block_break` and `kill`, and `attribute`, `stat_boost` and `unbreaking` to the gear being in use.
 
 "See it in" links to traits of the mod that use the block. Their files are good ones to copy from.
 
 - [Damage](#damage)
-- [Health, food and potion effects](#health-food-and-potion-effects)
+- [Giving, taking and potion effects](#giving-taking-and-potion-effects)
 - [Doing things to a target](#doing-things-to-a-target)
 - [Breaking blocks](#breaking-blocks)
 - [Drops and experience](#drops-and-experience)
@@ -289,7 +291,7 @@ Only a few are tied to something: `change_damage` to `hit` and `hurt`, the three
 
 ### Damage
 
-**`bonus_damage`**: Deals extra damage: a share of the weapon's damage, a fixed amount, or both. This one grows as the gear wears down. See it in [Bezerk](common/src/main/resources/data/randomloot/randomloot/trait/bezerk.json), [Critical](common/src/main/resources/data/randomloot/randomloot/trait/critical.json), [Crowd Pleaser](common/src/main/resources/data/randomloot/randomloot/trait/crowd_pleaser.json), [Early Bird](common/src/main/resources/data/randomloot/randomloot/trait/early_bird.json), [Feasting](common/src/main/resources/data/randomloot/randomloot/trait/feasting.json), [Fierce](common/src/main/resources/data/randomloot/randomloot/trait/fierce.json), [Fragile](common/src/main/resources/data/randomloot/randomloot/trait/fragile.json), [Munchies](common/src/main/resources/data/randomloot/randomloot/trait/munchies.json), [Overgrown](common/src/main/resources/data/randomloot/randomloot/trait/overgrown.json), [Soulbound](common/src/main/resources/data/randomloot/randomloot/trait/soulbound.json), [Thorny](common/src/main/resources/data/randomloot/randomloot/trait/thorny.json).
+**`bonus_damage`**: Deals extra damage: a share of the weapon's damage, a fixed amount, or both. This one grows as the gear wears down. See it in [Bezerk](common/src/main/resources/data/randomloot/randomloot/trait/bezerk.json), [Dexterous](common/src/main/resources/data/randomloot/randomloot/trait/combo.json), [Critical](common/src/main/resources/data/randomloot/randomloot/trait/critical.json), [Crowd Pleaser](common/src/main/resources/data/randomloot/randomloot/trait/crowd_pleaser.json), [Early Bird](common/src/main/resources/data/randomloot/randomloot/trait/early_bird.json), [Feasting](common/src/main/resources/data/randomloot/randomloot/trait/feasting.json), [Fierce](common/src/main/resources/data/randomloot/randomloot/trait/fierce.json), [Fragile](common/src/main/resources/data/randomloot/randomloot/trait/fragile.json), [Munchies](common/src/main/resources/data/randomloot/randomloot/trait/munchies.json), [Nemesis](common/src/main/resources/data/randomloot/randomloot/trait/nemesis.json), [Overgrown](common/src/main/resources/data/randomloot/randomloot/trait/overgrown.json), [Soulbound](common/src/main/resources/data/randomloot/randomloot/trait/soulbound.json), [Thorny](common/src/main/resources/data/randomloot/randomloot/trait/thorny.json).
 
 ```json
 { "type": "bonus_damage", "on": "hit", "share": { "from": "durability_used", "times": 0.5 } }
@@ -301,30 +303,18 @@ Only a few are tied to something: `change_damage` to `hit` and `hurt`, the three
 { "type": "change_damage", "on": "hurt", "reduce": 0.5, "chance": 0.2 }
 ```
 
-**`combo`**: More damage for attacks in quick succession. See it in [Dexterous](common/src/main/resources/data/randomloot/randomloot/trait/combo.json).
-
-```json
-{ "type": "combo", "share": 0.1, "seconds": 2 }
-```
-
-**`most_killed_bonus`**: More damage to the kind of mob the weapon has killed most. See it in [Nemesis](common/src/main/resources/data/randomloot/randomloot/trait/nemesis.json).
-
-```json
-{ "type": "most_killed_bonus", "share": 0.2 }
-```
-
 **`execute`**: Kills the target. Say below what health with `when`. See it in [Executioner](common/src/main/resources/data/randomloot/randomloot/trait/executioner.json).
 
 ```json
 { "type": "execute", "on": "hit", "when": { "from": "target_health_share", "at_most": 0.1 } }
 ```
 
-### Health, food and potion effects
+### Giving, taking and potion effects
 
-**`heal`**: Restores health. See it in [Necrotic](common/src/main/resources/data/randomloot/randomloot/trait/necrotic.json).
+**`give`**: Gives `health`, `food`, `experience`, `fire` (seconds to burn) or `durability`. A negative `amount` takes food, experience or durability away. See it in [Flaming](common/src/main/resources/data/randomloot/randomloot/trait/flaming.json), [Fragile](common/src/main/resources/data/randomloot/randomloot/trait/fragile.json), [Learning](common/src/main/resources/data/randomloot/randomloot/trait/learning.json), [Living](common/src/main/resources/data/randomloot/randomloot/trait/living.json), [Munchies](common/src/main/resources/data/randomloot/randomloot/trait/munchies.json), [Necrotic](common/src/main/resources/data/randomloot/randomloot/trait/necrotic.json), [Scorched](common/src/main/resources/data/randomloot/randomloot/trait/scorched.json).
 
 ```json
-{ "type": "heal", "on": "kill", "target": "holder", "amount": 2 }
+{ "type": "give", "what": "health", "on": "kill", "target": "holder", "amount": 2 }
 ```
 
 **`apply_effect`**: Gives any potion effect. See it in [Appley](common/src/main/resources/data/randomloot/randomloot/trait/absorption.json), [Adrenaline](common/src/main/resources/data/randomloot/randomloot/trait/adrenaline.json), [Aquatic](common/src/main/resources/data/randomloot/randomloot/trait/aquatic.json), [Blinding](common/src/main/resources/data/randomloot/randomloot/trait/blinding.json), [Clunky](common/src/main/resources/data/randomloot/randomloot/trait/clunky.json), [Feasting](common/src/main/resources/data/randomloot/randomloot/trait/feasting.json), [Filling](common/src/main/resources/data/randomloot/randomloot/trait/filling.json), [Heat Resistant](common/src/main/resources/data/randomloot/randomloot/trait/fire_resistance.json), [Frozen](common/src/main/resources/data/randomloot/randomloot/trait/frozen.json), [Hasty](common/src/main/resources/data/randomloot/randomloot/trait/hasty.json), [Hunter](common/src/main/resources/data/randomloot/randomloot/trait/hunter.json), [Overgrown](common/src/main/resources/data/randomloot/randomloot/trait/overgrown.json), [Poisonous](common/src/main/resources/data/randomloot/randomloot/trait/poison.json), [Rainy](common/src/main/resources/data/randomloot/randomloot/trait/rainy.json), [Healing](common/src/main/resources/data/randomloot/randomloot/trait/regeneration.json), [Resistant](common/src/main/resources/data/randomloot/randomloot/trait/resistance.json), [Scorched](common/src/main/resources/data/randomloot/randomloot/trait/scorched.json), [Stench](common/src/main/resources/data/randomloot/randomloot/trait/stench.json), [Withering](common/src/main/resources/data/randomloot/randomloot/trait/wither.json).
@@ -345,19 +335,7 @@ Only a few are tied to something: `change_damage` to `hit` and `hurt`, the three
 { "type": "extend_effects", "multiplier": 1.5 }
 ```
 
-**`drain_food`**: Uses up hunger. See it in [Munchies](common/src/main/resources/data/randomloot/randomloot/trait/munchies.json).
-
-```json
-{ "type": "drain_food", "on": "use", "points": 2 }
-```
-
 ### Doing things to a target
-
-**`ignite`**: Sets on fire. See it in [Flaming](common/src/main/resources/data/randomloot/randomloot/trait/flaming.json), [Scorched](common/src/main/resources/data/randomloot/randomloot/trait/scorched.json).
-
-```json
-{ "type": "ignite", "on": "hit", "seconds": 4 }
-```
 
 **`explode`**: Makes an explosion. See it in [Explosive](common/src/main/resources/data/randomloot/randomloot/trait/explode.json).
 
@@ -381,46 +359,22 @@ Only a few are tied to something: `change_damage` to `hit` and `hurt`, the three
 
 ### Drops and experience
 
-**`multiply_drops`**: Drops more, less or nothing. Works with `block_break` and `kill`. Careful: blocks that players placed count too.
+**`change_drops`**: Changes what a block or mob drops: `times` for more, less or nothing, `with` for another item, or `smelted`. Works with `block_break` and `kill`. Careful: blocks that players placed count too. See it in [Melting](common/src/main/resources/data/randomloot/randomloot/trait/melting.json).
 
 ```json
-{ "type": "multiply_drops", "on": "kill", "times": 2 }
+{ "type": "change_drops", "on": "kill", "items": "minecraft:rotten_flesh", "with": "minecraft:leather", "times": 2 }
 ```
 
-**`replace_drops`**: Drops another item instead, or with `"smelted": true` what it smelts into. Works with `block_break` and `kill`. See it in [Melting](common/src/main/resources/data/randomloot/randomloot/trait/melting.json).
+**`drop`**: Drops something extra: an `item`, or loot from any `loot_table`. See it in [Prospector](common/src/main/resources/data/randomloot/randomloot/trait/prospector.json).
 
 ```json
-{ "type": "replace_drops", "on": "kill", "items": "minecraft:rotten_flesh", "with": "minecraft:leather" }
+{ "type": "drop", "on": "kill", "chance": 0.05, "item": "minecraft:emerald" }
 ```
 
-**`add_drops`**: Drops something extra. Works with `block_break` and `kill`.
+**`pull_items`**: Pulls items to you from around you, or from around what you broke or killed. `instant` brings them at once. See it in [Magnetic](common/src/main/resources/data/randomloot/randomloot/trait/attracting.json), [Magnetized](common/src/main/resources/data/randomloot/randomloot/trait/magnetized.json).
 
 ```json
-{ "type": "add_drops", "on": "kill", "chance": 0.05, "item": "minecraft:emerald" }
-```
-
-**`pull_drops`**: Brings what drops to you, or only some `items`. See it in [Magnetic](common/src/main/resources/data/randomloot/randomloot/trait/attracting.json).
-
-```json
-{ "type": "pull_drops" }
-```
-
-**`find_loot`**: Drops loot from any loot table. See it in [Prospector](common/src/main/resources/data/randomloot/randomloot/trait/prospector.json).
-
-```json
-{ "type": "find_loot", "on": "block_break", "chance": 0.01, "loot_table": "minecraft:chests/simple_dungeon" }
-```
-
-**`block_experience`**: Gives experience every few times it happens. Works with everything but `hold`. See it in [Learning](common/src/main/resources/data/randomloot/randomloot/trait/learning.json).
-
-```json
-{ "type": "block_experience", "on": "block_break", "blocks": 10, "experience": 3 }
-```
-
-**`pull_items`**: Pulls in items lying nearby. `speed` is how hard. See it in [Magnetized](common/src/main/resources/data/randomloot/randomloot/trait/magnetized.json).
-
-```json
-{ "type": "pull_items", "on": "hold", "radius": 5, "speed": 0.15 }
+{ "type": "pull_items", "on": "block_break", "radius": 1, "instant": true }
 ```
 
 ### The world around you
@@ -431,16 +385,10 @@ Only a few are tied to something: `change_damage` to `hit` and `hurt`, the three
 { "type": "change_blocks", "on": "hold", "center": "below", "shape": "disc", "radius": 2, "blocks": "minecraft:lava", "into": "minecraft:obsidian" }
 ```
 
-**`place_block`**: Places a block where you right-click, while you crouch. See it in [Forger's Grace](common/src/main/resources/data/randomloot/randomloot/trait/dirt_place.json), [Spelunking](common/src/main/resources/data/randomloot/randomloot/trait/torch_place.json).
+**`place_block`**: Places a block where you right-click, while you crouch. A `minecraft:fire` is lit, as with flint and steel. See it in [Forger's Grace](common/src/main/resources/data/randomloot/randomloot/trait/dirt_place.json), [Fire Starter](common/src/main/resources/data/randomloot/randomloot/trait/fire_place.json), [Spelunking](common/src/main/resources/data/randomloot/randomloot/trait/torch_place.json).
 
 ```json
 { "type": "place_block", "block": "minecraft:torch", "wall_block": "minecraft:wall_torch" }
-```
-
-**`light_fire`**: Lights a fire where you right-click, while you crouch. `block` picks another fire. See it in [Fire Starter](common/src/main/resources/data/randomloot/randomloot/trait/fire_place.json).
-
-```json
-{ "type": "light_fire", "cost": 2, "block": "minecraft:soul_fire" }
 ```
 
 **`bone_meal`**: Grows a nearby plant. See it in [Naturalist](common/src/main/resources/data/randomloot/randomloot/trait/naturalist.json).
@@ -489,27 +437,21 @@ Only a few are tied to something: `change_damage` to `hit` and `hurt`, the three
 { "type": "unbreaking", "chance": 0.3 }
 ```
 
-**`self_repair`**: Repairs the gear. See it in [Living](common/src/main/resources/data/randomloot/randomloot/trait/living.json).
-
-```json
-{ "type": "self_repair", "on": "hold", "interval": 60, "points": 1 }
-```
-
-**`damage_item`**: Costs the gear durability. See it in [Fragile](common/src/main/resources/data/randomloot/randomloot/trait/fragile.json).
-
-```json
-{ "type": "damage_item", "on": "hit", "points": 2 }
-```
-
 ### Looks and sounds
 
-**`particles`**: Shows particles. See it in [Critical](common/src/main/resources/data/randomloot/randomloot/trait/critical.json).
+**`particles`**: Shows particles. See it in [Dexterous](common/src/main/resources/data/randomloot/randomloot/trait/combo.json), [Critical](common/src/main/resources/data/randomloot/randomloot/trait/critical.json).
 
 ```json
 { "type": "particles", "on": "hit", "particle": { "type": "minecraft:crit" } }
 ```
 
-**`play_sound`**: Plays a sound.
+**`message`**: Says something to a player, or one of a list. As a `whisper`, it is small and does not come often. See it in [Living](common/src/main/resources/data/randomloot/randomloot/trait/living.json).
+
+```json
+{ "type": "message", "on": "level_up", "text": ["Nice!", "Stronger..."] }
+```
+
+**`play_sound`**: Plays a sound. See it in [Prospector](common/src/main/resources/data/randomloot/randomloot/trait/prospector.json).
 
 ```json
 { "type": "play_sound", "on": "kill", "sound": "minecraft:entity.player.levelup" }
@@ -517,19 +459,19 @@ Only a few are tied to something: `change_damage` to `hit` and `hurt`, the three
 
 ### Combining and going further
 
-**`run_all`**: Does several effects together, behind one roll of the chance.
+**`run_all`**: Does several effects together, behind one roll of the chance. See it in [Dexterous](common/src/main/resources/data/randomloot/randomloot/trait/combo.json), [Living](common/src/main/resources/data/randomloot/randomloot/trait/living.json), [Prospector](common/src/main/resources/data/randomloot/randomloot/trait/prospector.json).
 
 ```json
-{ "type": "run_all", "on": "hit", "chance": 0.2, "effects": [{ "type": "ignite", "seconds": 4 }, { "type": "launch", "strength": 1 }] }
+{ "type": "run_all", "on": "hit", "chance": 0.2, "effects": [{ "type": "give", "what": "fire", "amount": 4 }, { "type": "launch", "strength": 1 }] }
 ```
 
 **`pick_one`**: Does one of several effects at random. A higher `weight` makes one more likely.
 
 ```json
-{ "type": "pick_one", "on": "hit", "effects": [{ "type": "ignite", "seconds": 4, "weight": 3 }, { "type": "summon", "entity": "minecraft:lightning_bolt" }] }
+{ "type": "pick_one", "on": "hit", "effects": [{ "type": "give", "what": "fire", "amount": 4, "weight": 3 }, { "type": "summon", "entity": "minecraft:lightning_bolt" }] }
 ```
 
-**`count`**: Remembers a number on the gear, for other effects of the trait to use.
+**`count`**: Remembers a number on the gear, for other effects of the trait to use. With `per_type`, it counts each kind of mob apart. See it in [Nemesis](common/src/main/resources/data/randomloot/randomloot/trait/nemesis.json), [Prospector](common/src/main/resources/data/randomloot/randomloot/trait/prospector.json).
 
 ```json
 { "type": "count", "on": "kill", "counter": "kills", "max": 10, "tooltip": "Kills: {count}" }

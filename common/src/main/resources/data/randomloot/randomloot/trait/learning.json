@@ -1,7 +1,7 @@
 {
   "name": "Learning",
   "color": "green",
-  "description": "After breaking {blocks} blocks as allowed by this tool, gain {experience} experience points.",
+  "description": "After breaking {every} blocks as allowed by this tool, gain {amount} experience points.",
   "fits": [
     "#mining_tools"
   ],
@@ -10,9 +10,13 @@
   ],
   "effects": [
     {
-      "type": "block_experience",
-      "blocks": 10,
-      "experience": 3
+      "type": "give",
+      "what": "experience",
+      "on": "block_break",
+      "amount": 3,
+      "keep_amount": true,
+      "every": 10,
+      "every_tooltip": "{percent}% Learned"
     }
   ]
 }

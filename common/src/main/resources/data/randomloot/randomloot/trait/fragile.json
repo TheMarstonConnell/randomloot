@@ -20,12 +20,14 @@
       "share": 0.25
     },
     {
-      "type": "damage_item",
+      "type": "give",
+      "what": "durability",
       "on": [
         "hit",
         "block_break"
       ],
       "target": "holder",
+      "amount": -1,
       "chance": [
         1,
         0.6,

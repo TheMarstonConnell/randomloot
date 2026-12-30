@@ -95,9 +95,9 @@ final class Conditions {
 	/** Seconds after a run before the next for the same holder. */
 	private LevelValue cooldown = LevelValue.constant(0);
 	/** Only every so many times that all the rest holds. */
-	private LevelValue every = LevelValue.constant(1);
+	LevelValue every = LevelValue.constant(1);
 	/** The counter {@link #every} uses. A dot keeps it apart from the ones a definition names. */
-	private final String everyCounter;
+	final String everyCounter;
 
 	/** The game time each holder's cooldown ends. Server thread only. */
 	private final Map<UUID, Long> readyAt = new HashMap<>();

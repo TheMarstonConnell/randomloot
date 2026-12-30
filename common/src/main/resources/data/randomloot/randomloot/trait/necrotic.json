@@ -14,7 +14,8 @@
   ],
   "effects": [
     {
-      "type": "heal",
+      "type": "give",
+      "what": "health",
       "on": "hit",
       "target": "holder",
       "share": {

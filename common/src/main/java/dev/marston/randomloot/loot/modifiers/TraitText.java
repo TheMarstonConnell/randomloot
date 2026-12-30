@@ -39,7 +39,7 @@ final class TraitText {
 		return PLACEHOLDER.matcher(template).replaceAll(match -> {
 			Object value = find(match.group(1), match.group(2), effects);
 			if (value == null) {
-				throw new JsonParseException("description: " + match.group() + " is not a value of any of the trait's effects");
+				throw new JsonParseException("description or tooltip: " + match.group() + " is not a value of any of the trait's effects");
 			}
 			return Matcher.quoteReplacement(format(value, match.group(3)));
 		});

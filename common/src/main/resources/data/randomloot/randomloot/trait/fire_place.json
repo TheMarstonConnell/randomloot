@@ -10,7 +10,8 @@
   ],
   "effects": [
     {
-      "type": "light_fire",
+      "type": "place_block",
+      "block": "minecraft:fire",
       "cost": 2
     }
   ]

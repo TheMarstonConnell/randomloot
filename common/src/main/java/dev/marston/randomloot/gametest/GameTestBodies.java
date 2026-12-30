@@ -53,6 +53,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -2461,7 +2462,8 @@ public final class GameTestBodies {
 	public static void effectsShareATrait(GameTestHelper helper) {
 		withPack(helper, writePack("mix/randomloot/trait/mix.json", """
 				{ "name": "Mix", "description": "x", "fits": ["#weapons"],
-				  "effects": [{ "type": "combo", "share": 100, "seconds": 5 }, { "type": "most_killed_bonus", "share": 0 }] }
+				  "effects": [{ "type": "bonus_damage", "on": "hit", "share": 100, "within": 5 },
+				              { "type": "count", "on": "kill", "counter": "kills", "per_type": true }] }
 				""", "mix/randomloot/trait/twice.json", """
 				{ "name": "Twice", "description": "x", "fits": ["#weapons"],
 				  "effects": [{ "type": "bonus_damage", "on": "hit", "when": { "target": "full_health" }, "share": 0.5 },
@@ -2486,7 +2488,7 @@ public final class GameTestBodies {
 			TraitDispatch.hit(combo, golem, player);
 			helper.assertTrue(golem.isDeadOrDying(), "Combo should finish the golem");
 			CompoundTag saved = GearTags.read(combo, Modifier.MODTAG).getCompoundOrEmpty("mix:mix");
-			helper.assertTrue(saved.getCompoundOrEmpty("killCounts").getIntOr("minecraft:iron_golem", 0) == 1,
+			helper.assertTrue(saved.getCompoundOrEmpty("counters").getIntOr("kills/minecraft:iron_golem", 0) == 1,
 					"the kill should still be counted: " + saved);
 			helper.assertTrue(saved.getLongOr("charged", 0L) == helper.getLevel().getGameTime(),
 					"and Combo's timer saved: " + saved);
@@ -2522,7 +2524,7 @@ public final class GameTestBodies {
 	public static void effectsTakeAnyEvent(GameTestHelper helper) {
 		withPack(helper, writePack("any/randomloot/trait/mend.json", """
 				{ "name": "Mend", "description": "x", "fits": ["#weapons"],
-				  "effects": [{ "type": "self_repair", "on": "hit", "points": 10, "cooldown": 60 }] }
+				  "effects": [{ "type": "give", "what": "durability", "target": "holder", "on": "hit", "amount": 10, "cooldown": 60 }] }
 				""", "any/randomloot/trait/cull.json", """
 				{ "name": "Cull", "description": "x", "fits": ["#weapons"],
 				  "effects": [{ "type": "execute", "on": "hit", "target": "nearby_entities", "radius": 4,
@@ -2966,7 +2968,7 @@ public final class GameTestBodies {
 				                "when": { "from": "random", "above": 0.5, "below": 0.5 } }] }
 				""", "live/randomloot/trait/leech.json", """
 				{ "name": "Leech", "description": "x", "fits": ["#weapons"],
-				  "effects": [{ "type": "heal", "on": "hit", "target": "holder",
+				  "effects": [{ "type": "give", "what": "health", "on": "hit", "target": "holder",
 				                "amount": { "from": "damage", "times": 0.5 },
 				                "when": { "any_of": [{ "from": "health_share", "below": 0.5 },
 				                                     { "not": { "from": "hunger", "at_least": 1 } }] } }] }
@@ -3248,7 +3250,7 @@ public final class GameTestBodies {
 	public static void traitsCheatDeath(GameTestHelper helper) {
 		withPack(helper, writePack("do/randomloot/trait/phoenix.json", """
 				{ "name": "Phoenix", "description": "x", "fits": ["#any"],
-				  "effects": [{ "type": "heal", "on": "death", "amount": 6 }] }"""), () -> {
+				  "effects": [{ "type": "give", "what": "health", "on": "death", "amount": 6 }] }"""), () -> {
 			ServerPlayer player = mockVulnerablePlayer(helper);
 			player.setItemInHand(InteractionHand.MAIN_HAND, newTool(ToolType.SWORD, "do:phoenix"));
 			freshHit(helper, player, player.damageSources().generic(), 1000);
@@ -3264,8 +3266,8 @@ public final class GameTestBodies {
 	public static void traitsSaveBreakingGear(GameTestHelper helper) {
 		withPack(helper, writePack("do/randomloot/trait/last.json", """
 				{ "name": "Last Stand", "description": "x", "fits": ["#any"],
-				  "effects": [{ "type": "self_repair", "on": "item_break", "points": 20, "every": 1 },
-				              { "type": "damage_item", "on": "item_break", "points": 50 }] }"""), () -> {
+				  "effects": [{ "type": "give", "what": "durability", "target": "holder", "on": "item_break", "amount": 20, "every": 1 },
+				              { "type": "give", "what": "durability", "target": "holder", "on": "item_break", "amount": -50 }] }"""), () -> {
 			for (String trait : List.of("do:last", "critical")) {
 				ServerPlayer player = survivalPlayerHolding(helper, newTool(ToolType.SWORD, trait));
 				ItemStack sword = player.getMainHandItem();
@@ -3306,7 +3308,7 @@ public final class GameTestBodies {
 				  "effects": [{ "type": "break_blocks", "on": "use_on_block", "shape": "vein", "reach": 5 }] }""",
 				"do/randomloot/trait/wisp.json", """
 				{ "name": "Wisp", "description": "x", "fits": ["#any"],
-				  "effects": [{ "type": "light_fire", "on": "hit", "target": "target", "block": "minecraft:soul_fire" }] }"""), () -> {
+				  "effects": [{ "type": "place_block", "on": "hit", "target": "target", "block": "minecraft:soul_fire" }] }"""), () -> {
 			ServerPlayer player = survivalPlayerHolding(helper, newTool(ToolType.PICKAXE, "do:midas"));
 			ServerLevel level = helper.getLevel();
 			BlockPos floor = resetFuzzArena(helper);
@@ -3554,18 +3556,18 @@ public final class GameTestBodies {
 	public static void dropsChange(GameTestHelper helper) {
 		withPack(helper, writePack("drop/randomloot/trait/dig.json", """
 				{ "name": "Dig", "description": "x", "fits": ["#any"],
-				  "effects": [{ "type": "multiply_drops", "on": "block_break", "times": 3, "except": "minecraft:cobblestone" },
-				              { "type": "replace_drops", "on": "block_break", "smelted": true },
-				              { "type": "add_drops", "on": "block_break", "item": "minecraft:stick", "every": 2 }] }
+				  "effects": [{ "type": "change_drops", "on": "block_break", "times": 3, "except": "minecraft:cobblestone" },
+				              { "type": "change_drops", "on": "block_break", "smelted": true },
+				              { "type": "drop", "on": "block_break", "item": "minecraft:stick", "every": 2 }] }
 				""", "drop/randomloot/trait/hunt.json", """
 				{ "name": "Hunt", "description": "x", "fits": ["#any"],
-				  "effects": [{ "type": "multiply_drops", "on": "kill", "times": 0 },
-				              { "type": "add_drops", "on": "kill", "item": "minecraft:diamond_sword", "count": 2 },
-				              { "type": "multiply_drops", "on": "kill", "times": 2 }] }
+				  "effects": [{ "type": "change_drops", "on": "kill", "times": 0 },
+				              { "type": "drop", "on": "kill", "item": "minecraft:diamond_sword", "count": 2 },
+				              { "type": "change_drops", "on": "kill", "times": 2 }] }
 				""", "drop/randomloot/trait/flood.json", """
 				{ "name": "Flood", "description": "x", "fits": ["#any"],
-				  "effects": [{ "type": "multiply_drops", "on": "kill", "times": 64, "cooldown": 100 },
-				              { "type": "multiply_drops", "on": "kill", "times": 64, "cooldown": 100 }] }
+				  "effects": [{ "type": "change_drops", "on": "kill", "times": 64, "cooldown": 100 },
+				              { "type": "change_drops", "on": "kill", "times": 64, "cooldown": 100 }] }
 				"""), () -> {
 			ItemStack pick = newTool(ToolType.PICKAXE, "drop:dig");
 			ServerPlayer player = survivalPlayerHolding(helper, pick);
@@ -3593,8 +3595,8 @@ public final class GameTestBodies {
 			zombie.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
 			zombie.setGuaranteedDrop(EquipmentSlot.HEAD);
 			helper.hurt(zombie, player.damageSources().playerAttack(player), 1000.0f);
-			// The sword is worked on by the effect after it; the helmet it wore is not loot.
-			assertDrops(helper, spot, Map.of(Items.DIAMOND_SWORD, 4, Items.IRON_HELMET, 1));
+			// Dropped swords are not the mob's own, and neither is the helmet it wore.
+			assertDrops(helper, spot, Map.of(Items.DIAMOND_SWORD, 2, Items.IRON_HELMET, 1));
 
 			player.setItemInHand(InteractionHand.MAIN_HAND, newTool(ToolType.SWORD, "drop:flood"));
 			LivingEntity cow = helper.spawn(EntityTypes.COW, spot);
@@ -3811,10 +3813,10 @@ public final class GameTestBodies {
 		helper.getLevel().addFreshEntity(coal);
 		withPack(helper, writePack("pd/randomloot/trait/pull.json", """
 				{ "name": "Pull", "description": "x", "fits": ["#any"],
-				  "effects": [{ "type": "pull_drops", "items": "minecraft:coal", "cost": 7 }] }""",
+				  "effects": [{ "type": "pull_items", "on": "block_break", "instant": true, "radius": 1, "items": "minecraft:coal", "cost": 7 }] }""",
 				"pd/randomloot/trait/click.json", """
 				{ "name": "Click", "description": "x", "fits": ["#any"],
-				  "effects": [{ "type": "pull_drops", "on": "use", "cost": 7 }, { "type": "heal", "on": "use", "amount": 1, "cost": 50 }] }"""), () -> {
+				  "effects": [{ "type": "pull_items", "on": "use", "instant": true, "radius": 1, "cost": 7 }, { "type": "give", "what": "health", "on": "use", "amount": 1, "cost": 50 }] }"""), () -> {
 			ItemStack unlucky = newTool(ToolType.PICKAXE, "pd:pull");
 			TraitDispatch.blockBroken(unlucky, Blocks.STONE.defaultBlockState(), helper.absolutePos(new BlockPos(1, 5, 1)), player);
 			ItemStack lucky = newTool(ToolType.PICKAXE, "pd:pull");
@@ -3954,10 +3956,10 @@ public final class GameTestBodies {
 				                "effects": [{ "type": "change_blocks", "into": "minecraft:glass" }] }] }""",
 				"ch/randomloot/trait/streak.json", """
 				{ "name": "Streak", "description": "x", "fits": ["#any"],
-				  "effects": [{ "type": "combo", "on": "hit", "share": 1, "charge": 5 }] }""",
+				  "effects": [{ "type": "count", "on": "hit", "counter": "hits", "tooltip": "{count} hits", "charge": 5 }] }""",
 				"ch/randomloot/trait/study.json", """
 				{ "name": "Study", "description": "x", "fits": ["#any"],
-				  "effects": [{ "type": "block_experience", "charge": 5 }] }""",
+				  "effects": [{ "type": "give", "what": "experience", "on": "block_break", "amount": 3, "keep_amount": true, "every": 10, "every_tooltip": "{percent}%", "charge": 5 }] }""",
 				"ch/randomloot/trait/end.json", """
 				{ "name": "End", "description": "x", "fits": ["#any"],
 				  "effects": [{ "type": "execute", "on": "hit", "cost": 7 }] }"""), () -> {
@@ -4011,6 +4013,127 @@ public final class GameTestBodies {
 		player.setHealth(20);
 		assertBonus(helper, player, target, "bezerk", 0);
 		helper.succeed();
+	}
+
+	/** Traits that count, on gear from before they had counters: what they do, and the keys they keep it under. */
+	public static void countingTraitsKeepOldGear(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		ServerPlayer player = survivalPlayerHolding(helper, newTool(ToolType.SWORD));
+		LivingEntity zombie = helper.spawn(EntityTypes.ZOMBIE, new BlockPos(1, 2, 1));
+		LivingEntity cow = helper.spawn(EntityTypes.COW, new BlockPos(2, 2, 1));
+
+		ItemStack nemesis = oldGear(player, ToolType.SWORD, "nemesis", saved -> {
+			CompoundTag kills = new CompoundTag();
+			kills.putInt("minecraft:zombie", 2);
+			kills.putInt("minecraft:cow", 1);
+			saved.put("killCounts", kills);
+		});
+		assertHurts(helper, player, zombie, 0.05f);
+		assertHurts(helper, player, cow, 0);
+		TraitDispatch.kill(nemesis, cow, player);
+		TraitDispatch.kill(nemesis, cow, player);
+		assertHurts(helper, player, cow, 0.05f);
+		CompoundTag saved = storedTrait(nemesis, "nemesis");
+		helper.assertTrue(saved.getCompoundOrEmpty("killCounts").getIntOr("minecraft:cow", 0) == 3 && !saved.contains("counters"),
+				"should count where it always has: " + saved);
+		assertDetails(helper, nemesis, "nemesis", "Cow +5%");
+
+		// Old gear with a window of 5 seconds, last used 3 seconds ago, and then 6.
+		for (int ago : new int[] { 60, 120 }) {
+			ItemStack combo = oldGear(player, ToolType.SWORD, "combo", tag -> {
+				tag.putInt("points", 5);
+				tag.putLong("charged", level.getGameTime() - ago);
+			});
+			assertHurts(helper, player, zombie, ago < 100 ? 0.25f : 0);
+			helper.assertTrue(storedTrait(combo, "combo").getLongOr("charged", 0) == level.getGameTime(), "every hit counts");
+		}
+
+		ItemStack learning = oldGear(player, ToolType.PICKAXE, "learning", tag -> {
+			tag.putInt("points", 9);
+			tag.putInt("count", 8);
+		});
+		assertDetails(helper, learning, "learning", "80% Learned");
+		BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
+		for (int expected : new int[] { 0, 9, 9 }) {
+			TraitDispatch.blockBroken(learning, Blocks.STONE.defaultBlockState(), pos, player);
+			helper.assertTrue(player.totalExperience == expected, "should have " + expected + " experience, not " + player.totalExperience);
+		}
+		helper.assertTrue(storedTrait(learning, "learning").getIntOr("count", 0) == 1, "count: " + storedTrait(learning, "learning"));
+
+		// At this level it is certain to find something.
+		ItemStack prospector = oldGear(player, ToolType.PICKAXE, "prospector", tag -> {
+			tag.putInt("totalFinds", 12);
+			tag.putInt(ModifierConstants.LEVEL, 100);
+		});
+		TraitDispatch.blockBroken(prospector, Blocks.STONE.defaultBlockState(), pos, player);
+		TraitDispatch.blockBroken(prospector, Blocks.DIRT.defaultBlockState(), pos, player);
+		helper.assertTrue(storedTrait(prospector, "prospector").getIntOr("totalFinds", 0) == 13, "only stone has minerals");
+		assertDetails(helper, prospector, "prospector", "13 minerals found");
+		helper.assertTrue(!level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(1)).isEmpty(), "and they should drop");
+		helper.succeed();
+	}
+
+	/** Living, Munchies, Fragile, Necrotic and Flaming all give or take something. */
+	public static void traitsGiveAndTake(GameTestHelper helper) {
+		ServerPlayer player = survivalPlayerHolding(helper, newTool(ToolType.SWORD));
+		LivingEntity golem = helper.spawn(EntityTypes.IRON_GOLEM, new BlockPos(1, 2, 1));
+
+		// 10 repairs are to be expected. None is a chance of one in 20,000.
+		ItemStack living = oldGear(player, ToolType.SWORD, "living", tag -> { });
+		living.setDamageValue(100);
+		for (int tick = 0; tick < 2000; tick++) {
+			TraitDispatch.tick(living, player);
+		}
+		helper.assertTrue(living.getDamageValue() < 100 && living.getDamageValue() > 60, "should repair now and then: " + living.getDamageValue());
+
+		player.getFoodData().setFoodLevel(10);
+		ItemStack munchies = oldGear(player, ToolType.SWORD, "munchies", tag -> { });
+		for (int hit = 0; hit < 200; hit++) {
+			TraitDispatch.hit(munchies, golem, player);
+			golem.setHealth(golem.getMaxHealth());
+		}
+		helper.assertTrue(player.getFoodData().getFoodLevel() < 10, "should get hungry");
+
+		ItemStack fragile = oldGear(player, ToolType.SWORD, "fragile", tag -> { });
+		TraitDispatch.hit(fragile, golem, player);
+		helper.assertTrue(fragile.getDamageValue() == 2, "should cost twice the durability, cost " + fragile.getDamageValue());
+
+		ItemStack necrotic = oldGear(player, ToolType.SWORD, "necrotic", tag -> { });
+		player.setHealth(5);
+		TraitDispatch.hit(necrotic, golem, player);
+		float healed = LootItem.getAttackDamage(necrotic, ToolType.SWORD) * 0.1f;
+		helper.assertTrue(Math.abs(player.getHealth() - 5 - healed) < 0.01f, "should heal " + healed + ", has " + player.getHealth());
+
+		TraitDispatch.hit(oldGear(player, ToolType.SWORD, "flaming", tag -> { }), golem, player);
+		helper.assertTrue(golem.getRemainingFireTicks() == 40, "should burn for 2 seconds, burns " + golem.getRemainingFireTicks());
+		helper.succeed();
+	}
+
+	/** Puts gear with the trait in the player's hand, with {@code saved} changed in what it stores. */
+	private static ItemStack oldGear(ServerPlayer player, ToolType type, String trait, Consumer<CompoundTag> saved) {
+		ItemStack gear = newTool(type, trait);
+		GearTags.mutate(gear, Modifier.MODTAG, traits -> {
+			CompoundTag tag = traits.getCompoundOrEmpty(trait).copy();
+			saved.accept(tag);
+			traits.put(trait, tag);
+		});
+		player.setItemInHand(InteractionHand.MAIN_HAND, gear);
+		return gear;
+	}
+
+	private static void assertDetails(GameTestHelper helper, ItemStack gear, String trait, String expected) {
+		Component details = ModifierRegistry.getModifier(trait).fromNBT(storedTrait(gear, trait)).writeDetailsToLore(helper.getLevel());
+		helper.assertTrue(details != null && details.getString().equals(expected), trait + " should show " + expected + ", not " + details);
+	}
+
+	/** One hit with what the player holds adds {@code share} of its damage. */
+	private static void assertHurts(GameTestHelper helper, ServerPlayer player, LivingEntity target, float share) {
+		ItemStack weapon = player.getMainHandItem();
+		float expected = LootItem.getAttackDamage(weapon, ToolType.SWORD) * share;
+		target.setHealth(target.getMaxHealth());
+		TraitDispatch.hit(weapon, target, player);
+		float lost = target.getMaxHealth() - target.getHealth();
+		helper.assertTrue(expected == 0 ? lost == 0 : lost > expected / 2 && lost < expected + 0.05f, "should add " + expected + " damage, added " + lost);
 	}
 
 	private static void assertBonus(GameTestHelper helper, ServerPlayer player, LivingEntity target, String trait, float share) {

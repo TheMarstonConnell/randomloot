@@ -13,11 +13,23 @@
   ],
   "effects": [
     {
-      "type": "most_killed_bonus",
+      "type": "bonus_damage",
+      "on": "hit",
       "share": {
         "base": 0.05,
         "per_level": 0.05
+      },
+      "when": {
+        "most_counted": "kills"
       }
+    },
+    {
+      "type": "count",
+      "on": "kill",
+      "counter": "kills",
+      "per_type": true,
+      "tooltip": "{most} +{share:percent}%",
+      "tooltip_zero": "No nemesis yet"
     }
   ]
 }

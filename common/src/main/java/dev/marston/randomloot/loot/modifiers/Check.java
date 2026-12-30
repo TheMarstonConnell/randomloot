@@ -16,6 +16,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.ExtraCodecs.TagOrElementLocation;
 import net.minecraft.util.ExtraCodecs;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.state.BlockState;
@@ -32,7 +33,7 @@ interface Check {
 	}
 
 	/** The objects {@code when} takes, by the field that tells them apart. */
-	Set<String> KINDS = Set.of("not", "any_of", "all_of", "from", "chance", "target_type", "block_type", "requirements", "has_trait",
+	Set<String> KINDS = Set.of("not", "any_of", "all_of", "from", "chance", "target_type", "block_type", "requirements", "has_trait", "most_counted",
 			"biome", "dimension", "item_type", "holder", "target");
 
 	/** Reads {@code key}: one check, or a list that must all hold. */
@@ -88,6 +89,13 @@ interface Check {
 		case "has_trait" -> {
 			String trait = f.trait("has_trait");
 			return m -> TraitSets.has(m.event().gear(), trait);
+		}
+		case "most_counted" -> {
+			TraitEffectTypes.needsTarget(f, "most_counted", on);
+			String counter = f.counter("most_counted");
+			f.countersRead.putIfAbsent(counter + Counters.PER_TYPE, f.at("most_counted"));
+			return serverOnly(m -> m.event().other() != null && EntityType.getKey(m.event().other().getType()).toString()
+					.equals(Counters.most(Counters.on(m.event().gear(), m.trait().tagName()), counter, m.event().level().getGameTime())));
 		}
 		case "holder" -> {
 			return f.choice("holder", Conditions.When.class, null);
