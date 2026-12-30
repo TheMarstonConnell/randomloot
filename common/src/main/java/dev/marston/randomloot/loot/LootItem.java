@@ -37,6 +37,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
 import dev.marston.randomloot.platform.ToolAction;
+import dev.marston.randomloot.stats.ModStat;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -153,6 +154,7 @@ public class LootItem extends LootGearItem {
 			LootUtils.addXp(itemstack, hurter, 1);
 		}
 
+		ModStat.HITS_LANDED.award(hurter);
 		TraitDispatch.hit(itemstack, hurtee, hurter);
 	}
 
@@ -165,6 +167,7 @@ public class LootItem extends LootGearItem {
 		if (!level.isClientSide() && blockState.getDestroySpeed(level, pos) != 0.0F) {
 			TraitDispatch.blockBroken(stack, blockState, pos, player);
 			LootUtils.addXp(stack, player, 1);
+			ModStat.BLOCKS_MINED.award(player);
 		}
 
 		return true;

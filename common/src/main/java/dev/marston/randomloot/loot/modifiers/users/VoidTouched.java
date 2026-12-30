@@ -5,6 +5,7 @@ import dev.marston.randomloot.loot.modifiers.BiomeRestrictedModifier;
 import dev.marston.randomloot.loot.modifiers.AbstractModifier;
 import dev.marston.randomloot.loot.modifiers.UseModifier;
 import dev.marston.randomloot.loot.modifiers.TraitDispatch;
+import dev.marston.randomloot.stats.ModStat;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -46,6 +47,7 @@ public class VoidTouched extends AbstractModifier implements UseModifier, BiomeR
 		player.playSound(SoundEvents.ENDERMAN_TELEPORT, 1.0f, 1.0f);
 
 		ModCriteria.traitUsed(player, this);
+		ModStat.TELEPORTS.award(player);
 
 		return true;
 	}

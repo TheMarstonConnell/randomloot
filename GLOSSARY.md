@@ -76,6 +76,10 @@ _Avoid_: generation, gen tool, loot roll
 What a gain of XP does to a piece of gear's level: the level it ends on, the XP left over and how many levels it gained. Each level gained is then applied as one level-up.
 _Avoid_: level-up loop, XP loop
 
+**Tracked stat**:
+A number the game keeps for each player about their use of the mod, such as cases opened or blocks mined with gear. It is shown on the vanilla Statistics screen and can drive a scoreboard. Each is declared once, and its name on the screen and its row in the docs come from that declaration.
+_Avoid_: stat on its own where gear's own numbers (speed, damage, defense) could be meant, counter, metric
+
 **Config setting**:
 One value a player or pack maker can change in the config file, such as the chance of finding a case or whether a trait is switched on. Each is declared once, and the file, its row in the config guide and the value the game reads all come from that declaration.
 _Avoid_: option, config value, property

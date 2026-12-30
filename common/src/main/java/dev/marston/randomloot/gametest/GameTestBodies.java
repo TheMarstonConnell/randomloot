@@ -36,6 +36,7 @@ import dev.marston.randomloot.loot.modifiers.BiomeRestrictedModifier;
 import dev.marston.randomloot.loot.modifiers.ModifierRegistry;
 import dev.marston.randomloot.network.ServerTraitToggles;
 import dev.marston.randomloot.network.TraitToggleSync;
+import dev.marston.randomloot.stats.ModStat;
 import dev.marston.randomloot.platform.GameHook;
 import dev.marston.randomloot.platform.GameHooks;
 import dev.marston.randomloot.recipes.TraitAdditionRecipe;
@@ -710,6 +711,107 @@ public final class GameTestBodies {
 		helper.assertTrue(player.getStats().getValue(Stats.ITEM_USED.get(ModItems.CASE.get())) == 1,
 				"opening one case through the server interaction path should award exactly one use stat");
 		assertAdvancementDone(helper, player, "open_case");
+
+		helper.succeed();
+	}
+
+	private static void assertStat(GameTestHelper helper, ServerPlayer player, ModStat stat, int expected) {
+		helper.assertTrue(stat.get(player) == expected,
+				"the stat " + stat.id() + " should be " + expected + ", got " + stat.get(player));
+	}
+
+	/**
+	 * Opening cases counts them, the gear that came out and the goodness of the next one.
+	 * A player from before the mod had stats gets both progress stats from the case's
+	 * vanilla use count when they join, and joining again changes nothing.
+	 */
+	public static void statsFollowCases(GameTestHelper helper) {
+		ServerPlayer player = survivalPlayerHolding(helper, ItemStack.EMPTY);
+		int traits = 0;
+		for (int i = 0; i < 3; i++) {
+			player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.CASE.get()));
+			player.gameMode.useItem(player, helper.getLevel(), player.getMainHandItem(), InteractionHand.MAIN_HAND);
+			traits += LootUtils.rawTraitNames(player.getMainHandItem()).size();
+		}
+
+		double rate = Config.GOODNESS.get();
+		assertStat(helper, player, ModStat.CASES_OPENED, 3);
+		assertStat(helper, player, ModStat.NEXT_GOODNESS, Math.round(GearStats.goodnessForCases(3, rate) * 100));
+		assertStat(helper, player, ModStat.BEST_GOODNESS, Math.round(GearStats.goodnessForCases(2, rate) * 100));
+		assertStat(helper, player, ModStat.TRAITS_FOUND, traits);
+		int found = Stream.of(ToolType.values()).filter(t -> t != ToolType.NULL)
+				.mapToInt(t -> ModStat.found(t).get(player)).sum();
+		helper.assertTrue(found == 3, "three cases should count three pieces of gear, got " + found);
+
+		ServerPlayer veteran = helper.makeMockServerPlayerInLevel();
+		veteran.awardStat(Stats.ITEM_USED.get(ModItems.CASE.get()), 24);
+		for (int i = 0; i < 2; i++) {
+			GameHooks.playerJoin(veteran);
+			assertStat(helper, veteran, ModStat.CASES_OPENED, 24);
+			assertStat(helper, veteran, ModStat.NEXT_GOODNESS, Math.round(GearStats.goodnessForCases(24, rate) * 100));
+		}
+		helper.assertTrue(ModStat.NEXT_GOODNESS.stat().format(316).equals("3.16"),
+				"goodness should show as a decimal, got " + ModStat.NEXT_GOODNESS.stat().format(316));
+
+		helper.succeed();
+	}
+
+	/** Mining, fighting and leveling with gear counts, and the same things without gear do not. */
+	public static void statsFollowGearUse(GameTestHelper helper) {
+		ItemStack shovel = maxed(newTool(ToolType.SHOVEL), "unbreaking");
+		ServerPlayer player = survivalPlayerHolding(helper, shovel);
+		BlockPos dirt = new BlockPos(1, 1, 1);
+		helper.setBlock(dirt, Blocks.DIRT);
+		player.gameMode.destroyBlock(helper.absolutePos(dirt));
+		assertStat(helper, player, ModStat.BLOCKS_MINED, 1);
+		assertStat(helper, player, ModStat.GEAR_XP, 1);
+		assertStat(helper, player, ModStat.DURABILITY_SAVED, 1);
+
+		// The swing is worth 0.2, but the zombie only has 0.1 health to lose.
+		player.setItemInHand(InteractionHand.MAIN_HAND, newTool(ToolType.SWORD, "haileys_wrath"));
+		LivingEntity zombie = helper.spawn(EntityTypes.ZOMBIE, new BlockPos(1, 2, 1));
+		zombie.setHealth(0.1f);
+		player.attack(zombie);
+		assertStat(helper, player, ModStat.HITS_LANDED, 1);
+		assertStat(helper, player, ModStat.KILLS, 1);
+		assertStat(helper, player, ModStat.DAMAGE_DEALT, 1);
+		assertStat(helper, player, ModStat.BEES_RELEASED, 1);
+
+		// 1500 XP is levels 1 and 2 exactly.
+		LootUtils.addXp(player.getMainHandItem(), player, GearStats.maxXp(0) + GearStats.maxXp(1));
+		assertStat(helper, player, ModStat.GEAR_LEVELS, 2);
+		assertStat(helper, player, ModStat.HIGHEST_LEVEL, 2);
+		LootUtils.addXp(shovel, player, GearStats.maxXp(0));
+		assertStat(helper, player, ModStat.GEAR_LEVELS, 3);
+		assertStat(helper, player, ModStat.HIGHEST_LEVEL, 2);
+
+		player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+		helper.setBlock(dirt, Blocks.DIRT);
+		player.gameMode.destroyBlock(helper.absolutePos(dirt));
+		LivingEntity second = helper.spawn(EntityTypes.ZOMBIE, new BlockPos(1, 2, 1));
+		second.setHealth(0.1f);
+		player.attack(second);
+		assertStat(helper, player, ModStat.BLOCKS_MINED, 1);
+		assertStat(helper, player, ModStat.KILLS, 1);
+		assertStat(helper, player, ModStat.DAMAGE_DEALT, 1);
+
+		helper.succeed();
+	}
+
+	/** Armor counts the damage its wearer took and what its traits took off, and a /kill cannot fill either. */
+	public static void statsFollowArmor(GameTestHelper helper) {
+		ServerPlayer player = mockVulnerablePlayer(helper);
+		DamageSource fall = helper.getLevel().damageSources().fall();
+		freshHit(helper, player, fall, 6.0f);
+		assertStat(helper, player, ModStat.DAMAGE_TAKEN, 0);
+
+		player.setItemSlot(EquipmentSlot.FEET, newArmor(ToolType.BOOTS, "featherweight"));
+		freshHit(helper, player, fall, 8.0f);
+		assertStat(helper, player, ModStat.DAMAGE_TAKEN, 60);
+		assertStat(helper, player, ModStat.DAMAGE_PREVENTED, 20);
+
+		ArmorDispatcher.onLivingDamagePre(player, fall, Float.MAX_VALUE);
+		assertStat(helper, player, ModStat.DAMAGE_PREVENTED, 20);
 
 		helper.succeed();
 	}
@@ -2075,6 +2177,7 @@ public final class GameTestBodies {
 						&& menu.getSlot(SmithingMenu.BASE_SLOT).getItem().isEmpty(),
 				"the template and the gear should still be consumed once each");
 
+		assertStat(helper, player, ModStat.TRAITS_ADDED, 1);
 		helper.succeed();
 	}
 
@@ -2137,6 +2240,8 @@ public final class GameTestBodies {
 				"removing a trait should consume exactly 1 of 10 cactus, left " + left.getCount());
 		helper.assertFalse(advancementDone(helper, player, "add_trait"),
 				"removing a trait must not complete add_trait");
+		assertStat(helper, player, ModStat.TRAITS_ADDED, 0);
+		assertStat(helper, player, ModStat.TRAITS_REMOVED, 1);
 
 		helper.succeed();
 	}

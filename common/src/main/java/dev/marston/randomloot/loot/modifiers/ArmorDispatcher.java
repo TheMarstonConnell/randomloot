@@ -1,8 +1,11 @@
 package dev.marston.randomloot.loot.modifiers;
 
 import dev.marston.randomloot.loot.LootArmorItem;
+import dev.marston.randomloot.loot.LootItem;
 import dev.marston.randomloot.loot.LootUtils;
+import dev.marston.randomloot.stats.ModStat;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
@@ -57,11 +60,27 @@ public final class ArmorDispatcher {
 			return damage;
 		}
 
+		float incoming = damage;
 		for (ItemStack stack : wornLootArmor(wearer)) {
 			damage = TraitDispatch.wearerHurt(stack, wearer, source, damage);
 		}
+		damage = Math.max(0.0f, damage);
 
-		return Math.max(0.0f, damage);
+		// Capped like the XP below: /kill's Float.MAX_VALUE would fill the stat for good.
+		float most = wearer.getMaxHealth();
+		ModStat.DAMAGE_PREVENTED.award(wearer, Math.max(0.0f, Math.min(incoming, most) - Math.min(damage, most)));
+		if (isGearMelee(source)) {
+			ModStat.DAMAGE_DEALT.award(source.getEntity(), Math.min(damage, wearer.getHealth()));
+		}
+
+		return damage;
+	}
+
+	/** Damage an attacker deals in person with settled loot gear in hand: not a projectile, not a reflected hit. */
+	private static boolean isGearMelee(DamageSource source) {
+		return source.getEntity() instanceof LivingEntity attacker && source.getDirectEntity() == attacker
+				&& !source.is(DamageTypes.THORNS) && attacker.getMainHandItem().getItem() instanceof LootItem
+				&& !LootUtils.isRolling(attacker.getMainHandItem());
 	}
 
 	/** Post-damage hook: armor earns XP by soaking hits, mirroring tools earning XP per block/swing. */
@@ -73,9 +92,14 @@ public final class ArmorDispatcher {
 		// One hit teaches the armor at most a full health bar. The reported damage is
 		// not capped at the wearer's health: /kill and Executioner's finishing blow pass
 		// Float.MAX_VALUE, which used to round to Integer.MAX_VALUE XP.
-		int xp = Math.max(1, Math.round(Math.min(inflictedDamage, wearer.getMaxHealth())));
-		for (ItemStack stack : wornLootArmor(wearer)) {
+		float taken = Math.min(inflictedDamage, wearer.getMaxHealth());
+		int xp = Math.max(1, Math.round(taken));
+		List<ItemStack> worn = wornLootArmor(wearer);
+		for (ItemStack stack : worn) {
 			LootUtils.addXp(stack, wearer, xp);
+		}
+		if (!worn.isEmpty()) {
+			ModStat.DAMAGE_TAKEN.award(wearer, taken);
 		}
 	}
 
@@ -104,6 +128,8 @@ public final class ArmorDispatcher {
 			return durabilityDamage;
 		}
 
-		return TraitDispatch.armorDurability(stack, wearer.level(), durabilityDamage);
+		float owed = TraitDispatch.armorDurability(stack, wearer.level(), durabilityDamage);
+		ModStat.DURABILITY_SAVED.award(wearer, (int) durabilityDamage - (int) owed);
+		return owed;
 	}
 }

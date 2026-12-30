@@ -8,6 +8,7 @@ import org.jetbrains.annotations.Nullable;
 
 import dev.marston.randomloot.loot.GearTags;
 import dev.marston.randomloot.loot.LootUtils;
+import dev.marston.randomloot.stats.ModStat;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -288,7 +289,9 @@ public final class TraitDispatch {
 
 		Unbreaking unbreaking = unbreakingOn(traits);
 		if (unbreaking != null) {
-			points = unbreaking.remaining(points, holder.level());
+			int owed = unbreaking.remaining(points, holder.level());
+			ModStat.DURABILITY_SAVED.award(holder, points - owed);
+			points = owed;
 		}
 
 		if (points > 0) {

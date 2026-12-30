@@ -3,6 +3,7 @@ package dev.marston.randomloot.loot.modifiers.hurter;
 import dev.marston.randomloot.advancements.ModCriteria;
 import dev.marston.randomloot.loot.modifiers.AbstractModifier;
 import dev.marston.randomloot.loot.modifiers.EntityKillModifier;
+import dev.marston.randomloot.stats.ModStat;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -28,6 +29,7 @@ public class HaileysWrath extends AbstractModifier implements EntityKillModifier
             bee.setPos(victim.getX(), victim.getY(), victim.getZ());
             serverLevel.addFreshEntity(bee);
             ModCriteria.traitUsed(killer, this);
+            ModStat.BEES_RELEASED.award(killer);
         }
     }
 }

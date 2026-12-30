@@ -11,6 +11,7 @@ import dev.marston.randomloot.items.ModItems;
 import dev.marston.randomloot.loot.modifiers.Modifier;
 import dev.marston.randomloot.loot.modifiers.ModifierRegistry;
 import dev.marston.randomloot.platform.Services;
+import dev.marston.randomloot.stats.ModStat;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.item.properties.numeric.RangeSelectItemModelProperty;
 import net.minecraft.core.BlockPos;
@@ -339,6 +340,7 @@ public class LootUtils {
 			player.sendSystemMessage(Component.translatable(key, item.getHoverName(), trait));
 
 			rolled.obtainedBy(player, TraitObtainedTrigger.SOURCE_LEVELED);
+			ModStat.TRAITS_LEARNED.award(player);
 		}
 	}
 
@@ -369,6 +371,7 @@ public class LootUtils {
 	 */
 	public static void addXp(ItemStack item, LivingEntity holder, int amount) {
 		GearStats.XpStep step = GearStats.xpStep(getLevel(item), getXP(item), amount);
+		ModStat.GEAR_XP.award(holder, amount);
 
 		double bonusTraitChance = Config.LEVEL_UP_TRAIT_CHANCE.get();
 		for (int i = 0; i < step.levelsGained(); i++) {
@@ -377,6 +380,9 @@ public class LootUtils {
 
 		if (step.levelsGained() > 0) {
 			ModCriteria.toolLeveled(holder, step.level());
+			ModStat.GEAR_LEVELS.award(holder, step.levelsGained());
+			ModStat.HIGHEST_LEVEL.raiseTo(holder, step.level());
+			ModStat.BEST_GOODNESS.raiseTo(holder, getStats(item));
 		}
 
 		setLevelAndXP(item, step.level(), step.xp());
@@ -568,6 +574,10 @@ public class LootUtils {
 
 		ModCriteria.caseOpened(player, openedBefore + 1, getToolType(gear));
 		ModCriteria.traitsObtained(player, gear, TraitObtainedTrigger.SOURCE_GENERATED);
+
+		ModStat.found(getToolType(gear)).award(player);
+		ModStat.TRAITS_FOUND.award(player, rawTraitNames(gear).size());
+		ModStat.BEST_GOODNESS.raiseTo(player, goodness);
 
 		return gear;
 	}

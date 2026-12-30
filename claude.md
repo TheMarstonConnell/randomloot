@@ -90,6 +90,7 @@ common/src/main/java/dev/marston/randomloot/
 │   ├── TraitGrant.java          #   puts a trait on gear or takes it off; returns what happened
 │   ├── modifiers/TraitDispatch.java #   carries a game event to the traits on a piece of gear
 │   └── modifiers/ModifierRegistry.java #   the trait registry: one TraitDeclaration line per trait
+├── stats/                       # ModStat: every tracked stat, one constant each
 ├── recipes/                     # Custom recipes; TraitRecipeExample = what a recipe viewer shows for one
 └── compat/                      # JEI and REI plugins, loaded only by those mods
 common/src/main/resources/       # All assets + data (loader-agnostic)
@@ -116,6 +117,14 @@ Gear is decided first and written second.
 - Trait classes implement the hook interfaces for the events they react to: `BlockBreakModifier`, `HoldModifier`, `EntityHurtModifier`, `UseModifier`, `StatsModifier`
 - Stored in item's `ToolModifier` data component
 - Can be added/removed via smithing table recipes
+
+### Tracked Stats
+- `stats/ModStat` holds every tracked stat, one constant each. The registration, the Statistics screen entry, the lang entry and the STATS.md row derive from it. Adding one is the constant plus an `award` where the thing happens, then regenerate the wiki. **An id is saved in players' stat files: never rename one.**
+- `award`/`raiseTo` ignore the client and non-players, so a trait can call them without checking. Stats are ints: pass the real number and the constant's `Format` scales it (hundredths for goodness, tenths for damage). Cap damage at the victim's health first, since /kill and Executioner deal `Float.MAX_VALUE`.
+- `CASES_OPENED` and `NEXT_GOODNESS` are copies, set by `ModStat.syncProgress` after a case and on joining. What gear is rolled from is still the case's vanilla `ITEM_USED` stat.
+- All changes go through `awardStat`, which also moves scoreboards; `getStats().setValue` does not.
+- The screen lists only stats already created with `Stats.CUSTOM.get(id, formatter)`, and the first `get` fixes the formatter; `ModStat.createAll` does that in `commonSetup`, because NeoForge has not registered the ids before then.
+- Not hookable per use: `Item.onCraftedBy` runs twice for a shift-clicked crafting result, and never for a shift-clicked smithing one.
 
 ### Tool Types
 - PICKAXE, AXE, SHOVEL, SWORD (defined in `LootItem.ToolType`)
@@ -498,7 +507,7 @@ Key wiring:
   `enchanting_table_filters_by_type` gametest is the regression net.
 - **Repair**: anvil material repair via `data/randomloot/tags/item/armor_repair_materials.json` (diamond).
 
-**Wiki generation** (`GenWiki`) renders the six root docs (`MODIFIERS.md`, `CONFIG.md`, `PROGRESSION.md`, `NAMES.md`, `LOOT.md`, `BIOMES.md`) and the trait entries of `lang/en_us.json` from what the game holds, not from restated text: config rows and the defaults quoted in `LOOT.md`/`PROGRESSION.md` come from `Config.settings(Group)` and the `Setting` constants (declare a whole-number setting with `whole(...)`, not `decimal(...)`, so CONFIG.md doesn't render it as `1.0`), the progression tables from `GearStats`, texture counts from `LootUtils.textureCount`, the biome table from `describeRestriction()`, and **recipes from the server's loaded recipe manager** (`randomloot:trait_<tag>`, a `TraitAdditionRecipe`). It no longer parses the recipe JSON itself; the only source file it opens is the lang file, which it rewrites in place and must read back to keep hand-written keys.
+**Wiki generation** (`GenWiki`) renders the seven root docs (`MODIFIERS.md`, `CONFIG.md`, `PROGRESSION.md`, `NAMES.md`, `LOOT.md`, `BIOMES.md`, `STATS.md`) and the trait and stat entries of `lang/en_us.json` from what the game holds, not from restated text: config rows and the defaults quoted in `LOOT.md`/`PROGRESSION.md` come from `Config.settings(Group)` and the `Setting` constants (declare a whole-number setting with `whole(...)`, not `decimal(...)`, so CONFIG.md doesn't render it as `1.0`), the progression tables from `GearStats`, texture counts from `LootUtils.textureCount`, the biome table from `describeRestriction()`, and **recipes from the server's loaded recipe manager** (`randomloot:trait_<tag>`, a `TraitAdditionRecipe`). It no longer parses the recipe JSON itself; the only source file it opens is the lang file, which it rewrites in place and must read back to keep hand-written keys.
 
 It runs as the `wiki_generates` row of the gametest table (`GenWiki.generate(recipes)`), not from mod construction, because recipes only exist once a server has loaded its datapacks. Every gametest run on either loader renders the docs in memory (`GenWiki.render`), so a trait in `MODIFIERS.md` with no loaded recipe fails the run, naming the trait (`wiki_needs_every_trait_recipe` is the net for that check itself). Nothing is written unless the run was started with `RL_PROD=false`:
 `RL_PROD=false RL_WIKI_DIR=$PWD ./gradlew :neoforge:runGameTestServer`

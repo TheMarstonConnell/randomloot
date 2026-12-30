@@ -20,6 +20,7 @@ import dev.marston.randomloot.loot.modifiers.hurter.Soulbound;
 import dev.marston.randomloot.network.ServerTraitToggles;
 import dev.marston.randomloot.network.TraitToggleSync;
 import dev.marston.randomloot.recipes.TraitAdditionRecipe;
+import dev.marston.randomloot.stats.ModStat;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.Identifier;
@@ -405,6 +406,7 @@ public final class GameHooks {
 		}
 		delivered(GameHook.PLAYER_JOIN);
 		TraitToggleSync.sendTo(player);
+		ModStat.syncProgress(player);
 	}
 
 	/**

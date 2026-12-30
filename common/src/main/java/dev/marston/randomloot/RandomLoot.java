@@ -6,6 +6,7 @@ import dev.marston.randomloot.component.ModDataComponents;
 import dev.marston.randomloot.items.ModItems;
 import dev.marston.randomloot.loot.LootCase;
 import dev.marston.randomloot.recipes.Recipies;
+import dev.marston.randomloot.stats.ModStat;
 import org.slf4j.Logger;
 
 /**
@@ -28,13 +29,15 @@ public class RandomLoot {
         ModItems.init();
         LootCase.init();
         Recipies.init();
+        ModStat.init();
     }
 
     /**
      * Registration that must run after registries are frozen but before the
      * game runs; loaders call this from their common-setup phase (thread-safe
-     * context). Nothing needs it since 26.4 made the case's dispenser behavior data.
+     * context).
      */
     public static void commonSetup() {
+        ModStat.createAll();
     }
 }

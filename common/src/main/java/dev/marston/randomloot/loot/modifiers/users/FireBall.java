@@ -4,6 +4,7 @@ import dev.marston.randomloot.loot.modifiers.AbstractModifier;
 import dev.marston.randomloot.loot.modifiers.Stored;
 import dev.marston.randomloot.loot.modifiers.UseModifier;
 import dev.marston.randomloot.loot.modifiers.TraitDispatch;
+import dev.marston.randomloot.stats.ModStat;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
@@ -35,6 +36,7 @@ public class FireBall extends AbstractModifier implements UseModifier {
 		level.addFreshEntity(largefireball);
 
 		TraitDispatch.spendDurability(player.getItemInHand(hand), this.damage.get(), player, EquipmentSlot.MAINHAND);
+		ModStat.FIREBALLS_THROWN.award(player);
 
 		return true;
 	}
