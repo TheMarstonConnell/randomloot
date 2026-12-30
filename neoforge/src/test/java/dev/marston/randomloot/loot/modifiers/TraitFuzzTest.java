@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import org.jetbrains.annotations.Nullable;
 import java.util.regex.Pattern;
@@ -216,12 +217,12 @@ class TraitFuzzTest {
 		RandomSource random = RandomSource.create(3);
 		Map<String, Set<String>> known = new TreeMap<>();
 		Map<String, Set<String>> made = new TreeMap<>();
-		Map<String, List<Spot>> spots = new TreeMap<>();
+		Map<String, Integer> times = new HashMap<>();
 		for (int i = 0; i < DEFINITIONS; i++) {
 			JsonObject json = TraitFuzz.definition(random);
 			boolean asks = i < DEFINITIONS / 5;
 			for (Spot spot : spots(json, json, "trait", new ArrayList<>())) {
-				spots.computeIfAbsent(spot.place, place -> new ArrayList<>()).add(spot);
+				times.merge(spot.place, 1, Integer::sum);
 				made.computeIfAbsent(spot.place, place -> new TreeSet<>()).addAll(spot.object.keySet());
 				spot.object.entrySet().forEach(field -> {
 					words(field.getValue()).forEach(word -> made.computeIfAbsent(optionsOf(spot.place, field.getKey()), place -> new TreeSet<>()).add(word));
@@ -250,7 +251,7 @@ class TraitFuzzTest {
 				.map(option -> place + ": " + option).filter(REFUSED.asMatchPredicate().negate()).forEach(never::add));
 		assertEquals(List.of(), never);
 		for (String type : TraitFuzz.types()) {
-			assertTrue(spots.get(type).size() > 100, type + " came up only " + spots.get(type).size() + " times");
+			assertTrue(times.getOrDefault(type, 0) > 100, type + " came up only " + times.get(type) + " times");
 		}
 	}
 

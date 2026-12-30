@@ -544,7 +544,10 @@ public final class TraitEffectGameTests {
 				  "effects": [{ "type": "pull_items", "on": "block_break", "instant": true, "radius": 1, "items": "minecraft:coal", "cost": 7 }] }""",
 				"pd/randomloot/trait/click.json", """
 				{ "name": "Click", "description": "x", "fits": ["#any"],
-				  "effects": [{ "type": "pull_items", "on": "use", "instant": true, "radius": 1, "cost": 7 }, { "type": "give", "what": "health", "on": "use", "amount": 1, "cost": 50 }] }"""), () -> {
+				  "effects": [{ "type": "pull_items", "on": "use", "instant": true, "radius": 1, "cost": 7 }, { "type": "give", "what": "health", "on": "use", "amount": 1, "cost": 50 }] }""",
+				"pd/randomloot/trait/near.json", """
+				{ "name": "Near", "description": "x", "fits": ["#any"],
+				  "effects": [{ "type": "pull_items", "on": "use", "radius": 3, "items": "minecraft:coal", "cost": 7 }] }"""), () -> {
 			ItemStack unlucky = newTool(ToolType.PICKAXE, "pd:pull");
 			TraitDispatch.blockBroken(unlucky, Blocks.STONE.defaultBlockState(), helper.absolutePos(new BlockPos(1, 5, 1)), player);
 			ItemStack lucky = newTool(ToolType.PICKAXE, "pd:pull");
@@ -566,6 +569,15 @@ public final class TraitEffectGameTests {
 			rightClick(helper, player, null);
 			helper.assertTrue(clicked.getDamageValue() == 7 && player.getHealth() == 10,
 					"only the first effect should answer it, cost " + clicked.getDamageValue() + ", health " + player.getHealth());
+			ItemStack near = newTool(ToolType.PICKAXE, "pd:near");
+			player.setItemInHand(InteractionHand.MAIN_HAND, near);
+			coal.setPos(player.position().add(0.2, player.getBbHeight() / 2, 0));
+			rightClick(helper, player, null);
+			helper.assertTrue(near.getDamageValue() == 0, "what is close enough to pick up is not pulled, so costs nothing");
+			coal.setPos(player.position().add(2, 0, 0));
+			rightClick(helper, player, null);
+			helper.assertTrue(near.getDamageValue() == 7 && coal.getDeltaMovement().x < 0, "further away it is, cost " + near.getDamageValue());
+			player.setItemInHand(InteractionHand.MAIN_HAND, clicked);
 			coal.discard();
 			rightClick(helper, player, null);
 			helper.assertTrue(clicked.getDamageValue() == 57 && player.getHealth() == 11,

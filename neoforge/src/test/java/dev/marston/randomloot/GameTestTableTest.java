@@ -27,12 +27,8 @@ class GameTestTableTest {
 	void everyBodyHasARow() throws IOException {
 		// A body is a public static void method taking only the helper, in any class of the package.
 		// A row cannot be traced back to its method, so this compares counts.
-		Path dir = Path.of("").toAbsolutePath();
-		while (!Files.exists(dir.resolve("settings.gradle"))) {
-			dir = dir.getParent();
-		}
 		List<String> bodies;
-		try (Stream<Path> files = Files.list(dir.resolve("common/src/main/java/dev/marston/randomloot/gametest"))) {
+		try (Stream<Path> files = Files.list(Repo.file("common/src/main/java/dev/marston/randomloot/gametest"))) {
 			bodies = files.map(file -> file.getFileName().toString().replace(".java", ""))
 					.flatMap(GameTestTableTest::bodiesOf).sorted().toList();
 		}

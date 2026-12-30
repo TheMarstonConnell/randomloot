@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
+import dev.marston.randomloot.Repo;
 import dev.marston.randomloot.loot.GearRoll;
 import dev.marston.randomloot.loot.ToolType;
 import dev.marston.randomloot.loot.TraitEligibility.GearContext;
@@ -48,19 +49,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Trait definitions: the mod's own files, and what a datapack can and cannot do with them. */
 class TraitDefinitionTest {
 
-	private static final Path OWN = repo().resolve("common/src/main/resources");
+	private static final Path OWN = Repo.file("common/src/main/resources");
 	private static final RegistryAccess REGISTRIES = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
 
 	@TempDir
 	Path packs;
-
-	private static Path repo() {
-		Path dir = Path.of("").toAbsolutePath();
-		while (!Files.exists(dir.resolve("settings.gradle"))) {
-			dir = dir.getParent();
-		}
-		return dir;
-	}
 
 	@AfterEach
 	void restore() {
@@ -425,7 +418,7 @@ class TraitDefinitionTest {
 
 	@Test
 	void everyEffectTypeIsDocumented() throws IOException {
-		String guide = Files.readString(repo().resolve("TRAITS.md"));
+		String guide = Files.readString(Repo.file("TRAITS.md"));
 		for (String type : TraitEffectTypes.names()) {
 			assertTrue(guide.contains("| `" + type + "` |"), "TRAITS.md has no row for " + type);
 		}
@@ -434,7 +427,7 @@ class TraitDefinitionTest {
 	/** Every example of an effect, a list of them or a {@code when} in the guide has to load. */
 	@Test
 	void theGuidesExamplesLoad() throws IOException {
-		String guide = Files.readString(repo().resolve("TRAITS.md"));
+		String guide = Files.readString(Repo.file("TRAITS.md"));
 		int loaded = 0;
 		for (String part : guide.substring(guide.indexOf("## Effects")).split("```json\n")) {
 			String example = part.contains("```") ? part.substring(0, part.indexOf("```")).strip() : "";
