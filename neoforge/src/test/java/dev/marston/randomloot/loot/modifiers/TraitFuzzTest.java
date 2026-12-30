@@ -20,6 +20,14 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import org.jetbrains.annotations.Nullable;
+import java.util.regex.Pattern;
+import java.util.regex.Matcher;
+import java.util.TreeSet;
+import java.util.TreeMap;
+import java.util.Set;
+import java.util.Map;
+import java.util.HashMap;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -192,6 +200,126 @@ class TraitFuzzTest {
 			}
 		}
 		assertTrue(refused > DEFINITIONS / 2, "most should be refused, not " + refused);
+	}
+
+	/**
+	 * The loader names the fields it knows and the options it takes when a definition has
+	 * another one. So whatever is new in the loader fails here until the generator has it.
+	 */
+	@Test
+	void everythingTheLoaderTakesCanComeUp() {
+		RandomSource random = RandomSource.create(3);
+		Map<String, Set<String>> known = new TreeMap<>();
+		Map<String, Set<String>> made = new TreeMap<>();
+		Map<String, List<JsonElement>> values = new HashMap<>();
+		Map<String, List<Spot>> spots = new TreeMap<>();
+		for (int i = 0; i < DEFINITIONS; i++) {
+			JsonObject json = TraitFuzz.definition(random);
+			boolean asks = i < DEFINITIONS / 5;
+			for (Spot spot : spots(json, json, "trait", new ArrayList<>())) {
+				spots.computeIfAbsent(spot.place, place -> new ArrayList<>()).add(spot);
+				made.computeIfAbsent(spot.place, place -> new TreeSet<>()).addAll(spot.object.keySet());
+				spot.object.entrySet().forEach(field -> {
+					values.computeIfAbsent(field.getKey(), key -> new ArrayList<>()).add(field.getValue());
+					words(field.getValue()).forEach(word -> made.computeIfAbsent(optionsOf(spot.place, field.getKey()), place -> new TreeSet<>()).add(word));
+				});
+				if (asks) {
+					ask(spot, "nonsense", new JsonPrimitive(1), "expected \\[(.*)]", known, spot.place);
+					for (String key : List.copyOf(spot.object.keySet())) {
+						if (!words(spot.object.get(key)).isEmpty()) {
+							ask(spot, key, new JsonPrimitive("nonsense"), "should be one of \\[(.*)], not", known, optionsOf(spot.place, key));
+						}
+					}
+				}
+			}
+		}
+		assertTrue(known.size() > 60 && known.get("trait").contains("found_in") && known.get("count.on").contains("shield_block"), known.toString());
+
+		List<String> never = new ArrayList<>();
+		known.forEach((place, options) -> {
+			for (String option : options) {
+				if (made.getOrDefault(place, Set.of()).contains(option)) {
+					continue;
+				}
+				boolean isField = spots.containsKey(place);
+				String owner = isField ? place : place.substring(0, Math.max(0, place.lastIndexOf('.')));
+				String key = isField ? option : place.substring(place.lastIndexOf('.') + 1);
+				List<JsonElement> tried = isField ? values.getOrDefault(option, List.of()) : List.of(new JsonPrimitive(option));
+				// The loader may know it, and refuse it there whatever the rest says.
+				boolean refused = !tried.isEmpty() && spots.containsKey(owner) && spots.get(owner).stream().filter(spot -> isField || spot.object.has(key)).limit(200)
+						.noneMatch(spot -> with(spot, key, tried.get(random.nextInt(tried.size()))) == null);
+				if (!refused) {
+					never.add(place + ": " + option);
+				}
+			}
+		});
+		assertEquals(List.of(), never);
+		for (String type : TraitFuzz.types()) {
+			assertTrue(spots.get(type).size() > 100, type + " came up only " + spots.get(type).size() + " times");
+		}
+	}
+
+	/** Where a field's options are counted: together for one that takes the same ones wherever it is. */
+	private static String optionsOf(String place, String key) {
+		return Set.of("when", "not", "any_of", "all_of").contains(key) ? "state" : key.equals("from") ? key : place + "." + key;
+	}
+
+	/** An object somewhere in a definition, and what kind of object that is. */
+	private record Spot(JsonObject definition, JsonObject object, String place) {
+	}
+
+	private static List<Spot> spots(JsonObject definition, JsonObject object, String place, List<Spot> into) {
+		into.add(new Spot(definition, object, place));
+		object.entrySet().forEach(field -> {
+			// These belong to the game, which has its own idea of what is in them.
+			if (Set.of("requirements", "particle", "text").contains(field.getKey())) {
+				return;
+			}
+			List<JsonElement> inside = field.getValue() instanceof JsonArray list ? list.asList() : List.of(field.getValue());
+			for (JsonElement json : inside) {
+				if (json instanceof JsonObject child) {
+					String kind = child.has("type") ? ModifierRegistry.tagOf(child.get("type").getAsString())
+							: child.has("base") ? "growing number" : child.has("operation") || field.getKey().equals("per_level") ? "change"
+							: Set.of("when", "not", "any_of", "all_of").contains(field.getKey()) && !place.equals("found_in") ? "check"
+							: child.has("from") ? "live number" : field.getKey().equals("any_of") ? "habitat" : field.getKey();
+					spots(definition, child, kind, into);
+				}
+			}
+		});
+		return into;
+	}
+
+	/** The text of a field that has a word, or a list of them. */
+	private static List<String> words(JsonElement json) {
+		return (json instanceof JsonArray list ? list.asList() : List.of(json)).stream()
+				.filter(entry -> entry.isJsonPrimitive() && entry.getAsJsonPrimitive().isString()).map(JsonElement::getAsString).toList();
+	}
+
+	/** What the loader says to the definition with {@code value} at {@code key}, or null if it takes it. */
+	@Nullable
+	private static String with(Spot spot, String key, JsonElement value) {
+		JsonElement before = spot.object.get(key);
+		spot.object.add(key, value);
+		try {
+			TraitDeclaration.read("fuzz:x", spot.definition, OPS, false);
+			return null;
+		} catch (JsonParseException e) {
+			return String.valueOf(e.getMessage());
+		} finally {
+			if (before == null) {
+				spot.object.remove(key);
+			} else {
+				spot.object.add(key, before);
+			}
+		}
+	}
+
+	private static void ask(Spot spot, String key, JsonElement value, String answer, Map<String, Set<String>> known, String place) {
+		String message = with(spot, key, value);
+		Matcher matcher = Pattern.compile(answer).matcher(String.valueOf(message));
+		if (matcher.find()) {
+			known.computeIfAbsent(place, x -> new TreeSet<>()).addAll(List.of(matcher.group(1).split(", ")));
+		}
 	}
 
 	/** As many of the largest weights as a file can hold add up to more than an int. */

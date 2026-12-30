@@ -2705,7 +2705,7 @@ public final class GameTestBodies {
 							+ used.stream().map(definitions::get).collect(Collectors.joining("\n")), e);
 				}
 			}
-			clearFuzzArena(helper);
+			removeFuzzArena(helper);
 			player.discard();
 			other.discard();
 		});
@@ -2753,7 +2753,7 @@ public final class GameTestBodies {
 						&& cow.getActiveEffects().isEmpty() && player.getActiveEffects().isEmpty(), made);
 				helper.assertTrue(level.getEntities(null, arena).size() == entities, "it made an entity: " + made);
 			}
-			clearFuzzArena(helper);
+			removeFuzzArena(helper);
 			player.discard();
 		});
 		helper.succeed();
@@ -2773,9 +2773,9 @@ public final class GameTestBodies {
 				.toArray(String[]::new));
 	}
 
-	/** Out of reach of the other tests, which run next to this one. */
+	/** Out of reach of the other tests, which run next to this one: an effect goes up to 64 blocks. */
 	private static BlockPos fuzzFloor(GameTestHelper helper) {
-		return helper.absolutePos(BlockPos.ZERO).above(60);
+		return helper.absolutePos(BlockPos.ZERO).above(200);
 	}
 
 	/** Removes what a round left behind, before it gets to tick. */
@@ -2784,8 +2784,20 @@ public final class GameTestBodies {
 		for (BlockPos pos : BlockPos.betweenClosed(floor.offset(-7, -5, -7), floor.offset(7, 8, 7))) {
 			helper.getLevel().setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
 		}
-		helper.getLevel().getEntities((Entity) null, new AABB(floor).inflate(24), e -> !(e instanceof ServerPlayer))
+		helper.getLevel().getEntities((Entity) null, new AABB(floor).inflate(100), e -> !(e instanceof ServerPlayer))
 				.forEach(Entity::discard);
+	}
+
+	/** Also what effects with a long reach left farther out. */
+	private static void removeFuzzArena(GameTestHelper helper) {
+		clearFuzzArena(helper);
+		ServerLevel level = helper.getLevel();
+		BlockPos floor = fuzzFloor(helper);
+		for (BlockPos pos : BlockPos.betweenClosed(floor.offset(-70, -70, -70), floor.offset(70, 70, 70))) {
+			if (level.isLoaded(pos) && !level.getBlockState(pos).isAir()) {
+				level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+			}
+		}
 	}
 
 	private static BlockPos resetFuzzArena(GameTestHelper helper) {
@@ -3365,7 +3377,7 @@ public final class GameTestBodies {
 			cow.setOnGround(true);
 			player.getMainHandItem().hurtEnemy(cow, player);
 			helper.assertTrue(level.getBlockState(soil.above()).is(Blocks.SOUL_FIRE), "should light the target's feet, there is " + level.getBlockState(soil.above()));
-			clearFuzzArena(helper);
+			removeFuzzArena(helper);
 			player.discard();
 		});
 		helper.succeed();
@@ -3437,7 +3449,7 @@ public final class GameTestBodies {
 				border.setCenter(x, z);
 				border.setSize(size);
 			}
-			clearFuzzArena(helper);
+			removeFuzzArena(helper);
 			player.discard();
 		});
 		helper.succeed();
