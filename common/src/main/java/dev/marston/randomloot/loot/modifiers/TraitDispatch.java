@@ -14,7 +14,6 @@ import java.util.WeakHashMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
-import java.util.stream.IntStream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
@@ -338,8 +337,11 @@ public final class TraitDispatch {
 		return multiplier;
 	}
 
+	/** More than any gear has, and far from what an int holds. */
+	private static final float MAX_WEAR = 1_000_000;
+
 	/**
-	 * Spends durability on gear, giving its Unbreaking trait a roll per point first. Every
+	 * Spends durability on gear, after its effects have changed how much (Unbreaking). Every
 	 * cost goes through here, so that a maxed "Unbreakable" tool really is. Never call
 	 * {@code hurtAndBreak} on loot gear directly.
 	 */
@@ -355,26 +357,29 @@ public final class TraitDispatch {
 
 	/**
 	 * Worn armor is damaged inside vanilla, which asks here how much of
-	 * {@code durabilityDamage} the piece should really take. Unbreaking gets a roll per
-	 * point, as it does for a tool. Both loaders charge the whole points of what comes
-	 * back, so those are the points that are rolled. A piece still in its reveal roll
-	 * gets no roll: it is charged what vanilla asked for.
+	 * {@code durabilityDamage} the piece should really take. Its effects change that,
+	 * as they do for a tool. Both loaders charge the whole points of what comes back, so
+	 * those are what is changed. For a piece still in its reveal roll nothing changes: it is
+	 * charged what vanilla asked for.
 	 */
 	public static float armorDurability(ItemStack armor, LivingEntity wearer, float durabilityDamage) {
-		return effects(armor, each -> each.spared != null).isEmpty() ? durabilityDamage
+		return effects(armor, each -> each.wear != null).isEmpty() ? durabilityDamage
 				: remaining(armor, (int) durabilityDamage, wearer);
 	}
 
-	/** What is left of {@code points} once each Unbreaking effect has had its rolls. */
+	/** What the effects make of {@code points}. A part of a point is the chance of a whole one. */
 	private static int remaining(ItemStack gear, int points, LivingEntity holder) {
+		if (points <= 0) {
+			return points;
+		}
 		TraitEvent event = TraitEvent.hold(gear, holder);
-		for (TraitEffect effect : effects(gear, each -> each.spared != null)) {
+		float left = points;
+		for (TraitEffect effect : effects(gear, each -> each.wear != null)) {
 			if (effect.allows(event)) {
-				float chance = effect.at(effect.spared);
-				points = (int) IntStream.range(0, points).filter(i -> holder.getRandom().nextFloat() > chance).count();
+				left = effect.wear.of(event, left);
 			}
 		}
-		return points;
+		return (int) Math.floor(Math.min(left, MAX_WEAR) + holder.getRandom().nextDouble());
 	}
 
 	/** The gear's effects that match, in the order it carries them. None while it is in its reveal roll. */

@@ -1,7 +1,7 @@
 {
   "name": "Unbreaking",
   "color": "aqua",
-  "description": "This tool has a {chance:percent}% chance of not taking damage.",
+  "description": "This tool has a {reduce:percent}% chance of not taking damage.",
   "fits": [
     "#any"
   ],
@@ -15,8 +15,8 @@
   ],
   "effects": [
     {
-      "type": "unbreaking",
-      "chance": {
+      "type": "change_durability",
+      "reduce": {
         "base": 0.2,
         "per_level": 0.2
       }

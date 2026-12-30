@@ -94,6 +94,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -564,11 +565,10 @@ public final class GameTestBodies {
 	}
 
 	/**
-	 * Unbreaking has one rule for tools and worn armor: a roll for every point of
-	 * durability. Armor used to get a single roll that cancelled the whole hit or none of
-	 * it, so at Unbreaking's first level (20%) a 100-point hit cost the piece 0 or 100.
-	 * Rolled per point it lands in between; all 100 falling the same way is a 1 in
-	 * several billion chance.
+	 * Unbreaking has one rule for tools and worn armor: it saves its share of every cost,
+	 * and what is left of a point is the chance of a whole one. Armor used to get a single
+	 * roll that cancelled the whole hit or none of it, so at Unbreaking's first level (20%)
+	 * a 100-point hit cost the piece 0 or 100.
 	 */
 	public static void unbreakingRollsPerDurabilityPoint(GameTestHelper helper) {
 		ServerPlayer player = survivalPlayerHolding(helper, newTool(ToolType.SWORD));
@@ -577,12 +577,12 @@ public final class GameTestBodies {
 		helper.assertTrue(axe.getMaxDamage() > 100, "the axe has to survive 100 points to be measured");
 		TraitDispatch.spendDurability(axe, 100, player, EquipmentSlot.MAINHAND);
 		helper.assertTrue(axe.getDamageValue() > 0 && axe.getDamageValue() < 100,
-				"a tool should roll Unbreaking per point, spent " + axe.getDamageValue() + " of 100");
+				"a tool should save a share of the points, spent " + axe.getDamageValue() + " of 100");
 
 		ItemStack chestplate = newArmor(ToolType.CHESTPLATE, "unbreaking");
 		float charged = TraitDispatch.armorDurability(chestplate, player, 100.0f);
 		helper.assertTrue(charged > 0.0f && charged < 100.0f,
-				"worn armor should roll Unbreaking per point, charged " + charged + " of 100");
+				"worn armor should save a share of the points, charged " + charged + " of 100");
 
 		// A piece without the trait is charged exactly what vanilla asked for.
 		helper.assertTrue(TraitDispatch.armorDurability(newArmor(ToolType.CHESTPLATE), player, 2.5f) == 2.5f,
@@ -2527,7 +2527,7 @@ public final class GameTestBodies {
 				  "effects": [{ "type": "give", "what": "durability", "target": "holder", "on": "hit", "amount": 10, "cooldown": 60 }] }
 				""", "any/randomloot/trait/cull.json", """
 				{ "name": "Cull", "description": "x", "fits": ["#weapons"],
-				  "effects": [{ "type": "execute", "on": "hit", "target": "nearby_entities", "radius": 4,
+				  "effects": [{ "type": "bonus_damage", "amount": 1000000, "on": "hit", "target": "nearby_entities", "radius": 4,
 				                "nearby_type": "minecraft:zombie", "cost": 7 }] }
 				""", "any/randomloot/trait/storm.json", """
 				{ "name": "Storm", "description": "x", "fits": ["#weapons"],
@@ -2551,10 +2551,10 @@ public final class GameTestBodies {
 			LivingEntity zombie = helper.spawn(EntityTypes.ZOMBIE, new BlockPos(2, 2, 1));
 			TraitDispatch.hit(cull, cow, player);
 			helper.assertTrue(zombie.isDeadOrDying() && cow.isAlive() && player.isAlive(),
-					"only the nearby zombie should be executed");
+					"only the nearby zombie should be killed");
 			helper.assertTrue(cull.getDamageValue() == 8, "the run should cost 7, and the hit 1: " + cull.getDamageValue());
 			TraitDispatch.hit(cull, cow, player);
-			helper.assertTrue(cull.getDamageValue() == 9, "with nobody to execute it should cost nothing: "
+			helper.assertTrue(cull.getDamageValue() == 9, "with nobody to kill it should cost nothing: "
 					+ cull.getDamageValue());
 
 			// Lightning turns a pig into something else, so every pig that was struck is gone.
@@ -3962,7 +3962,7 @@ public final class GameTestBodies {
 				  "effects": [{ "type": "give", "what": "experience", "on": "block_break", "amount": 3, "keep_amount": true, "every": 10, "every_tooltip": "{percent}%", "charge": 5 }] }""",
 				"ch/randomloot/trait/end.json", """
 				{ "name": "End", "description": "x", "fits": ["#any"],
-				  "effects": [{ "type": "execute", "on": "hit", "cost": 7 }] }"""), () -> {
+				  "effects": [{ "type": "bonus_damage", "amount": 1000000, "on": "hit", "cost": 7 }] }"""), () -> {
 			ServerLevel level = helper.getLevel();
 			ItemStack pick = newTool(ToolType.PICKAXE, "ch:trail");
 			ServerPlayer player = survivalPlayerHolding(helper, pick);
@@ -3994,7 +3994,7 @@ public final class GameTestBodies {
 			cow.setHealth(0);
 			TraitDispatch.hit(end, cow, player);
 			helper.assertTrue(end.getDamageValue() == 1,
-					"failing to execute should only cost the hit's own point, cost " + end.getDamageValue());
+					"failing to hurt should only cost the hit's own point, cost " + end.getDamageValue());
 			helper.succeed();
 		});
 	}
@@ -4061,6 +4061,94 @@ public final class GameTestBodies {
 				}
 			}
 		});
+		helper.succeed();
+	}
+
+	/** Changing how fast gear wears, and the potion effects somebody has. */
+	public static void durabilityAndPotionEffectsChange(GameTestHelper helper) {
+		String each = """
+				{ "name": "X", "description": "x", "fits": ["#any"], "effects": [%s] }""";
+		withPack(helper, writePack(
+				"cd/randomloot/trait/rusty.json", each.formatted("""
+						{ "type": "change_durability", "multiply": 3, "when": "crouching" }"""),
+				"cd/randomloot/trait/half.json", each.formatted("""
+						{ "type": "change_durability", "reduce": 0.5 }"""),
+				"cd/randomloot/trait/tough.json", each.formatted("""
+						{ "type": "change_durability", "max": 2 }"""),
+				"cd/randomloot/trait/brew.json", each.formatted("""
+						{ "type": "change_effects", "on": "use", "kind": "beneficial", "multiply": 2, "add_levels": 1, "max": 20 }"""),
+				"cd/randomloot/trait/cure.json", each.formatted("""
+						{ "type": "change_effects", "on": "use", "kind": "harmful", "add_seconds": -4, "add_levels": -1 }"""),
+				"cd/randomloot/trait/burn.json", each.formatted("""
+						{ "type": "change_effects", "on": "hold", "effect": "minecraft:speed", "multiply": 0.5 }""")), () -> {
+			ServerPlayer player = survivalPlayerHolding(helper, ItemStack.EMPTY);
+			ItemStack rusty = oldGear(player, ToolType.PICKAXE, "cd:rusty", tag -> { });
+			TraitDispatch.spendDurability(rusty, 5, player, EquipmentSlot.MAINHAND);
+			helper.assertTrue(rusty.getDamageValue() == 5, "standing, it should wear as usual");
+			player.setPose(Pose.CROUCHING);
+			TraitDispatch.spendDurability(rusty, 5, player, EquipmentSlot.MAINHAND);
+			player.setPose(Pose.STANDING);
+			helper.assertTrue(rusty.getDamageValue() == 20, "crouching, three times as fast: " + rusty.getDamageValue());
+			ItemStack tough = oldGear(player, ToolType.PICKAXE, "cd:tough", tag -> { });
+			TraitDispatch.spendDurability(tough, 50, player, EquipmentSlot.MAINHAND);
+			helper.assertTrue(tough.getDamageValue() == 2, "at most 2 at once: " + tough.getDamageValue());
+			ItemStack half = oldGear(player, ToolType.PICKAXE, "cd:half", tag -> { });
+			for (int i = 0; i < 200; i++) {
+				TraitDispatch.spendDurability(half, 1, player, EquipmentSlot.MAINHAND);
+			}
+			// Outside this is less likely than one in a billion.
+			helper.assertTrue(half.getDamageValue() > 50 && half.getDamageValue() < 150, "about half of 200: " + half.getDamageValue());
+
+			player.addEffect(new MobEffectInstance(MobEffects.SPEED, 100, 0));
+			player.addEffect(new MobEffectInstance(MobEffects.HASTE, 300, 0));
+			player.addEffect(new MobEffectInstance(MobEffects.POISON, 100, 1));
+			player.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 1000, 0));
+			player.addEffect(new MobEffectInstance(MobEffects.HUNGER, 60, 3));
+			player.addEffect(new MobEffectInstance(MobEffects.STRENGTH, MobEffectInstance.INFINITE_DURATION, 0));
+			TraitDispatch.use(oldGear(player, ToolType.PICKAXE, "cd:brew", tag -> { }), player);
+			assertEffect(helper, player, MobEffects.SPEED, 200, 1);
+			assertEffect(helper, player, MobEffects.HASTE, 400, 1);
+			assertEffect(helper, player, MobEffects.STRENGTH, MobEffectInstance.INFINITE_DURATION, 1);
+			assertEffect(helper, player, MobEffects.POISON, 100, 1);
+			TraitDispatch.use(oldGear(player, ToolType.PICKAXE, "cd:cure", tag -> { }), player);
+			assertEffect(helper, player, MobEffects.SPEED, 200, 1);
+			assertEffect(helper, player, MobEffects.POISON, 20, 0);
+			helper.assertTrue(!player.hasEffect(MobEffects.WEAKNESS) && !player.hasEffect(MobEffects.HUNGER),
+					"below its first level, or out of time, an effect should end");
+			ItemStack burn = oldGear(player, ToolType.PICKAXE, "cd:burn", tag -> { });
+			for (int tick = 0; tick < 50; tick++) {
+				TraitDispatch.tick(burn, player);
+			}
+			// The game's own countdown takes one more each tick.
+			assertEffect(helper, player, MobEffects.SPEED, 150, 1);
+			TraitDispatch.tick(oldGear(player, ToolType.SWORD, "overgrown", tag -> { }), player);
+			helper.assertTrue(!player.hasEffect(MobEffects.POISON), "Overgrown should cure poison");
+		});
+		helper.succeed();
+	}
+
+	private static void assertEffect(GameTestHelper helper, LivingEntity entity, Holder<MobEffect> effect, int ticks, int amplifier) {
+		MobEffectInstance active = entity.getEffect(effect);
+		helper.assertTrue(active != null && active.getDuration() == ticks && active.getAmplifier() == amplifier,
+				"should have " + effect.getRegisteredName() + " " + amplifier + " for " + ticks + " ticks, has " + active);
+	}
+
+	/** Executioner is a hit that nothing survives, on what has little health left. Its advancement is for any effect that did something. */
+	public static void executionerFinishesTheWeak(GameTestHelper helper) {
+		ServerPlayer player = survivalPlayerHolding(helper, newTool(ToolType.SWORD, "executioner"));
+		LivingEntity golem = helper.spawn(EntityTypes.IRON_GOLEM, new BlockPos(1, 2, 1));
+		var advancement = helper.getLevel().getServer().getAdvancements().get(Identifier.fromNamespaceAndPath(RandomLoot.MODID, "executioner_kill"));
+		golem.setHealth(golem.getMaxHealth() * 0.3f);
+		TraitDispatch.hit(player.getMainHandItem(), golem, player);
+		helper.assertTrue(golem.isAlive() && !player.getAdvancements().getOrStartProgress(advancement).isDone(), "should spare it at 30% health");
+		LivingEntity dead = helper.spawn(EntityTypes.COW, new BlockPos(1, 2, 1));
+		dead.setHealth(0);
+		TraitDispatch.hit(player.getMainHandItem(), dead, player);
+		helper.assertFalse(player.getAdvancements().getOrStartProgress(advancement).isDone(), "what the hit itself killed is not executed");
+		golem.setHealth(golem.getMaxHealth() * 0.15f);
+		TraitDispatch.hit(player.getMainHandItem(), golem, player);
+		helper.assertTrue(golem.isDeadOrDying(), "should kill it at 15% health");
+		helper.assertTrue(player.getAdvancements().getOrStartProgress(advancement).isDone(), "and that is an advancement");
 		helper.succeed();
 	}
 
@@ -4283,7 +4371,7 @@ public final class GameTestBodies {
 
 	/**
 	 * Armor XP per hit is capped at the wearer's max health. The reported damage is not
-	 * capped at the wearer's health - /kill and Executioner pass Float.MAX_VALUE - which
+	 * capped at the wearer's health - /kill passes Float.MAX_VALUE - which
 	 * used to round to Integer.MAX_VALUE XP: ~22 levels at once, or a negative total.
 	 */
 	public static void armorXpIsCapped(GameTestHelper helper) {

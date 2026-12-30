@@ -13,7 +13,6 @@ import com.google.gson.JsonParseException;
 import com.mojang.serialization.Codec;
 import dev.marston.randomloot.Config;
 import dev.marston.randomloot.RandomLoot;
-import dev.marston.randomloot.advancements.ModCriteria;
 import dev.marston.randomloot.loot.LootUtils;
 import dev.marston.randomloot.loot.modifiers.Conditions.When;
 import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
@@ -24,9 +23,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Random;
 import java.util.Set;
+import java.util.function.BinaryOperator;
 import java.util.function.ToDoubleFunction;
 import java.util.function.ToLongFunction;
-import java.util.function.BinaryOperator;
+import java.util.function.ToDoubleBiFunction;
+import java.util.stream.Stream;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -181,6 +182,15 @@ final class HolderEffects {
 		}
 	}
 
+	/** Refuses what only makes sense for something that happens. */
+	private static void lasts(JsonFields f, String... keys) {
+		for (String key : keys) {
+			if (f.has(key)) {
+				throw new JsonParseException(f.at(key) + " does not work here: this lasts as long as its when holds");
+			}
+		}
+	}
+
 	static void register() {
 		action("apply_effect", (f, trigger) -> {
 			Holder<MobEffect> effect = effect(f);
@@ -197,30 +207,55 @@ final class HolderEffects {
 					&& subject.addEffect(new MobEffectInstance(effect, Math.round(fx.at(seconds) * 20),
 							Math.max(0, fx.whole(amplifier)), ambient, particles));
 		});
-		action("remove_effect", (f, trigger) -> {
-			Holder<MobEffect> effect = effect(f);
-			return fx -> fx.act = (event, subject) -> subject.removeEffect(effect);
-		});
-		action("extend_effects", On.HOLD, Target.HOLDER, 0, (f, trigger) -> {
-			LevelValue multiplier = f.level("multiplier");
-			LevelValue max = f.notNegative("max", f.level("max", 600));
-			MobEffectCategory kind = f.choice("kind", MobEffectCategory.class, MobEffectCategory.BENEFICIAL);
+		action("change_effects", (f, trigger) -> {
+			if (Stream.of("multiply", "add_seconds", "add_levels").noneMatch(f::has)) {
+				throw new JsonParseException(f.at("multiply") + ", add_seconds or add_levels is missing");
+			}
+			if (f.has("effect") && f.has("kind")) {
+				throw new JsonParseException(f.at("effect") + " and " + f.at("kind") + " cannot go together");
+			}
+			Holder<MobEffect> only = f.has("effect") ? effect(f) : null;
+			MobEffectCategory kind = f.choice("kind", MobEffectCategory.class, null);
+			LevelValue multiply = f.notNegative("multiply", f.optionalLevel("multiply", 1));
+			LevelValue addSeconds = f.optionalLevel("add_seconds", 0);
+			LevelValue addLevels = f.optionalLevel("add_levels", 0);
+			LevelValue max = f.notNegative("max", f.optionalLevel("max", 600));
+			boolean always = !f.has("interval");
+			if (f.has("add_seconds") || f.has("add_levels")) {
+				needsPace(f, trigger);
+			}
 			return fx -> fx.act = (event, subject) -> {
 				boolean acted = false;
-				// A copy, since addEffect changes the list. None and infinite cannot get longer.
+				// A copy, since this changes the list.
 				for (MobEffectInstance active : List.copyOf(subject.getActiveEffects())) {
-					int ticks = active.getDuration();
-					if (active.getEffect().value().getCategory() != kind || ticks <= 0) {
+					if (only != null ? !active.getEffect().equals(only) : kind != null && active.getEffect().value().getCategory() != kind) {
 						continue;
 					}
-					// Held, it gives back a tick now and then; anything else happens once, so that adds all of it.
-					int longer = event.on() != On.HOLD
-							? (int) Math.min((double) ticks * fx.at(multiplier), Math.min(fx.at(max), 1_000_000) * 20.0)
-							: event.level().getRandom().nextFloat() < 1.0f - 1.0f / fx.at(multiplier) ? ticks + 1 : ticks;
-					if (longer > ticks) {
-						acted = true;
-						subject.addEffect(new MobEffectInstance(active.getEffect(), longer, active.getAmplifier(), active.isAmbient(),
-								active.isVisible(), active.showIcon()));
+					float times = fx.at(multiply);
+					int level = Math.min(active.getAmplifier() + fx.whole(addLevels), 255);
+					int ticks = active.getDuration();
+					int left = ticks;
+					if (!active.isInfiniteDuration()) {
+						// All the time, it runs down slower or faster. Anything else changes what is left at once.
+						boolean slowly = always && event.on() == On.HOLD;
+						double time = slowly ? ticks + 1 - 1.0 / times : (double) ticks * times + fx.at(addSeconds) * 20.0;
+						if (!slowly && time > ticks) {
+							time = Math.max(ticks, Math.min(time, fx.at(max) * 20.0));
+						}
+						left = (int) Math.clamp(Math.floor(time + event.level().getRandom().nextDouble()), 0, 20_000_000);
+					}
+					if (times == 0 || level < 0 || left == 0) {
+						acted |= subject.removeEffect(active.getEffect());
+					} else if (left != ticks || level != active.getAmplifier()) {
+						MobEffectInstance changed = new MobEffectInstance(active.getEffect(), left, level, active.isAmbient(),
+								active.isVisible(), active.showIcon());
+						if (left >= ticks && level >= active.getAmplifier()) {
+							acted |= subject.addEffect(changed);
+						} else {
+							// Adding never makes one shorter or weaker.
+							subject.forceAddEffect(changed, event.holder());
+							acted = true;
+						}
 					}
 				}
 				return acted;
@@ -306,7 +341,6 @@ final class HolderEffects {
 				event.serverLevel().sendParticles(ParticleTypes.PORTAL, subject.getX(), subject.getY() + 1, subject.getZ(), 32, 0.5,
 						0.5, 0.5, 0.1);
 				subject.playSound(SoundEvents.ENDERMAN_TELEPORT, 1.0f, 1.0f);
-				ModCriteria.traitUsed(event.holder(), fx.trait);
 				return true;
 			};
 		});
@@ -353,7 +387,6 @@ final class HolderEffects {
 						subject.damageCooldownTime = 0;
 						subject.thunderHit(event.serverLevel(), bolt);
 					}
-					ModCriteria.traitUsed(holder, fx.trait);
 					return true;
 				};
 			};
@@ -441,11 +474,7 @@ final class HolderEffects {
 			};
 		});
 		passive("attribute", f -> {
-			for (String key : List.of("chance", "interval", "cooldown", "every", "block_type")) {
-				if (f.has(key)) {
-					throw new JsonParseException(f.at(key) + " does not work here: an attribute lasts as long as its when holds");
-				}
-			}
+			lasts(f, "chance", "interval", "cooldown", "every", "block_type");
 			Holder<Attribute> attribute = f.decode("attribute", BuiltInRegistries.ATTRIBUTE.holderByNameCodec());
 			f.words.put("attribute", () -> Component.translatable(attribute.value().getDescriptionId()).getString().toLowerCase());
 			LevelValue amount = f.level("amount");
@@ -503,10 +532,11 @@ final class HolderEffects {
 			}
 			return conditions;
 		});
-		passive("unbreaking", f -> {
-			LevelValue chance = f.chance("chance");
-			return fx -> fx.spared = chance;
-		}, Conditions::when);
+		passive("change_durability", f -> {
+			lasts(f, "interval", "cooldown", "every", "block_type");
+			ToDoubleBiFunction<TraitEffect, Float> change = HitEffects.change(f);
+			return fx -> fx.wear = (event, points) -> (float) change.applyAsDouble(fx, points);
+		}, f -> Conditions.read(f, Set.of(On.HOLD), When.ALWAYS));
 	}
 
 	/** From -1 to 1, another one each interval. The seed keeps each piece of gear on its own schedule. */
@@ -514,4 +544,5 @@ final class HolderEffects {
 		// The large prime spreads the periods out.
 		Random random = new Random(seed ^ (level.getGameTime() / interval * 6364136223846793005L));
 		return random.nextFloat() * 2 - 1;
-	}}
+	}
+}

@@ -186,7 +186,7 @@ Some settings stay on gear as they were when it was made, such as `break_blocks`
 | `{amount_max}` | the `max` of an `amount` that follows the game; also `_times`, `_plus` and `_min` |
 | `{0.1.seconds}` | the field of the second effect inside a [group](#groups) that comes first |
 
-`apply_effect` and `remove_effect` also offer `{effect}`, the potion effect's name, and `apply_effect` offers `{tier}`, its strength starting at 1.
+`apply_effect` and `change_effects` also offer `{effect}`, the potion effect's name, and `apply_effect` offers `{tier}`, its strength starting at 1.
 
 ### `found_in`
 
@@ -282,7 +282,7 @@ This one strikes everyone near the wearer with lightning when they are hurt at n
 
 ### Conditions
 
-Every effect takes these, with a few exceptions: `unbreaking` takes only `when`, `stat_boost` only a `when` that the player's own game can check, such as `crouching` or `owner`, and only in a trait for tools, and `attribute` only `when` and `requirements`. All of them have to hold.
+Every effect takes these, with a few exceptions: `change_durability` takes only `chance`, `when` and `requirements`, `stat_boost` only a `when` that the player's own game can check, such as `crouching` or `owner`, and only in a trait for tools, and `attribute` only `when` and `requirements`. All of them have to hold.
 
 | Field | What it is |
 |---|---|
@@ -334,13 +334,14 @@ This one needs the holder to be sneaking or below half health, and not in water:
 ]
 ```
 
-This one kills a target with a fifth of its health left, and a little more each level. A description can show the number as `{when_at_most:percent}`, or as `{when_0_at_most:percent}` if it is the first of a list:
+This one kills a target with a fifth of its health left, and a little more each level. A description can show the number as `{when_at_most:percent}`, or as `{when_0_at_most:percent}` if it is the first of a list. `above` leaves out a target that the hit itself killed:
 
 ```json
 {
-  "type": "execute",
+  "type": "bonus_damage",
   "on": "hit",
-  "when": { "from": "target_health_share", "at_most": { "base": 0.2, "per_level": 0.05 } }
+  "amount": 1000000,
+  "when": { "from": "target_health_share", "above": 0, "at_most": { "base": 0.2, "per_level": 0.05 } }
 }
 ```
 
@@ -373,8 +374,7 @@ These work with any `on`, except where it says so. One with a usual event needs 
 |---|---|---|---|
 | **To anyone** | | | |
 | `apply_effect` | Gives a potion effect. | `effect`, `seconds` ↑, `amplifier` ↑ (0), `ambient` (false), `particles` (false), `only_if_absent` (false) | |
-| `remove_effect` | Takes a potion effect away. | `effect` | |
-| `extend_effects` | Makes potion effects last longer: with `hold` they run down slower, and any other event lengthens them at once, but not past `max`. | `multiplier` ↑, `kind` (`beneficial`, `harmful` or `neutral`), `max` ↑ (600 seconds) | `hold` |
+| `change_effects` | [Changes the potion effects](#changing-potion-effects) they have. | `effect` or `kind` (all of them), `multiply` ↑ (1), `add_seconds` ↑ (0), `add_levels` ↑ (0), `max` ↑ (600 seconds) | |
 | `give` | [Gives or takes](#giving-and-taking) health, food, experience, fire or durability. | `what`, `amount` ↑, `share` ↑ of the weapon's damage, `keep_amount` (false: gear keeps the amount it was made with) | |
 | `launch` | Throws in a [direction](#directions). | `direction` (`away`), `strength` ↑, `lift` ↑ (0.3 for `away`, else 0) | |
 | `teleport` | Teleports in a [direction](#directions), to ground with room to stand. | `direction` (`look`), `distance` ↑, `into_blocks` (false), `cost` ↑ (10) | `use` |
@@ -386,7 +386,6 @@ These work with any `on`, except where it says so. One with a usual event needs 
 | `explode` | Explodes at the block, or at the target. | `power` ↑ (4, at most 128) | `block_break` |
 | **Damage to anyone but the holder** | | | |
 | `bonus_damage` | Deals extra damage. With `hurt` or `shield_block` it is thorns damage. | `share` ↑ of the weapon's damage, `amount` ↑, or both | |
-| `execute` | Kills the target. Say below what health with [`when`](#asking-more-with-when). | | `hit` |
 | **Blocks** | | | |
 | `break_blocks` | Breaks more blocks in a [shape](#shapes-of-blocks). | `shape`, its size, `blocks`, `except`, `max` ↑ (64), `keep_size` (false: gear keeps the size it was made with) | `block_break` |
 | `change_blocks` | Turns blocks [into another](#changing-blocks). | `into`, and which blocks in a [shape](#shapes-of-blocks) (any but air) | |
@@ -404,7 +403,7 @@ These work with any `on`, except where it says so. One with a usual event needs 
 
 - **Crouching:** the ones marked so have `when` set to `crouching` on their usual event. Set `when` to change that. On any other event they start out without it.
 - **Which block:** the one broken or clicked. For another event, or another target, it is the one that they stand on, and `place_block` then puts its own on top.
-- **To the holder:** `teleport`, `break_blocks`, `bone_meal`, `highlight_blocks` and `extend_effects` happen to the holder unless you set a `target`, on every event. The holder is still the one who breaks and places blocks.
+- **To the holder:** `teleport`, `break_blocks`, `bone_meal` and `highlight_blocks` happen to the holder unless you set a `target`, on every event. The holder is still the one who breaks and places blocks.
 - **Weapon damage:** a `share` is of the gear's own damage, or for armor, of whatever the holder has in hand.
 
 - **Limits:** a distance or radius is at most 64 blocks, and the radius of `break_blocks`, `change_blocks`, `bone_meal` and `highlight_blocks` at most 16. One run changes at most 4,096 blocks. A trait that asks for more is refused.
@@ -425,6 +424,21 @@ These work with any `on`, except where it says so. One with a usual event needs 
 A description can show how much faster a trait with a negative `durability` wears the gear as `{rate:.1}`: 1.5 for a chance of half to lose one more point.
 
 A `message` with `whisper` is gray, and a player gets no more of them a minute than the server's config allows Living.
+
+#### Changing potion effects
+
+`change_effects` is about one `effect`, all of a `kind` (`beneficial`, `harmful` or `neutral`), or without either, every potion effect they have.
+
+- `multiply` changes the time that is left. 0 ends the effect. With `hold` and no `interval`, the effect runs down slower or faster instead: at 2 it lasts twice as long.
+- `add_seconds` and `add_levels` can be less than 0. An effect that has no time or level left ends. With `hold` they need an `interval` of at least 0.5 seconds.
+- `max` is how long making it longer can get it, in seconds. What is already longer stays.
+- One without an end keeps going, but can change its level or be ended.
+
+This makes what a player eats cure half of every harmful effect:
+
+```json
+{ "type": "change_effects", "on": "eat", "kind": "harmful", "multiply": 0.5 }
+```
 
 #### Directions
 
@@ -569,10 +583,12 @@ These change the damage or the drops themselves. They need an `on`, take the [co
 | Type | What it does | Its fields | When |
 |---|---|---|---|
 | `attribute` | Changes an attribute of the holder, such as reach or speed. | `attribute`, `amount` ↑, `operation` (`add_value`), `fluctuates` ↑ | In use, while its `when` holds |
-| `unbreaking` | Has a chance to spend no durability. | `chance` ↑ | In use, while its `when` holds |
+| `change_durability` | Changes the durability the gear is about to lose. | `reduce` ↑, `multiply` ↑, `add` ↑ and `max` ↑, as for [`change_damage`](#changing-the-hit-and-the-drops) | In use, while its `when` holds |
 | `stat_boost` | Raises mining speed, or armor's defense. | `share` ↑ | Always, or on tools while its `when` holds |
 
 None of them can be in a group.
+
+`change_durability` is about every cost, whether from mining, hitting, taking damage or an effect's own `cost`. Part of a point is the chance of a whole one, so `"reduce": 0.2` saves one point in five. `"reduce": 1` makes the gear unbreakable.
 
 `attribute` takes the id of any attribute, also one another mod adds, such as `minecraft:block_interaction_range`, `minecraft:step_height` or `minecraft:max_health`. `operation` is `add_value`, `add_multiplied_base` or `add_multiplied_total`, as in vanilla. It lasts while the gear is in use and its `when` and `requirements` hold, so it takes no `chance`, `interval`, `cooldown` or `every`. Worn pieces add up. With `fluctuates`, the bonus keeps changing: every so many seconds it is another part of `amount`, or nothing, and the gear shows how much.
 

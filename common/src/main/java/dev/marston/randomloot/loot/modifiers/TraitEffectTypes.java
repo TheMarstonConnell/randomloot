@@ -103,14 +103,6 @@ public final class TraitEffectTypes {
 		return effect;
 	}
 
-	/** Extra damage on a hit, so it needs an enemy. */
-	static void bonus(String name, Reader reader) {
-		action(name, On.HIT, null, 0, (f, trigger) -> {
-			requireOther(f, trigger);
-			return reader.read(f, trigger);
-		});
-	}
-
 	/** On its usual event it needs crouching, unless the definition says otherwise. */
 	static void crouching(String name, On on, int cost, Reader reader) {
 		action(name, Set.of(on), null, cost, When.CROUCHING, reader);

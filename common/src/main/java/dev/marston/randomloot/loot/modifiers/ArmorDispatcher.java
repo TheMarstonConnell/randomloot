@@ -73,7 +73,7 @@ public final class ArmorDispatcher {
 		}
 
 		// One hit teaches the armor at most a full health bar. The reported damage is
-		// not capped at the wearer's health: /kill and Executioner's finishing blow pass
+		// not capped at the wearer's health: /kill passes
 		// Float.MAX_VALUE, which used to round to Integer.MAX_VALUE XP.
 		int xp = Math.max(1, Math.round(Math.min(inflictedDamage, wearer.getMaxHealth())));
 		for (ItemStack stack : wornLootArmor(wearer)) {

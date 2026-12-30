@@ -152,11 +152,11 @@ Use these for `target`. Left out, it is whoever you hit or killed, and otherwise
 | `nearby_players` | Every other player near you. |
 | `nearby_entities` | Every other living thing near you. |
 
-Some effects are choosy. `bonus_damage` and `execute` never happen to you, so on an event such as `jump` give them a nearby target. `count`, and `give` with `durability`, are always about you and your gear, so on a hit set `target` to `holder`.
+Some effects are choosy. `bonus_damage` never happens to you, so on an event such as `jump` give it a nearby target. `count`, and `give` with `durability`, are always about you and your gear, so on a hit set `target` to `holder`.
 
 ## Only if: conditions
 
-Add any of these to an effect. All of them have to hold. `unbreaking` takes only `when`, `stat_boost` only `when` and only in a trait for tools, and `attribute` only `when` and `requirements`.
+Add any of these to an effect. All of them have to hold. `change_durability` takes only `chance`, `when` and `requirements`, `stat_boost` only `when` and only in a trait for tools, and `attribute` only `when` and `requirements`.
 
 | Field | What it does | Example |
 |---|---|---|
@@ -274,7 +274,7 @@ These are the numbers `from` can follow. The `target_` ones and `damage` need an
 
 Almost every effect works on any event: add an `on`. An example without one does its usual thing. The ones that say "while you crouch" only need that on their usual event, until you add a `when`. Most effects also take a `cost`: the durability the gear pays each time.
 
-Only a few are tied to something: `change_damage` to `hit` and `hurt`, `change_drops` to `block_break` and `kill`, and `attribute`, `stat_boost` and `unbreaking` to the gear being in use.
+Only a few are tied to something: `change_damage` to `hit` and `hurt`, `change_drops` to `block_break` and `kill`, and `attribute`, `stat_boost` and `change_durability` to the gear being in use.
 
 "See it in" links to traits of the mod that use the block. Their files are good ones to copy from.
 
@@ -291,7 +291,7 @@ Only a few are tied to something: `change_damage` to `hit` and `hurt`, `change_d
 
 ### Damage
 
-**`bonus_damage`**: Deals extra damage: a share of the weapon's damage, a fixed amount, or both. This one grows as the gear wears down. See it in [Bezerk](common/src/main/resources/data/randomloot/randomloot/trait/bezerk.json), [Dexterous](common/src/main/resources/data/randomloot/randomloot/trait/combo.json), [Critical](common/src/main/resources/data/randomloot/randomloot/trait/critical.json), [Crowd Pleaser](common/src/main/resources/data/randomloot/randomloot/trait/crowd_pleaser.json), [Early Bird](common/src/main/resources/data/randomloot/randomloot/trait/early_bird.json), [Feasting](common/src/main/resources/data/randomloot/randomloot/trait/feasting.json), [Fierce](common/src/main/resources/data/randomloot/randomloot/trait/fierce.json), [Fragile](common/src/main/resources/data/randomloot/randomloot/trait/fragile.json), [Munchies](common/src/main/resources/data/randomloot/randomloot/trait/munchies.json), [Nemesis](common/src/main/resources/data/randomloot/randomloot/trait/nemesis.json), [Overgrown](common/src/main/resources/data/randomloot/randomloot/trait/overgrown.json), [Soulbound](common/src/main/resources/data/randomloot/randomloot/trait/soulbound.json), [Thorny](common/src/main/resources/data/randomloot/randomloot/trait/thorny.json).
+**`bonus_damage`**: Deals extra damage: a share of the weapon's damage, a fixed amount, or both. This one grows as the gear wears down. See it in [Bezerk](common/src/main/resources/data/randomloot/randomloot/trait/bezerk.json), [Dexterous](common/src/main/resources/data/randomloot/randomloot/trait/combo.json), [Critical](common/src/main/resources/data/randomloot/randomloot/trait/critical.json), [Crowd Pleaser](common/src/main/resources/data/randomloot/randomloot/trait/crowd_pleaser.json), [Early Bird](common/src/main/resources/data/randomloot/randomloot/trait/early_bird.json), [Executioner](common/src/main/resources/data/randomloot/randomloot/trait/executioner.json), [Feasting](common/src/main/resources/data/randomloot/randomloot/trait/feasting.json), [Fierce](common/src/main/resources/data/randomloot/randomloot/trait/fierce.json), [Fragile](common/src/main/resources/data/randomloot/randomloot/trait/fragile.json), [Munchies](common/src/main/resources/data/randomloot/randomloot/trait/munchies.json), [Nemesis](common/src/main/resources/data/randomloot/randomloot/trait/nemesis.json), [Overgrown](common/src/main/resources/data/randomloot/randomloot/trait/overgrown.json), [Soulbound](common/src/main/resources/data/randomloot/randomloot/trait/soulbound.json), [Thorny](common/src/main/resources/data/randomloot/randomloot/trait/thorny.json).
 
 ```json
 { "type": "bonus_damage", "on": "hit", "share": { "from": "durability_used", "times": 0.5 } }
@@ -301,12 +301,6 @@ Only a few are tied to something: `change_damage` to `hit` and `hurt`, `change_d
 
 ```json
 { "type": "change_damage", "on": "hurt", "reduce": 0.5, "chance": 0.2 }
-```
-
-**`execute`**: Kills the target. Say below what health with `when`. See it in [Executioner](common/src/main/resources/data/randomloot/randomloot/trait/executioner.json).
-
-```json
-{ "type": "execute", "on": "hit", "when": { "from": "target_health_share", "at_most": 0.1 } }
 ```
 
 ### Giving, taking and potion effects
@@ -323,16 +317,10 @@ Only a few are tied to something: `change_damage` to `hit` and `hurt`, `change_d
 { "type": "apply_effect", "on": "hit", "effect": "minecraft:slowness", "seconds": 3 }
 ```
 
-**`remove_effect`**: Takes a potion effect away. See it in [Overgrown](common/src/main/resources/data/randomloot/randomloot/trait/overgrown.json).
+**`change_effects`**: Changes potion effects somebody has: one `effect`, one `kind` (`beneficial`, `harmful` or `neutral`), or all. `multiply` their time (0 ends them), `add_seconds` or `add_levels`. See it in [Catalyst](common/src/main/resources/data/randomloot/randomloot/trait/catalyst.json), [Overgrown](common/src/main/resources/data/randomloot/randomloot/trait/overgrown.json).
 
 ```json
-{ "type": "remove_effect", "on": "eat", "effect": "minecraft:poison" }
-```
-
-**`extend_effects`**: Potion effects last longer: slowly while you hold the gear, or at once on any other event. See it in [Catalyst](common/src/main/resources/data/randomloot/randomloot/trait/catalyst.json).
-
-```json
-{ "type": "extend_effects", "multiplier": 1.5 }
+{ "type": "change_effects", "on": "eat", "kind": "harmful", "multiply": 0.5 }
 ```
 
 ### Doing things to a target
@@ -431,15 +419,15 @@ Only a few are tied to something: `change_damage` to `hit` and `hurt`, `change_d
 { "type": "stat_boost", "share": 0.2 }
 ```
 
-**`unbreaking`**: A chance to lose no durability. Add a `when` to limit it. See it in [Unbreaking](common/src/main/resources/data/randomloot/randomloot/trait/unbreaking.json).
+**`change_durability`**: Changes how fast the gear wears, with the same fields as `change_damage`. With `"reduce": 1` it never does. See it in [Unbreaking](common/src/main/resources/data/randomloot/randomloot/trait/unbreaking.json).
 
 ```json
-{ "type": "unbreaking", "chance": 0.3 }
+{ "type": "change_durability", "multiply": 2, "when": "raining" }
 ```
 
 ### Looks and sounds
 
-**`particles`**: Shows particles. See it in [Dexterous](common/src/main/resources/data/randomloot/randomloot/trait/combo.json), [Critical](common/src/main/resources/data/randomloot/randomloot/trait/critical.json).
+**`particles`**: Shows particles. See it in [Dexterous](common/src/main/resources/data/randomloot/randomloot/trait/combo.json), [Critical](common/src/main/resources/data/randomloot/randomloot/trait/critical.json), [Executioner](common/src/main/resources/data/randomloot/randomloot/trait/executioner.json).
 
 ```json
 { "type": "particles", "on": "hit", "particle": { "type": "minecraft:crit" } }
@@ -451,7 +439,7 @@ Only a few are tied to something: `change_damage` to `hit` and `hurt`, `change_d
 { "type": "message", "on": "level_up", "text": ["Nice!", "Stronger..."] }
 ```
 
-**`play_sound`**: Plays a sound. See it in [Prospector](common/src/main/resources/data/randomloot/randomloot/trait/prospector.json).
+**`play_sound`**: Plays a sound. See it in [Executioner](common/src/main/resources/data/randomloot/randomloot/trait/executioner.json), [Prospector](common/src/main/resources/data/randomloot/randomloot/trait/prospector.json).
 
 ```json
 { "type": "play_sound", "on": "kill", "sound": "minecraft:entity.player.levelup" }
@@ -459,7 +447,7 @@ Only a few are tied to something: `change_damage` to `hit` and `hurt`, `change_d
 
 ### Combining and going further
 
-**`run_all`**: Does several effects together, behind one roll of the chance. See it in [Dexterous](common/src/main/resources/data/randomloot/randomloot/trait/combo.json), [Living](common/src/main/resources/data/randomloot/randomloot/trait/living.json), [Prospector](common/src/main/resources/data/randomloot/randomloot/trait/prospector.json).
+**`run_all`**: Does several effects together, behind one roll of the chance. See it in [Dexterous](common/src/main/resources/data/randomloot/randomloot/trait/combo.json), [Executioner](common/src/main/resources/data/randomloot/randomloot/trait/executioner.json), [Living](common/src/main/resources/data/randomloot/randomloot/trait/living.json), [Prospector](common/src/main/resources/data/randomloot/randomloot/trait/prospector.json).
 
 ```json
 { "type": "run_all", "on": "hit", "chance": 0.2, "effects": [{ "type": "give", "what": "fire", "amount": 4 }, { "type": "launch", "strength": 1 }] }

@@ -1,5 +1,6 @@
 package dev.marston.randomloot.loot.modifiers;
 
+import dev.marston.randomloot.advancements.ModCriteria;
 import dev.marston.randomloot.loot.GearTags;
 import dev.marston.randomloot.loot.LootItem;
 import dev.marston.randomloot.loot.LootUtils;
@@ -84,9 +85,9 @@ public final class TraitEffect {
 	LevelValue speed;
 	/** Whether {@link #speed} depends on the holder, so that only mining can ask for it. */
 	boolean heldSpeed;
-	/** The chance to spare a point of durability. */
+	/** What the durability the gear is about to lose becomes. */
 	@Nullable
-	LevelValue spared;
+	Change<Float> wear;
 	/** A line for the tooltip, or null. */
 	Function<@Nullable Level, @Nullable Component> lore = level -> null;
 	Consumer<RandomSource> granted = random -> {
@@ -226,6 +227,7 @@ public final class TraitEffect {
 		if (this.paid != event) {
 			this.paid = event;
 			this.ran.accept(event);
+			ModCriteria.traitUsed(event.holder(), this.trait);
 			TraitDispatch.spendDurability(event.gear(), whole(this.cost), event.holder(),
 					event.holder().getEquipmentSlotForItem(event.gear()));
 			startCooldown(event);

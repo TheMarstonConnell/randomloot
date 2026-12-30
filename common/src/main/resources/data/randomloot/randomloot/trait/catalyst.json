@@ -1,7 +1,7 @@
 {
   "name": "Catalyst",
   "color": "red",
-  "description": "While held or worn, your beneficial status effects last up to {multiplier}x longer.",
+  "description": "While held or worn, your beneficial status effects last up to {multiply}x longer.",
   "fits": [
     "#any"
   ],
@@ -13,8 +13,10 @@
   ],
   "effects": [
     {
-      "type": "extend_effects",
-      "multiplier": {
+      "type": "change_effects",
+      "on": "hold",
+      "kind": "beneficial",
+      "multiply": {
         "base": 2,
         "per_level": 1
       }

@@ -406,7 +406,7 @@ class TraitDefinitionTest {
 	void aPlaceholderSkipsWhatAnEffectLeavesOut() {
 		assertEquals("25% for 4", read("""
 				{ "name": "Mix", "description": "{chance:percent}% for {cost}", "fits": ["sword"],
-				  "effects": [{ "type": "execute" }, { "type": "execute", "chance": 0.25, "cost": 4 }] }""").create().description());
+				  "effects": [{ "type": "bonus_damage", "on": "hit", "amount": 1 }, { "type": "bonus_damage", "on": "hit", "amount": 1, "chance": 0.25, "cost": 4 }] }""").create().description());
 	}
 
 	@Test
@@ -442,7 +442,7 @@ class TraitDefinitionTest {
 			if (example.startsWith("\"effects\"")) {
 				effects = example;
 			} else if (example.startsWith("\"when\"") || example.startsWith("\"requirements\"")) {
-				effects = "\"effects\": [{ \"type\": \"execute\", " + example + " }]";
+				effects = "\"effects\": [{ \"type\": \"bonus_damage\", \"on\": \"hit\", \"amount\": 1, " + example + " }]";
 			} else if (example.startsWith("{")) {
 				effects = "\"effects\": [" + example + "]";
 			} else {

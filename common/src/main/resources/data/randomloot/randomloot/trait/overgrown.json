@@ -51,9 +51,10 @@
       "particles": true
     },
     {
-      "type": "remove_effect",
+      "type": "change_effects",
       "on": "hold",
-      "effect": "minecraft:poison"
+      "effect": "minecraft:poison",
+      "multiply": 0
     }
   ]
 }

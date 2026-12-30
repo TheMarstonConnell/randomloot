@@ -91,7 +91,6 @@ public final class TraitFuzz {
 		action("apply_effect", e -> e.pick("effect", "minecraft:slowness", "minecraft:speed", "minecraft:instant_damage",
 				"minecraft:absorption").level("seconds", 0, 5).maybe(() -> e.level("amplifier", 0, 3))
 				.flag("ambient").flag("particles").flag("only_if_absent"));
-		action("remove_effect", e -> e.pick("effect", "minecraft:slowness", "minecraft:speed"));
 		action("give", e -> {
 			boolean holder = e.json.get("target").getAsString().equals("holder");
 			e.pick("what", holder ? List.of("health", "food", "experience", "fire", "durability")
@@ -148,7 +147,6 @@ public final class TraitFuzz {
 			});
 		});
 		action("run_function", e -> e.pick("function", "fuzz:missing"));
-		others("execute", Set.of(), e -> { });
 		action("explode", Set.of("power"), e -> e.level("power", 0, 1.5f));
 		action("teleport", e -> e.level("distance", 0, 4).maybe(() -> {
 			e.direction();
@@ -188,8 +186,17 @@ public final class TraitFuzz {
 				.maybe(() -> e.pick("wall_block", "minecraft:wall_torch")));
 		action("change_blocks", e -> e.pick("into", "minecraft:glass", "minecraft:sand", "minecraft:air", "minecraft:torch")
 				.maybe(e::shape));
-		action("extend_effects", e -> e.level("multiplier", 0, 4).maybe(() -> e.level("max", 0, 60))
-				.maybe(() -> e.pick("kind", "beneficial", "harmful", "neutral")));
+		action("change_effects", e -> {
+			e.maybe(() -> e.level("multiply", 0, 4)).maybe(() -> e.level("max", 0, 60));
+			if (!e.json.has("multiply") || e.random.nextBoolean()) {
+				e.level("add_seconds", -10, 10).maybe(() -> e.level("add_levels", -2, 2)).paced();
+			}
+			if (e.random.nextBoolean()) {
+				e.pick("kind", "beneficial", "harmful", "neutral");
+			} else {
+				e.maybe(() -> e.pick("effect", "minecraft:slowness", "minecraft:speed"));
+			}
+		});
 
 		TYPES.put("stat_boost", new Type(Set.of(), Kind.CONSTANT, Set.of(), e -> {
 			e.level("share", 0, 1);
@@ -197,8 +204,9 @@ public final class TraitFuzz {
 				e.maybe(() -> e.pick("when", "crouching", "standing", "owner"));
 			}
 		}));
-		TYPES.put("unbreaking", new Type(EnumSet.of(On.HOLD), Kind.CONSTANT, Set.of(), e -> {
-			e.level("chance", 0, 1);
+		TYPES.put("change_durability", new Type(EnumSet.of(On.HOLD), Kind.CONSTANT, Set.of(), e -> {
+			e.maybe(() -> e.level("multiply", 0, 3)).maybe(() -> e.level("reduce", 0, 1)).level("max", 0, 5);
+			e.rarely(() -> e.level("chance", 0, 1));
 			e.rarely(() -> e.json.add("when", e.when(1)));
 		}));
 	}
@@ -216,11 +224,6 @@ public final class TraitFuzz {
 
 	private static void drops(String name, Consumer<Effect> fields) {
 		TYPES.put(name, new Type(EnumSet.of(On.BLOCK_BREAK, On.KILL), Kind.CHOICE, Set.of(), fields));
-	}
-
-	/** @param keeps what it stores on gear; two effects that store the same thing cannot share a trait */
-	private static void others(String name, Set<String> keeps, Consumer<Effect> fields) {
-		TYPES.put(name, new Type(ANY, Kind.ACTION_ON_OTHERS, keeps, fields));
 	}
 
 	/** The effect types the generator can make. A test checks that these are all there are. */

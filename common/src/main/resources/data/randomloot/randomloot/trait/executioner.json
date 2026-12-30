@@ -13,15 +13,33 @@
   ],
   "effects": [
     {
-      "type": "execute",
+      "type": "run_all",
       "on": "hit",
       "when": {
         "from": "target_health_share",
+        "above": 0,
         "at_most": {
           "base": 0.2,
           "per_level": 0.05
         }
-      }
+      },
+      "effects": [
+        {
+          "type": "bonus_damage",
+          "amount": 1000000
+        },
+        {
+          "type": "particles",
+          "particle": {
+            "type": "minecraft:crit"
+          }
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:entity.player.attack.crit",
+          "pitch": 0.5
+        }
+      ]
     }
   ]
 }

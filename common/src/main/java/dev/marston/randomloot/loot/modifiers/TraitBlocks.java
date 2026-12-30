@@ -50,16 +50,14 @@ public final class TraitBlocks {
 				"'on': 'hit', 'share': { 'from': 'durability_used', 'times': 0.5 }");
 		effect("change_damage", "Changes the hit itself. Use it to reduce, multiply, add to, limit or cancel damage. `hit` is what you deal, `hurt` is what you take.",
 				"'on': 'hurt', 'reduce': 0.5, 'chance': 0.2");
-		effect("execute", "Kills the target. Say below what health with `when`.",
-				"'on': 'hit', 'when': { 'from': 'target_health_share', 'at_most': 0.1 }");
 
 		section("Giving, taking and potion effects");
 		effect("give", "Gives `health`, `food`, `experience`, `fire` (seconds to burn) or `durability`. A negative `amount` takes food, experience or durability away.",
 				"'what': 'health', 'on': 'kill', 'target': 'holder', 'amount': 2");
 		effect("apply_effect", "Gives any potion effect.",
 				"'on': 'hit', 'effect': 'minecraft:slowness', 'seconds': 3");
-		effect("remove_effect", "Takes a potion effect away.", "'on': 'eat', 'effect': 'minecraft:poison'");
-		effect("extend_effects", "Potion effects last longer: slowly while you hold the gear, or at once on any other event.", "'multiplier': 1.5");
+		effect("change_effects", "Changes potion effects somebody has: one `effect`, one `kind` (`beneficial`, `harmful` or `neutral`), or all. `multiply` their time (0 ends them), `add_seconds` or `add_levels`.",
+				"'on': 'eat', 'kind': 'harmful', 'multiply': 0.5");
 
 		section("Doing things to a target");
 		effect("explode", "Makes an explosion.", "'on': 'kill', 'power': 2");
@@ -93,7 +91,8 @@ public final class TraitBlocks {
 		effect("attribute", "Changes any attribute while the gear is in use, such as reach, speed, step height or maximum health. With `fluctuates`, the bonus changes every so many seconds.",
 				"'attribute': 'minecraft:max_health', 'amount': 4");
 		effect("stat_boost", "Raises a tool's mining speed or armor's defense. A trait only for tools can add a `when`, such as `owner`.", "'share': 0.2");
-		effect("unbreaking", "A chance to lose no durability. Add a `when` to limit it.", "'chance': 0.3");
+		effect("change_durability", "Changes how fast the gear wears, with the same fields as `change_damage`. With `\"reduce\": 1` it never does.",
+				"'multiply': 2, 'when': 'raining'");
 
 		section("Looks and sounds");
 		effect("particles", "Shows particles.", "'on': 'hit', 'particle': { 'type': 'minecraft:crit' }");
@@ -307,12 +306,12 @@ public final class TraitBlocks {
 				"nearby_entities", "Every other living thing near you."),
 				value -> loads("{ \"type\": \"give\", \"what\": \"fire\", \"on\": \"hit\", \"amount\": 4, \"target\": \"" + value + "\""
 						+ (value.startsWith("nearby") ? ", \"radius\": 5" : "") + " }"));
-		line("Some effects are choosy. `bonus_damage` and `execute` never happen to you, so on an event such as `jump` give them a nearby target. `count`, and `give` with `durability`, are always about you and your gear, so on a hit set `target` to `holder`.");
+		line("Some effects are choosy. `bonus_damage` never happens to you, so on an event such as `jump` give it a nearby target. `count`, and `give` with `durability`, are always about you and your gear, so on a hit set `target` to `holder`.");
 		line("");
 
 		line("## Only if: conditions");
 		line("");
-		line("Add any of these to an effect. All of them have to hold. `unbreaking` takes only `when`, `stat_boost` only `when` and only in a trait for tools, and `attribute` only `when` and `requirements`.");
+		line("Add any of these to an effect. All of them have to hold. `change_durability` takes only `chance`, `when` and `requirements`, `stat_boost` only `when` and only in a trait for tools, and `attribute` only `when` and `requirements`.");
 		line("");
 		line("| Field | What it does | Example |");
 		line("|---|---|---|");
@@ -446,7 +445,7 @@ public final class TraitBlocks {
 		line("");
 		line("Almost every effect works on any event: add an `on`. An example without one does its usual thing. The ones that say \"while you crouch\" only need that on their usual event, until you add a `when`. Most effects also take a `cost`: the durability the gear pays each time.");
 		line("");
-		line("Only a few are tied to something: `change_damage` to `hit` and `hurt`, `change_drops` to `block_break` and `kill`, and `attribute`, `stat_boost` and `unbreaking` to the gear being in use.");
+		line("Only a few are tied to something: `change_damage` to `hit` and `hurt`, `change_drops` to `block_break` and `kill`, and `attribute`, `stat_boost` and `change_durability` to the gear being in use.");
 		line("");
 		line("\"See it in\" links to traits of the mod that use the block. Their files are good ones to copy from.");
 		line("");

@@ -152,6 +152,8 @@ public final class GameTestTable {
 			row("early_bird_reads_pre_hit_health", GameTestBodies::earlyBirdReadsPreHitHealth),
 			row("bonus_damage_follows_the_game", GameTestBodies::bonusDamageFollowsTheGame),
 			row("combos_hold_for_changes_that_wait", GameTestBodies::combosHoldForChangesThatWait),
+			row("durability_and_potion_effects_change", GameTestBodies::durabilityAndPotionEffectsChange),
+			row("executioner_finishes_the_weak", GameTestBodies::executionerFinishesTheWeak),
 			row("counting_traits_keep_old_gear", GameTestBodies::countingTraitsKeepOldGear),
 			row("traits_give_and_take", GameTestBodies::traitsGiveAndTake),
 			row("pulling_drops_only_costs_if_there_are_any", GameTestBodies::pullingDropsOnlyCostsIfThereAreAny),
