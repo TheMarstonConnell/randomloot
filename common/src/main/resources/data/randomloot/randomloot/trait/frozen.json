@@ -33,11 +33,18 @@
       "particles": true
     },
     {
-      "type": "freeze_water",
+      "type": "change_blocks",
+      "on": "hold",
+      "interval": 0.1,
+      "center": "below",
+      "shape": "disc",
       "radius": {
         "base": 3,
         "per_level": 1
-      }
+      },
+      "blocks": "minecraft:water",
+      "into": "minecraft:frosted_ice",
+      "max": 128
     }
   ]
 }

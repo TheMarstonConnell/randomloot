@@ -103,7 +103,7 @@ class TraitFuzzTest {
 				{ "distance", "'type': 'teleport', 'distance': 65" },
 				{ "distance", "'type': 'teleport', 'distance': -65" },
 				{ "radius", "'type': 'pull_items', 'radius': [65]" },
-				{ "radius", "'type': 'freeze_water', 'radius': 17" },
+				{ "radius", "'type': 'change_blocks', 'on': 'jump', 'into': 'minecraft:stone', 'shape': 'disc', 'radius': 17" },
 				{ "radius", "'type': 'break_blocks', 'shape': 'area', 'radius': 17" },
 				{ "block_type", "'type': 'attribute', 'attribute': 'minecraft:max_health', 'amount': 1, 'block_type': 'minecraft:stone'" },
 				{ "max", "'type': 'change_blocks', 'on': 'jump', 'into': 'minecraft:stone', 'max': 5000" },

@@ -385,7 +385,7 @@ Only a few are tied to something: `change_damage` to `hit` and `hurt`, the three
 
 ### Breaking blocks
 
-**`break_blocks`**: Breaks more blocks at once in a [shape](#shapes-for-break_blocks). See it in [Excavator](common/src/main/resources/data/randomloot/randomloot/trait/excavator.json), [Lumbering](common/src/main/resources/data/randomloot/randomloot/trait/lumbering.json), [Veiny](common/src/main/resources/data/randomloot/randomloot/trait/veiny.json).
+**`break_blocks`**: Breaks more blocks at once in a [shape](#shapes-of-blocks). See it in [Excavator](common/src/main/resources/data/randomloot/randomloot/trait/excavator.json), [Lumbering](common/src/main/resources/data/randomloot/randomloot/trait/lumbering.json), [Veiny](common/src/main/resources/data/randomloot/randomloot/trait/veiny.json).
 
 ```json
 { "type": "break_blocks", "on": "block_break", "when": "crouching", "shape": "vein", "reach": 5 }
@@ -437,10 +437,10 @@ Only a few are tied to something: `change_damage` to `hit` and `hurt`, the three
 
 ### The world around you
 
-**`change_blocks`**: Turns blocks into other blocks: the one you click or break, or the one somebody stands on, and those around it.
+**`change_blocks`**: Turns blocks into other blocks: the one you click or break, or the one somebody stands on, and those around it or in a [shape](#shapes-of-blocks). This one lets you walk on lava. See it in [Frozen](common/src/main/resources/data/randomloot/randomloot/trait/frozen.json).
 
 ```json
-{ "type": "change_blocks", "on": "use_on_block", "blocks": "minecraft:stone", "into": "minecraft:gold_block", "radius": 1, "max": 5 }
+{ "type": "change_blocks", "on": "hold", "center": "below", "shape": "disc", "radius": 2, "blocks": "minecraft:lava", "into": "minecraft:obsidian" }
 ```
 
 **`place_block`**: Places a block where you right-click, while you crouch. See it in [Forger's Grace](common/src/main/resources/data/randomloot/randomloot/trait/dirt_place.json), [Spelunking](common/src/main/resources/data/randomloot/randomloot/trait/torch_place.json).
@@ -458,13 +458,7 @@ Only a few are tied to something: `change_damage` to `hit` and `hurt`, the three
 **`bone_meal`**: Grows a nearby plant. See it in [Naturalist](common/src/main/resources/data/randomloot/randomloot/trait/naturalist.json).
 
 ```json
-{ "type": "bone_meal", "on": "hold", "radius": 5, "seconds": 10 }
-```
-
-**`freeze_water`**: Freezes the water under you, or turns other `blocks` `into` something. This one makes lava safe to walk on. See it in [Frozen](common/src/main/resources/data/randomloot/randomloot/trait/frozen.json).
-
-```json
-{ "type": "freeze_water", "on": "hold", "radius": 2, "blocks": "minecraft:lava", "into": "minecraft:obsidian" }
+{ "type": "bone_meal", "on": "hold", "interval": 10, "radius": 5 }
 ```
 
 **`highlight_blocks`**: Makes blocks glow through walls. See it in [Detecting](common/src/main/resources/data/randomloot/randomloot/trait/detecting.json), [Tomb Raider](common/src/main/resources/data/randomloot/randomloot/trait/spawner.json).
@@ -559,11 +553,15 @@ Only a few are tied to something: `change_damage` to `hit` and `hurt`, the three
 { "type": "run_function", "on": "hit", "function": "mypack:my_function" }
 ```
 
-### Shapes for `break_blocks`
+### Shapes of blocks
 
-| What it breaks | Write |
+`break_blocks`, `change_blocks`, `bone_meal` and `highlight_blocks` can all use these. `center` says where the shape starts: `block` for the block you hit or stand on, `feet`, or `below` your feet. Limit it with `blocks`, `except` and `max`.
+
+| Which blocks | Write |
 |---|---|
 | Connected blocks of the same kind. | `"shape": "vein", "reach": 5` |
 | Connected logs, upwards. | `"shape": "tree", "reach": 32` |
 | A square in front of you, here 3x3 and 2 deep. | `"shape": "area", "radius": 1, "depth": 2` |
 | A straight tunnel. | `"shape": "line", "length": 5` |
+| Everything around, here 3x3x3. | `"shape": "box", "radius": 1` |
+| A flat circle. | `"shape": "disc", "radius": 3` |

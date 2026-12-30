@@ -151,6 +151,7 @@ public final class GameTestTable {
 			row("loot_injection_rolls_once_per_chest", GameTestBodies::lootInjectionRollsOncePerChest),
 			row("early_bird_reads_pre_hit_health", GameTestBodies::earlyBirdReadsPreHitHealth),
 			row("bonus_damage_follows_the_game", GameTestBodies::bonusDamageFollowsTheGame),
+			row("changed_blocks_take_a_shape", GameTestBodies::changedBlocksTakeAShape),
 			row("charge_works_on_any_action", GameTestBodies::chargeWorksOnAnyAction),
 			row("stat_boost_traits_boost_melee", GameTestBodies::statBoostTraitsBoostMelee),
 			row("right_click_traits_yield_to_usable_offhand", GameTestBodies::rightClickTraitsYieldToUsableOffhand),

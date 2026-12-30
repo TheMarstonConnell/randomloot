@@ -3,17 +3,15 @@ package dev.marston.randomloot.loot.modifiers.effects;
 import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
 import dev.marston.randomloot.loot.modifiers.TraitEvent;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
-import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityTypes;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Shulker;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
 /**
@@ -67,31 +65,21 @@ public final class HighlightBlocks {
 		});
 	}
 
-	/** Marks the matching blocks around {@code subject}. True if it found a new one. */
-	public static boolean around(TraitEvent event, LivingEntity subject, Predicate<BlockState> wanted, int radius,
-			float seconds) {
-		ServerLevel level = event.serverLevel();
-		if (event.on() == On.HOLD && level.getGameTime() % SCAN_INTERVAL != 0) {
-			return false;
-		}
+	/** Whether to look for blocks now: while held, only every so often. */
+	public static boolean isDue(TraitEvent event) {
+		return event.on() != On.HOLD || event.level().getGameTime() % SCAN_INTERVAL == 0;
+	}
 
+	public static boolean isUnmarked(ServerLevel level, BlockPos pos) {
+		return level.getEntities(EntityTypes.SHULKER, new AABB(pos), marker -> true).isEmpty();
+	}
+
+	/** Marks the blocks. True if there are any. */
+	public static boolean mark(ServerLevel level, List<BlockPos> blocks, float seconds) {
 		// A sweep to get going, and one for a marker made right before it.
 		int life = Math.round(seconds * 20 / CLEANUP_INTERVAL) + 2;
-		boolean found = false;
-		for (int i = -radius; i < radius; i++) {
-			for (int j = -radius; j < radius; j++) {
-				for (int k = -radius; k < radius; k++) {
-					BlockPos p = new BlockPos((int) (subject.getX() + i), (int) (subject.getY() + j),
-							(int) (subject.getZ() + k));
-					if (wanted.test(level.getBlockState(p))
-							&& level.getEntities(EntityTypes.SHULKER, new AABB(p), e -> true).isEmpty()) {
-						spawnMarker(level, p, life);
-						found = true;
-					}
-				}
-			}
-		}
-		return found;
+		blocks.forEach(pos -> spawnMarker(level, pos, life));
+		return !blocks.isEmpty();
 	}
 
 	private static void spawnMarker(Level level, BlockPos p, int life) {

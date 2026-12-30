@@ -1,7 +1,7 @@
 {
   "name": "Naturalist",
   "color": "green",
-  "description": "Bone meals nearby crops and saplings every {seconds} seconds",
+  "description": "Bone meals nearby crops and saplings every {interval} seconds",
   "fits": [
     "#any"
   ],
@@ -14,7 +14,7 @@
   "effects": [
     {
       "type": "bone_meal",
-      "seconds": {
+      "interval": {
         "base": 10,
         "per_level": -3
       },

@@ -3,9 +3,9 @@ package dev.marston.randomloot.loot.modifiers;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import dev.marston.randomloot.loot.modifiers.BlockEffects.Shape;
-import dev.marston.randomloot.loot.modifiers.Trigger.Target;
+import dev.marston.randomloot.loot.modifiers.BlockSelection.Shape;
 import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
+import dev.marston.randomloot.loot.modifiers.Trigger.Target;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -71,7 +71,7 @@ public final class TraitBlocks {
 		effect("summon", "Spawns any entity. A `minecraft:lightning_bolt` strikes the target, and nobody else.", "'on': 'kill', 'chance': 0.1, 'entity': 'minecraft:bee'");
 
 		section("Breaking blocks");
-		effect("break_blocks", "Breaks more blocks at once in a [shape](#shapes-for-break_blocks).",
+		effect("break_blocks", "Breaks more blocks at once in a [shape](#shapes-of-blocks).",
 				"'on': 'block_break', 'when': 'crouching', 'shape': 'vein', 'reach': 5");
 
 		section("Drops and experience");
@@ -89,12 +89,11 @@ public final class TraitBlocks {
 		effect("pull_items", "Pulls in items lying nearby. `speed` is how hard.", "'on': 'hold', 'radius': 5, 'speed': 0.15");
 
 		section("The world around you");
-		effect("change_blocks", "Turns blocks into other blocks: the one you click or break, or the one somebody stands on, and those around it.",
-				"'on': 'use_on_block', 'blocks': 'minecraft:stone', 'into': 'minecraft:gold_block', 'radius': 1, 'max': 5");
+		effect("change_blocks", "Turns blocks into other blocks: the one you click or break, or the one somebody stands on, and those around it or in a [shape](#shapes-of-blocks). This one lets you walk on lava.",
+				"'on': 'hold', 'center': 'below', 'shape': 'disc', 'radius': 2, 'blocks': 'minecraft:lava', 'into': 'minecraft:obsidian'");
 		effect("place_block", "Places a block where you right-click, while you crouch.", "'block': 'minecraft:torch', 'wall_block': 'minecraft:wall_torch'");
 		effect("light_fire", "Lights a fire where you right-click, while you crouch. `block` picks another fire.", "'cost': 2, 'block': 'minecraft:soul_fire'");
-		effect("bone_meal", "Grows a nearby plant.", "'on': 'hold', 'radius': 5, 'seconds': 10");
-		effect("freeze_water", "Freezes the water under you, or turns other `blocks` `into` something. This one makes lava safe to walk on.", "'on': 'hold', 'radius': 2, 'blocks': 'minecraft:lava', 'into': 'minecraft:obsidian'");
+		effect("bone_meal", "Grows a nearby plant.", "'on': 'hold', 'interval': 10, 'radius': 5");
 		effect("highlight_blocks", "Makes blocks glow through walls.", "'on': 'hold', 'blocks': 'minecraft:diamond_ore', 'radius': 10, 'seconds': 5");
 
 		section("Moving and shooting");
@@ -477,21 +476,28 @@ public final class TraitBlocks {
 		});
 		same("effect types", TraitEffectTypes.names(), described);
 
-		line("### Shapes for `break_blocks`");
+		line("### Shapes of blocks");
+		line("");
+		line("`break_blocks`, `change_blocks`, `bone_meal` and `highlight_blocks` can all use these. `center` says where the shape starts: `block` for the block you hit or stand on, `feet`, or `below` your feet. Limit it with `blocks`, `except` and `max`.");
 		line("");
 		Map<String, String[]> shapes = new LinkedHashMap<>();
 		shapes.put("vein", new String[] { "\"reach\": 5", "Connected blocks of the same kind." });
 		shapes.put("tree", new String[] { "\"reach\": 32", "Connected logs, upwards." });
 		shapes.put("area", new String[] { "\"radius\": 1, \"depth\": 2", "A square in front of you, here 3x3 and 2 deep." });
 		shapes.put("line", new String[] { "\"length\": 5", "A straight tunnel." });
+		shapes.put("box", new String[] { "\"radius\": 1", "Everything around, here 3x3x3." });
+		shapes.put("disc", new String[] { "\"radius\": 3", "A flat circle." });
 		same("shapes", names(Shape.values()), shapes.keySet());
-		line("| What it breaks | Write |");
+		line("| Which blocks | Write |");
 		line("|---|---|");
 		shapes.forEach((shape, text) -> {
 			String fields = "\"shape\": \"" + shape + "\", " + text[0];
 			line("| " + text[1] + " | `" + fields + "` |");
 			loads("{ \"type\": \"break_blocks\", \"on\": \"block_break\", " + fields + " }");
 		});
+		for (String center : names(BlockSelection.Center.values())) {
+			loads("{ \"type\": \"change_blocks\", \"on\": \"jump\", \"into\": \"minecraft:glass\", \"center\": \"" + center + "\" }");
+		}
 	}
 
 	private void condition(String field, String text, String on, String value, String after) {

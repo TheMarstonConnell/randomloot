@@ -391,12 +391,11 @@ These work with any `on`, except where it says so. One with a usual event needs 
 | `most_killed_bonus` | Bonus damage to the kind of mob the weapon has killed most. A kill only counts when the conditions hold. `on` has to include `kill`. | `share` ↑ | `hit`, `kill` |
 | **Blocks** | | | |
 | `break_blocks` | Breaks more blocks in a [shape](#shapes-of-blocks). | `shape`, its size, `blocks`, `except`, `max` ↑ (64), `keep_size` (false: gear keeps the size it was made with) | `block_break` |
-| `change_blocks` | Turns blocks [into another](#changing-blocks). | `into`, `blocks` (any but air), `except`, `radius` ↑ (0), `max` ↑ (64) | |
-| `freeze_water` | Freezes water underfoot, or turns the top of other `blocks` into something. | `radius` ↑, `blocks` (still water), `into` (`frosted_ice`, which melts) | `hold` |
+| `change_blocks` | Turns blocks [into another](#changing-blocks). | `into`, and which blocks in a [shape](#shapes-of-blocks) (any but air) | |
 | `light_fire` | Lights a fire. | `block` (the fire that burns there), `cost` ↑ (2) | `use_on_block`, crouching |
 | `place_block` | Places a block. | `block`, `wall_block`, `cost` ↑ (1) | `use_on_block`, crouching |
-| `bone_meal` | Grows a nearby plant. | `radius` ↑ (5), `blocks` (`#randomloot:naturalist_targets`), `seconds` ↑ (10) between tries with `hold` | `hold` |
-| `highlight_blocks` | Makes blocks glow through walls. | `blocks`, `except`, `radius` ↑ (10, at most 16), `seconds` ↑ (5) | `hold` |
+| `bone_meal` | Grows one plant out of a [shape](#shapes-of-blocks). With `hold` it needs an `interval` of at least 0.5 seconds. | `radius` ↑ (5), `blocks` (`#randomloot:naturalist_targets`) | `hold` |
+| `highlight_blocks` | Makes blocks in a [shape](#shapes-of-blocks) glow through walls. | `blocks`, `radius` ↑ (10), `seconds` ↑ (5) | `hold` |
 | **Items and experience** | | | |
 | `pull_drops` | Brings the drops to the player. | `items` (any) | `block_break` |
 | `find_loot` | Drops loot from a table. | `loot_table`, `blocks` (any) | `block_break` |
@@ -412,15 +411,15 @@ These work with any `on`, except where it says so. One with a usual event needs 
 
 - **Crouching:** the ones marked so have `when` set to `crouching` on their usual event. Set `when` to change that. On any other event they start out without it.
 - **Which block:** the one broken or clicked. For another event, or another target, it is the one that they stand on, and `place_block` and `light_fire` then put theirs on top.
-- **To the holder:** `block_experience`, `teleport`, `break_blocks`, `bone_meal`, `freeze_water`, `highlight_blocks`, `pull_items`, `extend_effects` and `self_repair` happen to the holder unless you set a `target`, on every event. The holder is still the one who breaks and places blocks.
+- **To the holder:** `block_experience`, `teleport`, `break_blocks`, `bone_meal`, `highlight_blocks`, `pull_items`, `extend_effects` and `self_repair` happen to the holder unless you set a `target`, on every event. The holder is still the one who breaks and places blocks.
 - **Weapon damage:** a `share` is of the gear's own damage, or for armor, of whatever the holder has in hand.
 
-- **Limits:** a distance or radius is at most 64 blocks, and the radius of `break_blocks`, `change_blocks`, `freeze_water`, `bone_meal` and `highlight_blocks` at most 16. One run changes at most 4,096 blocks. A trait that asks for more is refused.
+- **Limits:** a distance or radius is at most 64 blocks, and the radius of `break_blocks`, `change_blocks`, `bone_meal` and `highlight_blocks` at most 16. One run changes at most 4,096 blocks. A trait that asks for more is refused.
 - **Protection:** these effects never break, place or change blocks where the player may not, such as in spawn protection or outside the world border, and do nothing for a mob that has the gear. Mining effects do break blocks with contents, such as chests, and the contents drop as usual. Explosions, fireballs and functions follow their own rules.
 
 #### Changing blocks
 
-`change_blocks` takes the block of the event and the cube around it, `radius` blocks each way, nearest first. This one turns stone to gold where you click:
+`change_blocks` takes the block of the event, and with a `radius` those around it. Any other [shape](#shapes-of-blocks) works too: Frozen turns a `disc` of water `below` you into frosted ice. This one turns stone to gold where you click:
 
 ```json
 {
@@ -474,14 +473,24 @@ The effects inside take no `on` of their own, but do take a `target`, a `cost` a
 
 #### Shapes of blocks
 
-| `shape` | What it breaks | Its size |
+`break_blocks`, `change_blocks`, `bone_meal` and `highlight_blocks` all choose their blocks the same way:
+
+- `shape` is one from the table. Only `break_blocks` needs it; the others use `box`.
+- `center` is where it starts: `block` (the one the event is about, or else the one somebody stands on), `feet`, or `below` (under the feet, also in the air). `bone_meal` and `highlight_blocks` start at `feet`, the others at `block`.
+- `blocks` and `except` are ids or `#tag`s.
+- `max` ↑ is the most blocks at once, nearest first: 64 for `break_blocks` and `change_blocks`, and at most 4096.
+- `keep_size` lets gear keep the size it was made with.
+
+| `shape` | Which blocks | Its size |
 |---|---|---|
 | `vein` | Connected blocks, of the same kind unless you set `blocks`. | `reach` ↑ (5), in steps |
 | `tree` | Connected blocks, up and sideways only. `blocks` is `#minecraft:logs` if left out. | `reach` ↑ (32), in steps |
 | `area` | A square in front of the player. | `radius` ↑ (1, which is 3x3, at most 16) and `depth` ↑ (1) in layers |
 | `line` | Straight ahead, past the first block. | `length` ↑ (5) |
+| `box` | All around. | `radius` ↑ (0 for `change_blocks`, 1 for `break_blocks`, 5 for `bone_meal`, 10 for `highlight_blocks`, at most 16) |
+| `disc` | A flat, round layer. | `radius` ↑, the same |
 
-Without `blocks`, `area` and `line` take whatever the tool is right for. `max` ↑ is the most blocks at once, up to 4096. Each block costs a point of durability, and blocks that cannot be broken, such as bedrock, stay. Unless the event is `block_break`, the first block breaks too. Add `"when": "crouching"` to let players choose, as Veiny and Excavator do.
+Without `blocks`, `break_blocks` takes whatever the tool is right for. Each block it breaks costs a point of durability. Blocks that cannot be broken, such as bedrock, stay, and so do flowing water and lava with `change_blocks`. Unless the event is `block_break`, the first block breaks too. Add `"when": "crouching"` to let players choose, as Veiny and Excavator do.
 
 ### Changing the hit and the drops
 

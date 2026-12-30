@@ -129,6 +129,7 @@ import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DispenserBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
@@ -3297,7 +3298,7 @@ public final class GameTestBodies {
 				                "effects": [{ "type": "change_blocks", "into": "minecraft:cobblestone" }] }] }""",
 				"do/randomloot/trait/magma.json", """
 				{ "name": "Magma", "description": "x", "fits": ["#any"],
-				  "effects": [{ "type": "freeze_water", "on": "jump", "radius": 1, "blocks": "minecraft:lava",
+				  "effects": [{ "type": "change_blocks", "on": "jump", "center": "below", "shape": "disc", "radius": 1, "blocks": "minecraft:lava",
 				                "into": "minecraft:obsidian" }] }""",
 				"do/randomloot/trait/tap.json", """
 				{ "name": "Tap", "description": "x", "fits": ["#any"],
@@ -3374,7 +3375,8 @@ public final class GameTestBodies {
 				  "effects": [{ "type": "break_blocks", "on": "block_break", "shape": "area", "radius": 2 }] }""",
 				"do/randomloot/trait/frost.json", """
 				{ "name": "Frost", "description": "x", "fits": ["#any"],
-				  "effects": [{ "type": "freeze_water", "on": "jump", "radius": 2 }] }""",
+				  "effects": [{ "type": "change_blocks", "on": "jump", "center": "below", "shape": "disc", "radius": 2,
+				                "blocks": "minecraft:water", "into": "minecraft:frosted_ice" }] }""",
 				"do/randomloot/trait/torch.json", """
 				{ "name": "Torch", "description": "x", "fits": ["#any"],
 				  "effects": [{ "type": "place_block", "on": "use_on_block", "block": "minecraft:dirt", "when": "always" }] }""",
@@ -3794,6 +3796,35 @@ public final class GameTestBodies {
 				"each ore in the vein should cost one durability, got " + pick.getDamageValue());
 
 		helper.succeed();
+	}
+
+	/** Frozen turns a disc of still water below its holder to ice, and a change can follow a vein. */
+	public static void changedBlocksTakeAShape(GameTestHelper helper) {
+		withPack(helper, writePack("sh/randomloot/trait/midas.json", """
+				{ "name": "Midas", "description": "x", "fits": ["#any"],
+				  "effects": [{ "type": "change_blocks", "on": "jump", "shape": "vein", "into": "minecraft:gold_block" }] }"""), () -> {
+			ServerLevel level = helper.getLevel();
+			BlockPos floor = resetFuzzArena(helper);
+			ItemStack frozen = newTool(ToolType.SWORD, "frozen");
+			ServerPlayer player = survivalPlayerHolding(helper, frozen);
+			player.setPos(Vec3.atBottomCenterOf(floor.above()));
+			var flowing = Blocks.WATER.defaultBlockState().setValue(LiquidBlock.LEVEL, 3);
+			level.setBlock(floor.east(), Blocks.WATER.defaultBlockState(), 2);
+			level.setBlock(floor.west(), flowing, 2);
+			boolean due = level.getGameTime() % 2 == 0;
+			TraitDispatch.tick(frozen, player);
+			helper.assertTrue(level.getBlockState(floor.east()).is(due ? Blocks.FROSTED_ICE : Blocks.WATER), "should freeze every other tick");
+			helper.assertTrue(level.getBlockState(floor.west()) == flowing, "should leave flowing water");
+
+			player.setItemInHand(InteractionHand.MAIN_HAND, newTool(ToolType.PICKAXE, "sh:midas"));
+			for (BlockPos pos : List.of(floor, floor.south(), floor.south().south())) {
+				level.setBlock(pos, Blocks.COAL_ORE.defaultBlockState(), 2);
+			}
+			player.jumpFromGround();
+			helper.assertTrue(level.getBlockState(floor.south().south()).is(Blocks.GOLD_BLOCK)
+					&& !level.getBlockState(floor.north()).is(Blocks.GOLD_BLOCK), "should change the vein, and only that");
+			helper.succeed();
+		});
 	}
 
 	/** A charge fits groups and effects that keep state themselves, shows next to other details, and is spent by a change that waits a tick. */

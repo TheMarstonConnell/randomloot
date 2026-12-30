@@ -1,10 +1,9 @@
 package dev.marston.randomloot.loot.modifiers;
 
 import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.BLOCK;
-import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.LOGS;
 import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.action;
-import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.blocks;
 import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.crouching;
+import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.needsPace;
 import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.tag;
 
 import dev.marston.randomloot.RandomLoot;
@@ -12,13 +11,11 @@ import dev.marston.randomloot.loot.LootUtils;
 import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
 import dev.marston.randomloot.loot.modifiers.Trigger.Target;
 import dev.marston.randomloot.loot.modifiers.effects.HighlightBlocks;
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -27,7 +24,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -41,7 +37,6 @@ import net.minecraft.world.level.Level.ExplosionInteraction;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.BonemealSource;
 import net.minecraft.world.level.block.BonemealableBlock;
 import net.minecraft.world.level.block.CampfireBlock;
@@ -59,21 +54,6 @@ import org.jetbrains.annotations.Nullable;
 
 /** Effects that break, place and change blocks. */
 final class BlockEffects {
-	/** Which blocks go with the first one. */
-	enum Shape {
-		/** Connected blocks, of the same kind unless the definition names some. */
-		VEIN,
-		/** The same, but never downwards. */
-		TREE,
-		/** A square across the holder's view. */
-		AREA,
-		/** Straight ahead. */
-		LINE
-	}
-
-	/** Past these, one use would hold up the server. */
-	static final int MAX_AREA = 16;
-	static final int MAX_BLOCKS = 4096;
 	private static final float MAX_POWER = 128;
 
 	private BlockEffects() {
@@ -87,65 +67,11 @@ final class BlockEffects {
 	/** Whether the holder may turn the block into another. Mobs may not. */
 	private static boolean mayChange(TraitEvent event, BlockPos pos, BlockState state, Block into) {
 		Level level = event.level();
-		return !state.is(into) && !state.hasBlockEntity() && state.getDestroySpeed(level, pos) >= 0
+		// Flowing water and lava would only come back.
+		return !state.is(into) && !state.hasBlockEntity()
+				&& (!(state.getBlock() instanceof LiquidBlock) || state.getFluidState().isSource()) && state.getDestroySpeed(level, pos) >= 0
 				&& into.withPropertiesOf(state).canSurvive(level, pos)
 				&& event.holder() instanceof Player player && player.mayBuild() && level.mayInteract(player, pos);
-	}
-
-	/** The layers of blocks around and behind {@code center} as the miner looks at it, without itself. */
-	private static List<BlockPos> area(BlockPos center, LivingEntity miner, int radius, int depth) {
-		// Across the look direction: horizontal when looking up or down, else upright.
-		boolean flat = Math.abs(miner.getXRot()) > 45;
-		Direction.Axis outer = !flat && miner.getDirection().getAxis() == Direction.Axis.X ? Direction.Axis.Z : Direction.Axis.X;
-		Direction.Axis inner = flat ? Direction.Axis.Z : Direction.Axis.Y;
-		Direction away = !flat ? miner.getDirection() : miner.getXRot() > 0 ? Direction.DOWN : Direction.UP;
-		List<BlockPos> positions = new ArrayList<>();
-		for (int layer = 0; layer < depth; layer++) {
-			for (int a = -radius; a <= radius; a++) {
-				for (int b = -radius; b <= radius; b++) {
-					if (layer != 0 || a != 0 || b != 0) {
-						positions.add(center.relative(away, layer).relative(outer, a).relative(inner, b));
-					}
-				}
-			}
-		}
-		return positions;
-	}
-
-	/** Adds up to {@code max} blocks that connect to {@code origin} in {@code reach} steps, nearest first. */
-	private static void addConnected(List<BlockPos> found, BlockPos origin, int reach, int max, boolean up,
-			Predicate<BlockPos> part) {
-		Set<BlockPos> seen = new HashSet<>(Set.of(origin));
-		List<BlockPos> edge = List.of(origin);
-		for (int step = 0; step < reach && !edge.isEmpty(); step++) {
-			List<BlockPos> next = new ArrayList<>();
-			for (BlockPos pos : edge) {
-				for (BlockPos neighbor : neighbors(pos, up)) {
-					if (max <= 0) {
-						return;
-					}
-					if (seen.add(neighbor) && part.test(neighbor)) {
-						found.add(neighbor);
-						next.add(neighbor);
-						max--;
-					}
-				}
-			}
-			edge = next;
-		}
-	}
-
-	private static List<BlockPos> neighbors(BlockPos pos, boolean up) {
-		List<BlockPos> neighbors = new ArrayList<>();
-		for (Direction direction : Direction.values()) {
-			if (!up || direction != Direction.DOWN) {
-				neighbors.add(pos.relative(direction));
-			}
-			if (up && direction.getAxis().isHorizontal()) {
-				neighbors.add(pos.above().relative(direction));
-			}
-		}
-		return neighbors;
 	}
 
 	/** A click that places something. Predicted on the client, and the gear keeps its cost. */
@@ -234,51 +160,20 @@ final class BlockEffects {
 	static void register() {
 		Predicate<BlockState> none = state -> false;
 		action("break_blocks", On.BLOCK_BREAK, Target.HOLDER, 0, (f, trigger) -> {
-			Shape shape = f.choice("shape", Shape.class);
-			String name = shape == Shape.AREA ? "radius" : shape == Shape.LINE ? "length" : "reach";
-			LevelValue size = f.atMost(name, f.notNegative(name, f.level(name, shape == Shape.AREA ? 1 : shape == Shape.TREE ? 32 : 5)),
-					shape == Shape.AREA ? MAX_AREA : JsonFields.MAX_REACH);
-			LevelValue depth = shape == Shape.AREA ? f.notNegative("depth", f.reach("depth", 1)) : LevelValue.constant(1);
-			Predicate<BlockState> blocks = shape == Shape.TREE ? blocks(f, "blocks", LOGS) : blocks(f, "blocks");
-			Predicate<BlockState> except = blocks(f, "except", List.of());
-			LevelValue max = f.atMost("max", f.count("max", 64, 1), MAX_BLOCKS);
-			boolean keep = f.flag("keep_size", false);
+			f.require("shape");
+			BlockSelection selection = BlockSelection.read(f, 1, BlockSelection.Center.BLOCK, 64);
 			return fx -> {
-				LevelValue kept = keep ? fx.kept(name, ModifierConstants.POWER, size) : size;
+				LevelValue size = selection.size(fx);
 				fx.act = (event, subject) -> {
 					if (!(event.holder() instanceof ServerPlayer player) || !player.mayBuild()) {
 						return false;
 					}
 					ServerLevel level = event.serverLevel();
 					ItemStack gear = event.gear();
-					BlockPos origin = event.blockAt(subject);
-					BlockState start = event.stateAt(subject);
-					boolean connected = shape == Shape.VEIN || shape == Shape.TREE;
-					Predicate<BlockState> wanted = state -> !state.isAir() && !except.test(state)
-							&& (blocks != null || gear.isCorrectToolForDrops(state))
-							&& (blocks != null ? blocks.test(state) : !connected || state.is(start.getBlock()));
-					// The block that was broken may be gone from the world already, so its state is asked instead.
-					if (connected && !wanted.test(start)) {
-						return false;
-					}
-					Predicate<BlockPos> breakable = pos -> level.isLoaded(pos) && wanted.test(level.getBlockState(pos))
-							&& level.getBlockState(pos).getDestroySpeed(level, pos) >= 0 && level.mayInteract(player, pos);
-					List<BlockPos> positions = new ArrayList<>();
-					if (!isBreaking(event, subject) && breakable.test(origin)) {
-						positions.add(origin);
-					}
-					int reach = Math.clamp(fx.whole(kept), 0, shape == Shape.AREA ? MAX_AREA : JsonFields.MAX_REACH);
-					int left = Math.min(fx.whole(max), MAX_BLOCKS) - positions.size();
-					if (connected) {
-						addConnected(positions, origin, reach, left, shape == Shape.TREE, breakable);
-					} else {
-						// A line of 5 is the first block and 5 more.
-						int layers = shape == Shape.LINE ? reach + 1 : Math.clamp(fx.whole(depth), 0, JsonFields.MAX_REACH);
-						area(origin, player, shape == Shape.LINE ? 0 : reach, layers).stream().filter(breakable).limit(left)
-								.forEach(positions::add);
-					}
 					boolean broke = false;
-					for (BlockPos pos : positions) {
+					for (BlockPos pos : selection.find(fx, size, event, subject, !isBreaking(event, subject), gear::isCorrectToolForDrops,
+							(pos, state) -> !level.getBlockState(pos).isAir() && state.getDestroySpeed(level, pos) >= 0
+									&& level.mayInteract(player, pos)).get()) {
 						if (!gear.isEmpty() && LootUtils.breakBlockAsPlayer(gear, pos, player, level, level.getBlockState(pos))) {
 							broke = true;
 							TraitDispatch.spendDurability(gear, 1, player, EquipmentSlot.MAINHAND);
@@ -289,63 +184,25 @@ final class BlockEffects {
 			};
 		});
 		action("change_blocks", (f, trigger) -> {
-			Predicate<BlockState> blocks = f.has("blocks") ? blocks(f, "blocks") : state -> !state.isAir();
-			Predicate<BlockState> except = blocks(f, "except", List.of());
 			Block into = f.decode("into", BLOCK);
-			LevelValue radius = f.atMost("radius", f.notNegative("radius", f.level("radius", 0)), MAX_AREA);
-			LevelValue max = f.atMost("max", f.count("max", 64, 1), MAX_BLOCKS);
-			return fx -> fx.act = (event, subject) -> {
-				BlockPos center = event.blockAt(subject);
-				BlockState first = event.stateAt(subject);
-				return fx.toBlock(event, subject, () -> {
+			BlockSelection selection = BlockSelection.read(f, 0, BlockSelection.Center.BLOCK, 64);
+			return fx -> {
+				LevelValue size = selection.size(fx);
+				fx.act = (event, subject) -> {
 					Level level = event.level();
-					int reach = Math.min(fx.whole(radius), MAX_AREA);
-					int left = Math.min(fx.whole(max), MAX_BLOCKS);
-					boolean changed = false;
-					// Nearest first, for when there are more than the most.
-					for (BlockPos pos : BlockPos.withinBoxByManhattanDistance(center, reach, reach, reach)) {
-						if (left <= 0) {
-							break;
-						}
-						if (!level.isLoaded(pos)) {
-							continue;
-						}
-						BlockState state = pos.equals(center) ? first : level.getBlockState(pos);
-						if (blocks.test(state) && !except.test(state) && mayChange(event, pos, state, into)
-								// Not over something that took the broken block's place, nor for one with contents.
-								&& (level.getBlockState(pos) == state || level.getBlockState(pos).canBeReplaced())) {
-							level.setBlockAndUpdate(pos.immutable(), into.withPropertiesOf(state));
-							changed = true;
-							left--;
-						}
-					}
-					return changed;
-				});
-			};
-		});
-		action("freeze_water", On.HOLD, Target.HOLDER, 0, (f, trigger) -> {
-			LevelValue radius = f.atMost("radius", f.notNegative("radius", f.level("radius")), MAX_AREA);
-			Predicate<BlockState> blocks = blocks(f, "blocks");
-			Block into = f.decode("into", BLOCK, Blocks.FROSTED_ICE);
-			return fx -> fx.act = (event, subject) -> {
-				Level level = event.level();
-				if (!(event.holder() instanceof Player player) || event.on() == On.HOLD && level.getGameTime() % 2 != 0) {
-					return false;
-				}
-				boolean froze = false;
-				int reach = Math.min(fx.whole(radius), MAX_AREA);
-				BlockPos center = subject.blockPosition().below();
-				for (BlockPos pos : BlockPos.betweenClosed(center.offset(-reach, 0, -reach), center.offset(reach, 0, reach))) {
-					BlockState state = level.getBlockState(pos);
-					// A disc, not a square.
-					if (Mth.square(pos.getX() - center.getX()) + Mth.square(pos.getZ() - center.getZ()) <= reach * reach
-							&& (blocks != null ? blocks.test(state) && mayChange(event, pos, state, into)
-									: state.is(Blocks.WATER) && state.getValue(LiquidBlock.LEVEL) == 0 && level.mayInteract(player, pos))) {
-						level.setBlockAndUpdate(pos.immutable(), into.withPropertiesOf(state));
-						froze = true;
-					}
-				}
-				return froze;
+					Supplier<List<BlockPos>> found = selection.find(fx, size, event, subject, true, state -> !state.isAir(),
+							(pos, state) -> mayChange(event, pos, state, into)
+									// Not over something that took the broken block's place, nor for one with contents.
+									&& (level.getBlockState(pos) == state || level.getBlockState(pos).canBeReplaced()));
+					BlockPos origin = event.blockAt(subject);
+					BlockState first = event.stateAt(subject);
+					return fx.toBlock(event, subject, () -> {
+						List<BlockPos> positions = found.get();
+						positions.forEach(pos -> level.setBlockAndUpdate(pos,
+								into.withPropertiesOf(pos.equals(origin) ? first : level.getBlockState(pos))));
+						return !positions.isEmpty();
+					});
+				};
 			};
 		});
 		crouching("light_fire", On.USE_ON_BLOCK, 2, (f, trigger) -> {
@@ -373,45 +230,42 @@ final class BlockEffects {
 			};
 		});
 		action("bone_meal", On.HOLD, Target.HOLDER, 0, (f, trigger) -> {
-			LevelValue seconds = f.level("seconds", 10);
-			LevelValue radius = f.atMost("radius", f.count("radius", 5, 1), MAX_AREA);
-			Predicate<BlockState> blocks = blocks(f, "blocks", tag(RandomLoot.MODID, "naturalist_targets"));
-			return fx -> fx.act = (event, subject) -> {
-				ServerLevel level = event.serverLevel();
-				// Paced off the game clock: writing to held gear resets the block its holder is mining.
-				if (event.on() == On.HOLD && level.getGameTime() % Math.max(1, Math.round(fx.at(seconds) * 20)) != 0) {
-					return false;
-				}
-				int reach = Math.min(fx.whole(radius), MAX_AREA);
-				List<BlockPos> targets = BlockPos.betweenClosedStream(subject.blockPosition().offset(-reach, -reach, -reach),
-						subject.blockPosition().offset(reach, reach, reach)).filter(pos -> {
-							BlockState state = level.getBlockState(pos);
-							return blocks.test(state) && state.getBlock() instanceof BonemealableBlock plant
+			needsPace(f, trigger);
+			BlockSelection selection = BlockSelection.read(f, 5, BlockSelection.Center.FEET, BlockSelection.MAX_BLOCKS,
+					tag(RandomLoot.MODID, "naturalist_targets"));
+			return fx -> {
+				LevelValue size = selection.size(fx);
+				fx.act = (event, subject) -> {
+					ServerLevel level = event.serverLevel();
+					List<BlockPos> targets = selection.find(fx, size, event, subject, true, state -> false,
+							(pos, state) -> state.getBlock() instanceof BonemealableBlock plant
 									&& plant.isValidBonemealTarget(level, pos, state, BonemealSource.INTERACTION)
-									&& level.mayInteract(event.holder(), pos);
-						}).map(BlockPos::immutable).toList();
-				if (targets.isEmpty()) {
-					return false;
-				}
-				BlockPos pos = targets.get(level.getRandom().nextInt(targets.size()));
-				BlockState state = level.getBlockState(pos);
-				BonemealableBlock plant = (BonemealableBlock) state.getBlock();
-				if (plant.isBonemealSuccess(level, level.getRandom(), pos, state, BonemealSource.INTERACTION)) {
-					plant.performBonemeal(level, level.getRandom(), pos, state, BonemealSource.INTERACTION);
-					level.sendParticles(ParticleTypes.HAPPY_VILLAGER, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 10, 0.5,
-							0.5, 0.5, 0.0);
-				}
-				return true;
+									&& level.mayInteract(event.holder(), pos)).get();
+					if (targets.isEmpty()) {
+						return false;
+					}
+					BlockPos pos = targets.get(level.getRandom().nextInt(targets.size()));
+					BlockState state = level.getBlockState(pos);
+					BonemealableBlock plant = (BonemealableBlock) state.getBlock();
+					if (plant.isBonemealSuccess(level, level.getRandom(), pos, state, BonemealSource.INTERACTION)) {
+						plant.performBonemeal(level, level.getRandom(), pos, state, BonemealSource.INTERACTION);
+						level.sendParticles(ParticleTypes.HAPPY_VILLAGER, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 10, 0.5,
+								0.5, 0.5, 0.0);
+					}
+					return true;
+				};
 			};
 		});
 		action("highlight_blocks", On.HOLD, Target.HOLDER, 0, (f, trigger) -> {
 			f.require("blocks");
-			Predicate<BlockState> blocks = blocks(f, "blocks");
-			Predicate<BlockState> except = blocks(f, "except", List.of());
-			LevelValue radius = f.atMost("radius", f.notNegative("radius", f.level("radius", 10)), MAX_AREA);
+			BlockSelection selection = BlockSelection.read(f, 10, BlockSelection.Center.FEET, BlockSelection.MAX_BLOCKS);
 			LevelValue seconds = f.notNegative("seconds", f.level("seconds", 5));
-			return fx -> fx.act = (event, subject) -> HighlightBlocks.around(event, subject, blocks.and(except.negate()),
-					Math.min(fx.whole(radius), MAX_AREA), fx.at(seconds));
+			return fx -> {
+				LevelValue size = selection.size(fx);
+				fx.act = (event, subject) -> HighlightBlocks.isDue(event) && HighlightBlocks.mark(event.serverLevel(),
+						selection.find(fx, size, event, subject, true, state -> false,
+								(pos, state) -> HighlightBlocks.isUnmarked(event.serverLevel(), pos)).get(), fx.at(seconds));
+			};
 		});
 	}
 }

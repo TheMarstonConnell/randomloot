@@ -110,12 +110,8 @@ public final class TraitFuzz {
 				"minecraft:entities/cow", "fuzz:missing").maybe(() -> e.blocks("blocks")));
 		action("teleport", e -> e.level("distance", 0, 4));
 		action("throw_fireball", Set.of("DAMAGE"), e -> e.maybe(() -> e.level("power", 0, 1)));
-		action("bone_meal", e -> e.maybe(() -> e.level("seconds", 0, 0.2f)).level("radius", 1, 3)
-				.maybe(() -> e.blocks("blocks")));
-		action("freeze_water", e -> e.level("radius", 0, 3).maybe(() -> e.blocks("blocks"))
-				.maybe(() -> e.pick("into", "minecraft:ice", "minecraft:obsidian")));
-		action("highlight_blocks", e -> e.blocks("blocks").maybe(() -> e.blocks("except"))
-				.maybe(() -> e.level("radius", 0, 6)).maybe(() -> e.level("seconds", 0, 3)));
+		action("bone_meal", e -> e.maybe(e::shape).paced());
+		action("highlight_blocks", e -> e.maybe(() -> e.level("seconds", 0, 3)).maybe(e::shape).blocks("blocks"));
 		action("pull_items", e -> e.level("radius", 0, 4).maybe(() -> e.level("speed", 0, 1)));
 		action("self_repair", e -> e.maybe(() -> e.level("points", 0, 20)).flag("whispers")
 				.maybe(() -> e.level("whisper_chance", 0, 1)));
@@ -159,8 +155,7 @@ public final class TraitFuzz {
 		action("place_block", Set.of("DAMAGE"), e -> e.pick("block", "minecraft:torch", "minecraft:dirt")
 				.maybe(() -> e.pick("wall_block", "minecraft:wall_torch")));
 		action("change_blocks", e -> e.pick("into", "minecraft:glass", "minecraft:sand", "minecraft:air", "minecraft:torch")
-				.level("radius", 0, 2).maybe(() -> e.blocks("blocks")).maybe(() -> e.blocks("except"))
-				.maybe(() -> e.level("max", 1, 12)));
+				.maybe(e::shape));
 		action("extend_effects", e -> e.level("multiplier", 0, 4).maybe(() -> e.level("max", 0, 60))
 				.maybe(() -> e.pick("kind", "beneficial", "harmful", "neutral")));
 
@@ -454,14 +449,15 @@ public final class TraitFuzz {
 		}
 
 		private void shape() {
-			String shape = List.of("vein", "tree", "area", "line").get(this.random.nextInt(4));
+			String shape = List.of("vein", "tree", "area", "line", "box", "disc").get(this.random.nextInt(6));
 			this.json.addProperty("shape", shape);
 			switch (shape) {
 			case "area" -> maybe(() -> level("radius", 0, 2)).maybe(() -> level("depth", 0, 3));
 			case "line" -> maybe(() -> level("length", 0, 4));
+			case "box", "disc" -> maybe(() -> level("radius", 0, 3));
 			default -> maybe(() -> level("reach", 0, 4));
 			}
-			maybe(() -> blocks("blocks")).maybe(() -> blocks("except")).maybe(() -> level("max", 1, 12));
+			maybe(() -> pick("center", "block", "feet", "below")).maybe(() -> blocks("blocks")).maybe(() -> blocks("except")).maybe(() -> level("max", 1, 12));
 		}
 
 		private void group(boolean one) {
