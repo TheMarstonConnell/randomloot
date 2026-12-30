@@ -159,7 +159,7 @@ final class Conditions {
 		long time = event.level().getGameTime();
 		// Paced off the game clock: state stored on held gear resets the block being mined.
 		if (event.on() == On.HOLD && time % Math.max(1, ticks(this.interval, moment)) != 0
-				|| time < this.readyAt.getOrDefault(event.holder().getUUID(), 0L)
+				|| isCoolingDown(event)
 				|| !this.then.stream().allMatch(check -> check.holds(moment))) {
 			return false;
 		}
@@ -172,6 +172,10 @@ final class Conditions {
 		int count = Counters.get(event.gear(), trait, this.everyCounter, time) + 1;
 		Counters.set(event.gear(), trait, this.everyCounter, count >= every ? 0 : count, 0);
 		return count >= every;
+	}
+
+	boolean isCoolingDown(TraitEvent event) {
+		return event.level().getGameTime() < this.readyAt.getOrDefault(event.holder().getUUID(), 0L);
 	}
 
 	/** Starts the holder's cooldown, if the effect has one. */

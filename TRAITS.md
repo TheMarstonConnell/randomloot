@@ -285,7 +285,7 @@ Every effect takes these, with a few exceptions: `unbreaking` takes only `when`,
 | Field | What it is |
 |---|---|
 | `chance` ↑ | From 0 to 1. Default 1. |
-| `cooldown` ↑ | Seconds before the effect can happen again for the same player, on any of their gear. It starts when the effect does something (for `pull_drops`, every time, so add a `block_type`), and a restart or `/reload` clears it. |
+| `cooldown` ↑ | Seconds before the effect can happen again for the same player, on any of their gear. It starts when the effect does something, and a restart or `/reload` clears it. |
 | `interval` ↑ | With `hold`: seconds between runs. |
 | `every` ↑ | Only every so many times that all the other conditions hold: `10` is every 10th hit. Counted on the gear. Not with `hold`. |
 | `when` | A state, a [question](#asking-more-with-when), or a list that must all hold. The states are `always`, `crouching`, `standing` (not crouching), `sprinting`, `airborne`, `full_health`, `owner` (the first to get the gear), `on_fire`, `in_water`, `underwater`, `in_rain`, `day`, `night`, `clear`, `raining`, `thundering` and [`first_of_set`](#sets-of-gear). |

@@ -237,28 +237,30 @@ public final class TraitEffect {
 		if (event.on() != On.BLOCK_BREAK || subject != event.holder()) {
 			return change.getAsBoolean();
 		}
-		Later.run(() -> {
-			TraitEffect outer = this;
-			while (outer.group != null) {
-				outer = outer.group;
-			}
-			// Another block broken in the same tick may have used the charge since.
-			outer.trait.load(GearTags.read(event.gear(), Modifier.MODTAG).getCompoundOrEmpty(outer.trait.tagName()));
-			boolean ready = true;
-			for (TraitEffect effect = this; effect != null; effect = effect.group) {
-				ready &= effect.paid == event || effect.ready.test(event);
-			}
-			if (ready && change.getAsBoolean()) {
-				// The event has been saved without this.
-				TraitDispatch.saving(event, outer, () -> {
-					for (TraitEffect effect = this; effect != null; effect = effect.group) {
-						effect.finish(event);
-					}
-					return true;
-				});
-			}
-		});
+		Later.run(() -> afterwards(event, change));
 		return false;
+	}
+
+	/** Something the effect only gets to once the event is over. It pays if that did something. */
+	void afterwards(TraitEvent event, BooleanSupplier act) {
+		// The same event may have happened again since, and used the charge or started the cooldown.
+		this.trait.load(GearTags.read(event.gear(), Modifier.MODTAG).getCompoundOrEmpty(this.trait.tagName()));
+		TraitEffect outer = this;
+		for (TraitEffect effect = this; effect != null; effect = effect.group) {
+			if (effect.paid != event && (!effect.ready.test(event) || effect.declaration.conditions().isCoolingDown(event))) {
+				return;
+			}
+			outer = effect;
+		}
+		if (act.getAsBoolean()) {
+			// The event has been saved without this.
+			TraitDispatch.saving(event, outer, () -> {
+				for (TraitEffect effect = this; effect != null; effect = effect.group) {
+					effect.finish(event);
+				}
+				return true;
+			});
+		}
 	}
 
 	private List<? extends LivingEntity> subjects(TraitEvent event) {

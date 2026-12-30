@@ -3798,11 +3798,44 @@ public final class GameTestBodies {
 		helper.succeed();
 	}
 
+	/** Drops come to the holder a moment later, which is when the effect knows whether it did anything. */
+	public static void pullingDropsOnlyCostsIfThereAreAny(GameTestHelper helper) {
+		List<ItemStack> picks = new ArrayList<>();
+		ServerPlayer player = survivalPlayerHolding(helper, ItemStack.EMPTY);
+		player.setPos(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(0, 1, 0))));
+		BlockPos drop = helper.absolutePos(new BlockPos(5, 2, 5));
+		ItemEntity coal = new ItemEntity(helper.getLevel(), drop.getX() + 0.5, drop.getY() + 0.5, drop.getZ() + 0.5, new ItemStack(Items.COAL));
+		coal.setNoGravity(true);
+		coal.setPickUpDelay(32767);
+		coal.setDeltaMovement(Vec3.ZERO);
+		helper.getLevel().addFreshEntity(coal);
+		withPack(helper, writePack("pd/randomloot/trait/pull.json", """
+				{ "name": "Pull", "description": "x", "fits": ["#any"],
+				  "effects": [{ "type": "pull_drops", "items": "minecraft:coal", "cost": 7 }] }"""), () -> {
+			for (BlockPos pos : List.of(drop, helper.absolutePos(new BlockPos(1, 5, 1)))) {
+				ItemStack pick = newTool(ToolType.PICKAXE, "pd:pull");
+				picks.add(pick);
+				TraitDispatch.blockBroken(pick, Blocks.STONE.defaultBlockState(), pos, player);
+			}
+		});
+		ItemStack lucky = picks.get(0);
+		ItemStack unlucky = picks.get(1);
+		int before = unlucky.getDamageValue();
+		helper.succeedWhen(() -> {
+			helper.assertTrue(lucky.getDamageValue() == before + 7, "should pay for the coal, paid " + (lucky.getDamageValue() - before));
+			helper.assertTrue(coal.distanceTo(player) < 2, "the coal should be at the player");
+			helper.assertTrue(unlucky.getDamageValue() == before, "should not pay for nothing");
+		});
+	}
+
 	/** Frozen turns a disc of still water below its holder to ice, and a change can follow a vein. */
 	public static void changedBlocksTakeAShape(GameTestHelper helper) {
 		withPack(helper, writePack("sh/randomloot/trait/midas.json", """
 				{ "name": "Midas", "description": "x", "fits": ["#any"],
 				  "effects": [{ "type": "change_blocks", "on": "jump", "shape": "vein", "into": "minecraft:gold_block" }] }""",
+				"sh/randomloot/trait/paver.json", """
+				{ "name": "Paver", "description": "x", "fits": ["#any"],
+				  "effects": [{ "type": "change_blocks", "on": "block_break", "into": "minecraft:glass", "cooldown": 60 }] }""",
 				"sh/randomloot/trait/sower.json", """
 				{ "name": "Sower", "description": "x", "fits": ["#any"],
 				  "effects": [{ "type": "bone_meal", "on": "block_break", "center": "block", "blocks": "minecraft:wheat" }] }""",
@@ -3814,6 +3847,14 @@ public final class GameTestBodies {
 			ItemStack frozen = newTool(ToolType.SWORD, "frozen");
 			ServerPlayer player = survivalPlayerHolding(helper, frozen);
 			player.setPos(Vec3.atBottomCenterOf(floor.above()));
+			ItemStack paver = newTool(ToolType.PICKAXE, "sh:paver");
+			for (int up = 3; up < 5; up++) {
+				TraitDispatch.blockBroken(paver, Blocks.STONE.defaultBlockState(), floor.above(up), player);
+			}
+			Later.onServerTick();
+			helper.assertTrue(level.getBlockState(floor.above(3)).is(Blocks.GLASS) && level.getBlockState(floor.above(4)).isAir(),
+					"two breaks in one tick should share a cooldown");
+			level.setBlock(floor.above(3), Blocks.AIR.defaultBlockState(), 2);
 			var flowing = Blocks.WATER.defaultBlockState().setValue(LiquidBlock.LEVEL, 3);
 			level.setBlock(floor.east(), Blocks.WATER.defaultBlockState(), 2);
 			level.setBlock(floor.west(), flowing, 2);

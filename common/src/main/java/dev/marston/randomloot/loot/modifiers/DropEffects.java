@@ -164,9 +164,12 @@ final class DropEffects {
 				ServerLevel level = event.serverLevel();
 				// The drops need a moment to appear.
 				CompletableFuture.delayedExecutor(100, TimeUnit.MILLISECONDS).execute(() -> level.getServer().execute(
-						() -> level.getEntities(EntityTypes.ITEM, box, entity -> items.test(entity.getItem()))
-								.forEach(item -> item.setPos(event.holder().position()))));
-				return true;
+						() -> fx.afterwards(event, () -> {
+							List<ItemEntity> drops = level.getEntities(EntityTypes.ITEM, box, entity -> items.test(entity.getItem()));
+							drops.forEach(item -> item.setPos(event.holder().position()));
+							return !drops.isEmpty();
+						})));
+				return false;
 			};
 		});
 	}
