@@ -121,6 +121,7 @@ class TraitFuzzTest {
 				{ "when.from", "'type': 'heal', 'on': 'hit', 'amount': 1, 'when': { 'from': 'health' }" },
 				{ "when.counter", "'type': 'heal', 'on': 'hit', 'amount': 1, 'when': { 'from': 'counter', 'counter': 'x', 'above': 1 }" },
 				{ "every", "'type': 'heal', 'on': 'hold', 'amount': 1, 'every': 3" },
+				{ "interval", "'type': 'combo', 'on': 'hold', 'target': 'nearby_monsters', 'radius': 5, 'share': 1" },
 				{ "interval", "'type': 'count', 'on': 'hold', 'counter': 'x'" },
 				{ "cooldown", "'type': 'attribute', 'attribute': 'minecraft:armor', 'amount': 1, 'cooldown': 3" },
 				{ "max", "'type': 'break_blocks', 'shape': 'vein', 'max': 5000" },

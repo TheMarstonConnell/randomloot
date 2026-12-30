@@ -149,7 +149,7 @@ public final class TraitFuzz {
 				.level("amount", 0, 4)
 				.maybe(() -> e.pick("operation", "add_value", "add_multiplied_base", "add_multiplied_total"))));
 
-		others("combo", Set.of("charged", "points"), e -> e.level("share", 0, 2).maybe(() -> e.level("seconds", 1, 3)));
+		others("combo", Set.of("charged", "points"), e -> e.level("share", 0, 2).maybe(() -> e.level("seconds", 1, 3)).paced());
 		others("crowd_bonus", Set.of(), e -> e.level("per_mob", 0, 1).maybe(() -> e.level("max", 0, 2))
 				.maybe(() -> e.level("radius", 0, 5)));
 		others("first_strike", Set.of(), e -> e.level("share", 0, 2));
@@ -445,10 +445,15 @@ public final class TraitFuzz {
 			}
 			maybe(() -> level("max", 0, 9)).maybe(() -> level("expires_after", 0, 2));
 			maybe(() -> pick("tooltip", "{count} counted"));
+			paced();
+			this.counted.add(name);
+		}
+
+		/** What writes to the gear cannot do so on every tick. */
+		private void paced() {
 			if (this.on.contains(On.HOLD)) {
 				number("interval", 0.5f, 1);
 			}
-			this.counted.add(name);
 		}
 
 		private void shape() {

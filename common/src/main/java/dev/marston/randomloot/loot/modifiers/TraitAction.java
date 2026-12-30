@@ -86,6 +86,14 @@ public abstract class TraitAction extends TraitEffect implements EntityHurtModif
 
 	protected final Trigger trigger;
 
+	/** The group this is in, if any. */
+	@Nullable
+	TraitAction group;
+
+	/** The last event this did something on. Each is paid for once, whether done at once or put off. */
+	@Nullable
+	private TraitEvent paid;
+
 	protected TraitAction(Trigger trigger) {
 		this.trigger = trigger;
 	}
@@ -203,7 +211,11 @@ public abstract class TraitAction extends TraitEffect implements EntityHurtModif
 	}
 
 	/** Pays for a run that did something, and starts the cooldown. */
-	protected final void finish(TraitEvent event) {
+	private void finish(TraitEvent event) {
+		if (this.paid == event) {
+			return;
+		}
+		this.paid = event;
 		ran(event);
 		TraitDispatch.spendDurability(event.gear(), cost(), event.holder(), event.holder().getEquipmentSlotForItem(event.gear()));
 		startCooldown(event);
@@ -219,7 +231,9 @@ public abstract class TraitAction extends TraitEffect implements EntityHurtModif
 		}
 		Later.run(() -> {
 			if (change.getAsBoolean()) {
-				finish(event);
+				for (TraitAction action = this; action != null; action = action.group) {
+					action.finish(event);
+				}
 			}
 		});
 		return false;

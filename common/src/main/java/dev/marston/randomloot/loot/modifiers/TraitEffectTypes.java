@@ -239,6 +239,9 @@ public final class TraitEffectTypes {
 
 		// ---- on a hit ----
 		bonus("combo", (f, trigger) -> {
+			if (trigger.on().contains(On.HOLD)) {
+				needsPace(f);
+			}
 			LevelValue share = f.level("share");
 			LevelValue seconds = f.count("seconds", 2, 1);
 			return () -> new Combo(trigger, share, seconds);
@@ -323,7 +326,7 @@ public final class TraitEffectTypes {
 			return () -> new FindLoot(trigger, blocks, table);
 		});
 		crouching("mine_area", On.BLOCK_BREAK, 0, (f, trigger) -> {
-			LevelValue radius = f.count("radius", 1, 1);
+			LevelValue radius = JsonFields.capped(f.count("radius", 1, 1));
 			BlockMatch blocks = f.has("blocks") ? blocks(f, "blocks") : null;
 			return () -> new MineArea(trigger, radius, blocks);
 		});
@@ -385,7 +388,7 @@ public final class TraitEffectTypes {
 		});
 		action("bone_meal", On.HOLD, Target.HOLDER, 0, (f, trigger) -> {
 			LevelValue seconds = f.level("seconds", 10);
-			LevelValue radius = f.count("radius", 5, 1);
+			LevelValue radius = JsonFields.capped(f.count("radius", 5, 1));
 			BlockMatch blocks = blocks(f, "blocks", tag(RandomLoot.MODID, "naturalist_targets"));
 			return () -> new BoneMeal(trigger, seconds, radius, blocks);
 		});
@@ -641,12 +644,12 @@ public final class TraitEffectTypes {
 		};
 	}
 
-	/** Refuses a count that writes to held gear too often. */
+	/** Refuses an effect that writes to held gear too often. */
 	private static void needsPace(JsonFields f) {
 		LevelValue interval = f.still("interval", 0);
 		for (int step = 0; step <= f.steps; step++) {
 			if (interval.at(step) < MIN_COUNT_INTERVAL) {
-				throw new JsonParseException(f.at("interval") + " should be at least " + MIN_COUNT_INTERVAL + " to count on hold");
+				throw new JsonParseException(f.at("interval") + " should be at least " + MIN_COUNT_INTERVAL + " on hold");
 			}
 		}
 	}

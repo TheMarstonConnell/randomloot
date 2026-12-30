@@ -3273,6 +3273,10 @@ public final class GameTestBodies {
 				{ "name": "Refill", "description": "x", "fits": ["#any"],
 				  "effects": [{ "type": "change_blocks", "on": "block_break", "blocks": "minecraft:stone",
 				                "into": "minecraft:cobblestone" }] }""",
+				"do/randomloot/trait/once.json", """
+				{ "name": "Once", "description": "x", "fits": ["#any"],
+				  "effects": [{ "type": "run_all", "on": "block_break", "cost": 7, "cooldown": 600,
+				                "effects": [{ "type": "change_blocks", "into": "minecraft:cobblestone" }] }] }""",
 				"do/randomloot/trait/magma.json", """
 				{ "name": "Magma", "description": "x", "fits": ["#any"],
 				  "effects": [{ "type": "freeze_water", "on": "jump", "radius": 1, "blocks": "minecraft:lava",
@@ -3305,6 +3309,20 @@ public final class GameTestBodies {
 			helper.assertTrue(level.getBlockState(broken).isAir(), "not before the tick ends");
 			Later.onServerTick();
 			helper.assertTrue(level.getBlockState(broken).is(Blocks.COBBLESTONE), "should refill the hole, there is " + level.getBlockState(broken));
+
+			// A group pays and waits for what its effects put off, too.
+			ItemStack once = newTool(ToolType.PICKAXE, "do:once");
+			player.setItemInHand(InteractionHand.MAIN_HAND, once);
+			BlockPos first = floor.offset(-2, 0, -2);
+			BlockPos second = floor.offset(-2, 0, -1);
+			player.gameMode.destroyBlock(first);
+			int worn = once.getDamageValue();
+			Later.onServerTick();
+			helper.assertTrue(level.getBlockState(first).is(Blocks.COBBLESTONE), "the group should refill the hole");
+			helper.assertTrue(once.getDamageValue() == worn + 7, "and pay 7 once, not " + (once.getDamageValue() - worn));
+			player.gameMode.destroyBlock(second);
+			Later.onServerTick();
+			helper.assertTrue(level.getBlockState(second).isAir(), "and then cool down");
 
 			player.setItemInHand(InteractionHand.MAIN_HAND, newTool(ToolType.PICKAXE, "do:magma"));
 			level.setBlock(floor, Blocks.LAVA.defaultBlockState(), 2);
@@ -3400,6 +3418,9 @@ public final class GameTestBodies {
 				""", "dmg/randomloot/trait/capped.json", """
 				{ "name": "Capped", "description": "x", "fits": ["#armor"],
 				  "effects": [{ "type": "change_damage", "on": "hurt", "max": 2, "cooldown": 100 }] }
+				""", "dmg/randomloot/trait/immune.json", """
+				{ "name": "Immune", "description": "x", "fits": ["#armor"],
+				  "effects": [{ "type": "reduce_damage", "share": 1 }] }
 				"""), () -> {
 			enablePvp(helper);
 			ItemStack heavy = newTool(ToolType.SWORD, "dmg:heavy");
@@ -3421,8 +3442,18 @@ public final class GameTestBodies {
 			helper.assertTrue(victim.getHealth() == victim.getMaxHealth() - 2, "no more than 2: " + victim.getHealth());
 			freshHit(helper, victim, victim.damageSources().genericKill(), Float.MAX_VALUE);
 			helper.assertFalse(victim.isAlive(), "/kill gets through");
+
+			ServerPlayer immune = mockVulnerablePlayer(helper);
+			immune.setItemSlot(EquipmentSlot.CHEST, newArmor(ToolType.CHESTPLATE, "dmg:immune"));
+			freshHit(helper, immune, immune.damageSources().generic(), 15.0f);
+			helper.assertTrue(immune.getHealth() == immune.getMaxHealth(), "takes nothing: " + immune.getHealth());
+			freshHit(helper, immune, immune.damageSources().fellOutOfWorld(), 4.0f);
+			helper.assertTrue(immune.getHealth() == immune.getMaxHealth() - 4, "but the void gets through: " + immune.getHealth());
+			freshHit(helper, immune, immune.damageSources().genericKill(), Float.MAX_VALUE);
+			helper.assertFalse(immune.isAlive(), "and so does /kill");
 			player.discard();
 			victim.discard();
+			immune.discard();
 		});
 		helper.succeed();
 	}

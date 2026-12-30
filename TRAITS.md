@@ -443,7 +443,7 @@ This trait builds up a charge by sneaking, up to 5, and spends it on the next hi
 ]
 ```
 
-Effects run in the order they are listed, so the hit deals its damage before the charge is reset. With `hold`, `count` needs an `interval` of at least 0.5 seconds. Each count interrupts the block the player is mining, so add a condition such as `crouching`.
+Effects run in the order they are listed, so the hit deals its damage before the charge is reset. With `hold`, `count` and `combo` need an `interval` of at least 0.5 seconds. Each count interrupts the block the player is mining, so add a condition such as `crouching`.
 
 #### Groups
 

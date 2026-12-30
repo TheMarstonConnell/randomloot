@@ -25,6 +25,7 @@ final class EffectGroup extends TraitAction {
 		this.weights = weights;
 		for (EffectDeclaration declaration : declarations) {
 			TraitAction action = (TraitAction) declaration.factory().get();
+			action.group = this;
 			this.actions.add(action);
 			// Saving and loading a trait looks no deeper than its own effects.
 			this.stored.addAll(action.stored);

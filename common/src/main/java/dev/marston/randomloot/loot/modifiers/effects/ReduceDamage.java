@@ -9,6 +9,7 @@ import dev.marston.randomloot.loot.modifiers.TraitEffect;
 import dev.marston.randomloot.loot.modifiers.WearerHurtModifier;
 import net.minecraft.core.Holder;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
@@ -50,7 +51,9 @@ public class ReduceDamage extends TraitEffect implements WearerHurtModifier, Hit
 
 	@Override
 	public float onWearerHurt(ItemStack stack, LivingEntity wearer, DamageSource source, float damage) {
-		if (this.damageType != null && !source.is(this.damageType)) {
+		// Nobody gets out of /kill or the void.
+		if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)
+				|| this.damageType != null && !source.is(this.damageType)) {
 			return damage;
 		}
 		return reduce(wearer, damage);

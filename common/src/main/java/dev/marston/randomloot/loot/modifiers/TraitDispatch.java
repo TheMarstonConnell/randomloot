@@ -551,8 +551,9 @@ public final class TraitDispatch {
 
 	/** What is left of {@code points} once each Unbreaking effect has had its rolls. */
 	private static int remaining(List<Hook<Unbreaking>> unbreaking, int points, ItemStack gear, LivingEntity holder) {
+		TraitEvent event = TraitEvent.hold(gear, holder);
 		for (Hook<Unbreaking> hook : unbreaking) {
-			if (hook.allowed(TraitEvent.hold(gear, holder))) {
+			if (hook.allowed(event)) {
 				points = hook.effect().remaining(points, holder.level());
 			}
 		}

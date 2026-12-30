@@ -169,7 +169,8 @@ final class JsonFields {
 		return capped(level(key, fallback));
 	}
 
-	private static LevelValue capped(LevelValue value) {
+	/** {@code value} as a distance: one that follows the game stays in reach. */
+	static LevelValue capped(LevelValue value) {
 		return value.isLive() ? value.within(-MAX_REACH, MAX_REACH) : value;
 	}
 
