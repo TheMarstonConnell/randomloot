@@ -4015,6 +4015,44 @@ public final class GameTestBodies {
 		helper.succeed();
 	}
 
+	/**
+	 * A combo whose effect waits for the broken block to go is asked twice whether it is in
+	 * time, and has noted the event by the second. Both have to give the same answer.
+	 */
+	public static void combosHoldForChangesThatWait(GameTestHelper helper) {
+		withPack(helper, writePack("co/randomloot/trait/rush.json", """
+				{ "name": "Rush", "description": "x", "fits": ["#any"],
+				  "effects": [{ "type": "change_blocks", "on": "block_break", "into": "minecraft:glass", "within": 2, "cost": 7 }] }""",
+				"co/randomloot/trait/group.json", """
+				{ "name": "Group", "description": "x", "fits": ["#any"],
+				  "effects": [{ "type": "run_all", "on": "block_break", "within": 2, "cost": 7,
+				                "effects": [{ "type": "change_blocks", "into": "minecraft:glass" }] }] }"""), () -> {
+			long now = helper.getLevel().getGameTime();
+			BlockPos spot = new BlockPos(1, 1, 1);
+			ServerPlayer player = survivalPlayerHolding(helper, newTool(ToolType.PICKAXE));
+			for (String trait : List.of("co:rush", "co:group")) {
+				// How long ago the last block was, what is there now, and whether that should change.
+				for (boolean[] each : new boolean[][] { { false, false }, { true, false }, { true, true } }) {
+					boolean soon = each[0];
+					boolean blocked = each[1];
+					ItemStack pick = oldGear(player, ToolType.PICKAXE, trait, tag -> tag.putLong(ModifierConstants.CHARGED, now - (soon ? 20 : 60)));
+					helper.setBlock(spot, blocked ? Blocks.CHEST : Blocks.AIR);
+					TraitDispatch.blockBroken(pick, Blocks.STONE.defaultBlockState(), helper.absolutePos(spot), player);
+					helper.assertTrue(storedTrait(pick, trait).getLongOr(ModifierConstants.CHARGED, 0) == now, "every block counts");
+					Later.onServerTick();
+					boolean changes = soon && !blocked;
+					String when = trait + (soon ? " in time" : " too late") + (blocked ? ", with a chest there" : "");
+					helper.assertBlockPresent(changes ? Blocks.GLASS : blocked ? Blocks.CHEST : Blocks.AIR, spot);
+					// Mining the block costs 1 as well.
+					int cost = changes ? 8 : 1;
+					helper.assertTrue(pick.getDamageValue() == cost, when + " should cost " + cost + ", cost " + pick.getDamageValue());
+					helper.assertTrue(storedTrait(pick, trait).getLongOr(ModifierConstants.CHARGED, 0) == now, when + " should stay noted");
+				}
+			}
+		});
+		helper.succeed();
+	}
+
 	/** Traits that count, on gear from before they had counters: what they do, and the keys they keep it under. */
 	public static void countingTraitsKeepOldGear(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();

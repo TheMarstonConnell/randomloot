@@ -151,6 +151,7 @@ public final class GameTestTable {
 			row("loot_injection_rolls_once_per_chest", GameTestBodies::lootInjectionRollsOncePerChest),
 			row("early_bird_reads_pre_hit_health", GameTestBodies::earlyBirdReadsPreHitHealth),
 			row("bonus_damage_follows_the_game", GameTestBodies::bonusDamageFollowsTheGame),
+			row("combos_hold_for_changes_that_wait", GameTestBodies::combosHoldForChangesThatWait),
 			row("counting_traits_keep_old_gear", GameTestBodies::countingTraitsKeepOldGear),
 			row("traits_give_and_take", GameTestBodies::traitsGiveAndTake),
 			row("pulling_drops_only_costs_if_there_are_any", GameTestBodies::pullingDropsOnlyCostsIfThereAreAny),
