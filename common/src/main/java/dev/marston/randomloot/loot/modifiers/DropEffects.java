@@ -11,8 +11,6 @@ import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
@@ -138,9 +136,8 @@ final class DropEffects {
 				if (!WITH_DROPS.contains(event.on())) {
 					return pull.getAsBoolean();
 				}
-				// The drops need a moment to appear.
-				CompletableFuture.delayedExecutor(100, TimeUnit.MILLISECONDS)
-						.execute(() -> level.getServer().execute(() -> fx.afterwards(event, pull)));
+				// In the next tick: at the end of this one, other effects may still break blocks.
+				Later.run(() -> Later.run(() -> fx.afterwards(event, pull)));
 				return false;
 			};
 		});
