@@ -26,7 +26,7 @@ import java.util.Random;
 import java.util.Set;
 import java.util.function.ToDoubleFunction;
 import java.util.function.ToLongFunction;
-import java.util.function.UnaryOperator;
+import java.util.function.BinaryOperator;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -407,16 +407,18 @@ final class HolderEffects {
 			LevelValue expiresAfter = f.notNegative("expires_after", f.optionalLevel("expires_after", 0));
 			String tooltip = f.decode("tooltip", Codec.STRING, null);
 			String tooltipZero = f.decode("tooltip_zero", Codec.STRING, tooltip);
+			String tooltipField = f.at("tooltip");
+			String zeroField = f.at("tooltip_zero");
 			return fx -> {
 				fx.lore = level -> {
 					long time = level == null ? 0 : level.getGameTime();
 					String most = perType ? fx.trait.mostCounted(counter, time) : null;
 					int count = fx.trait.counter(most == null ? counter : Counters.of(counter, most), time);
-					UnaryOperator<String> fill = text -> text == null ? null : TraitText.fill(text.replace("{count}", Integer.toString(count))
+					BinaryOperator<String> fill = (field, text) -> text == null ? null : TraitText.fill(field, text.replace("{count}", Integer.toString(count))
 							.replace("{most}", most == null ? "" : LootUtils.titleCase(most)), fx.trait.effects());
 					// Both of them each time, so that loading the trait finds what is wrong with either.
-					String zero = fill.apply(tooltipZero);
-					String counted = fill.apply(tooltip);
+					String counted = fill.apply(tooltipField, tooltip);
+					String zero = fill.apply(zeroField, tooltipZero);
 					String text = count == 0 ? zero : counted;
 					return text == null ? null : Modifier.makeComp(text, ChatFormatting.GRAY);
 				};

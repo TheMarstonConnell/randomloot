@@ -90,7 +90,7 @@ public final class Trait implements Modifier {
 
 	@Override
 	public String description() {
-		return TraitText.fill(this.declaration.description, this.effects);
+		return TraitText.fill("description", this.declaration.description, this.effects);
 	}
 
 	@Override

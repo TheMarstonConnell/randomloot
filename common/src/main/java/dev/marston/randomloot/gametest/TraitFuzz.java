@@ -14,6 +14,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Consumer;
@@ -431,11 +432,11 @@ public final class TraitFuzz {
 			}
 			case 4 -> {
 				if (WITH_TARGET.containsAll(this.on) && this.random.nextBoolean()) {
-					List<Counter> perType = this.counted.stream().filter(Counter::perType).toList();
+					Optional<Counter> perType = this.counted.stream().filter(Counter::perType).findFirst();
 					if (perType.isEmpty() || this.random.nextBoolean()) {
 						made.addProperty("target", STATES.get(this.random.nextInt(STATES.size())));
 					} else {
-						made.addProperty("most_counted", perType.getFirst().name());
+						made.addProperty("most_counted", perType.get().name());
 					}
 				} else if (this.random.nextInt(4) == 0) {
 					made.addProperty("holder", holderState());

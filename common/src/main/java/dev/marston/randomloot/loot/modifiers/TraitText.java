@@ -32,14 +32,15 @@ final class TraitText {
 	private TraitText() {
 	}
 
-	static String fill(String template, List<TraitEffect> effects) {
+	/** @param field where the template is from, to name it if it is wrong */
+	static String fill(String field, String template, List<TraitEffect> effects) {
 		if (template.indexOf('{') < 0) {
 			return template;
 		}
 		return PLACEHOLDER.matcher(template).replaceAll(match -> {
 			Object value = find(match.group(1), match.group(2), effects);
 			if (value == null) {
-				throw new JsonParseException("description or tooltip: " + match.group() + " is not a value of any of the trait's effects");
+				throw new JsonParseException(field + ": " + match.group() + " is not a value of any of the trait's effects");
 			}
 			return Matcher.quoteReplacement(format(value, match.group(3)));
 		});

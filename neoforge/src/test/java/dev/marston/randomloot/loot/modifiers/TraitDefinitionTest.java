@@ -1,6 +1,7 @@
 package dev.marston.randomloot.loot.modifiers;
 
 import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import dev.marston.randomloot.loot.GearRoll;
@@ -305,10 +306,12 @@ class TraitDefinitionTest {
 		assertProblem("effects[0].cooldown is not a known field", """
 				{ "name": "Fast", "description": "x", "fits": ["pickaxe"],
 				  "effects": [{ "type": "stat_boost", "share": 1, "cooldown": 5 }] }""");
-		for (String tooltips : List.of("\"tooltip\": \"a\", \"tooltip_zero\": \"{nothing}\"", "\"tooltip\": \"{nothing}\", \"tooltip_zero\": \"a\"")) {
-			assertProblem("tooltip: {nothing}", """
-					{ "name": "Tally", "description": "x", "fits": ["sword"],
-					  "effects": [{ "type": "count", "on": "hit", "counter": "x", %s }] }""".formatted(tooltips));
+		for (String wrong : List.of("tooltip", "tooltip_zero")) {
+			JsonObject count = JsonParser.parseString("""
+					{ "type": "count", "on": "hit", "counter": "x", "tooltip": "a", "tooltip_zero": "a" }""").getAsJsonObject();
+			count.addProperty(wrong, "{nothing}");
+			assertProblem("effects[0]." + wrong + ": {nothing}", """
+					{ "name": "Tally", "description": "x", "fits": ["sword"], "effects": [%s] }""".formatted(count));
 		}
 		// Both keep "points" on the gear.
 		assertProblem("cannot share", """
