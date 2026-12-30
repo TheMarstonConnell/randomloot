@@ -4026,15 +4026,26 @@ public final class GameTestBodies {
 				"co/randomloot/trait/group.json", """
 				{ "name": "Group", "description": "x", "fits": ["#any"],
 				  "effects": [{ "type": "run_all", "on": "block_break", "within": 2, "cost": 7,
-				                "effects": [{ "type": "change_blocks", "into": "minecraft:glass" }] }] }"""), () -> {
+				                "effects": [{ "type": "change_blocks", "into": "minecraft:glass" }] }] }""",
+				"co/randomloot/trait/long.json", """
+				{ "name": "Long", "description": "x", "fits": ["#any"],
+				  "effects": [{ "type": "give", "what": "durability", "target": "holder", "on": "use", "amount": -5, "within": 100000000 }] }"""), () -> {
+			record Case(boolean soon, boolean blocked) {
+			}
 			long now = helper.getLevel().getGameTime();
 			BlockPos spot = new BlockPos(1, 1, 1);
-			ServerPlayer player = survivalPlayerHolding(helper, newTool(ToolType.PICKAXE));
+			ServerPlayer player = survivalPlayerHolding(helper, ItemStack.EMPTY);
+			// The world is younger than this one's window, which is no reason for the first to count.
+			ItemStack fresh = oldGear(player, ToolType.PICKAXE, "co:long", tag -> { });
+			TraitDispatch.use(fresh, player);
+			helper.assertTrue(fresh.getDamageValue() == 0, "the first is not a combo");
+			TraitDispatch.use(fresh, player);
+			helper.assertTrue(fresh.getDamageValue() == 5, "the second is");
 			for (String trait : List.of("co:rush", "co:group")) {
 				// How long ago the last block was, what is there now, and whether that should change.
-				for (boolean[] each : new boolean[][] { { false, false }, { true, false }, { true, true } }) {
-					boolean soon = each[0];
-					boolean blocked = each[1];
+				for (Case each : List.of(new Case(false, false), new Case(true, false), new Case(true, true))) {
+					boolean soon = each.soon;
+					boolean blocked = each.blocked;
 					ItemStack pick = oldGear(player, ToolType.PICKAXE, trait, tag -> tag.putLong(ModifierConstants.CHARGED, now - (soon ? 20 : 60)));
 					helper.setBlock(spot, blocked ? Blocks.CHEST : Blocks.AIR);
 					TraitDispatch.blockBroken(pick, Blocks.STONE.defaultBlockState(), helper.absolutePos(spot), player);

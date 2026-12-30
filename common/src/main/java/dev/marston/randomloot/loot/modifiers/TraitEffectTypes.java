@@ -160,17 +160,19 @@ public final class TraitEffectTypes {
 				LevelValue seconds = fx.keptWhole(name, taken ? "charge" : ModifierConstants.POINTS, time);
 				Stored<Long> last = fx.stored(taken ? "chargedAt" : ModifierConstants.CHARGED, 0L);
 				ToDoubleFunction<Level> full = level -> ChargeTracker.getCharge(level, last.get(), fx.whole(seconds));
+				// 0 is gear that has not had the event yet, not one at the start of the world.
+				Predicate<Level> soon = level -> last.get() != 0 && full.applyAsDouble(level) < 1;
 				alsoShow(fx, level -> level == null || fx.unknown(seconds) ? null
 						: charges ? Modifier.makeComp(String.format("%.0f%% Charged", full.applyAsDouble(level) * 100), ChatFormatting.GREEN)
-						: Modifier.makeComp(full.applyAsDouble(level) < 1 ? "Ready" : "Not Ready", ChatFormatting.RED));
+						: Modifier.makeComp(soon.test(level) ? "Ready" : "Not Ready", ChatFormatting.RED));
 				if (charges) {
 					fx.ready = event -> full.applyAsDouble(event.level()) >= 1;
 					fx.ran = event -> last.set(event.level().getGameTime());
 				} else {
 					fx.ready = event -> {
-						boolean soon = full.applyAsDouble(event.level()) < 1;
+						boolean inTime = soon.test(event.level());
 						last.set(event.level().getGameTime());
-						return soon;
+						return inTime;
 					};
 				}
 			});
