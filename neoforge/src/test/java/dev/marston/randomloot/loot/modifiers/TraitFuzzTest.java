@@ -14,6 +14,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -240,6 +241,13 @@ class TraitFuzzTest {
 		}
 		assertTrue(known.size() > 60 && known.get("trait").contains("found_in") && known.get("count.on").contains("shield_block"), known.toString());
 
+		// The game reads these itself, so the loader's messages do not list them.
+		for (AttributeModifier.Operation operation : AttributeModifier.Operation.values()) {
+			for (String place : List.of("attribute.operation", "change.operation")) {
+				known.computeIfAbsent(place, key -> new TreeSet<>()).add(operation.getSerializedName());
+			}
+		}
+
 		List<String> never = new ArrayList<>();
 		Set<String> refused = new TreeSet<>();
 		known.forEach((place, options) -> {
@@ -271,7 +279,7 @@ class TraitFuzzTest {
 
 	/** Where a field's options are counted: together for one that takes the same ones wherever it is. */
 	private static String optionsOf(String place, String key) {
-		return Set.of("when", "not", "any_of", "all_of", "holder").contains(key) || (place + key).equals("checktarget") ? "state" : key.equals("from") ? key : place + "." + key;
+		return Set.of("when", "not", "any_of", "all_of", "holder").contains(key) || place.equals("check") && key.equals("target") ? "state" : key.equals("from") ? key : place + "." + key;
 	}
 
 	/** An object somewhere in a definition, and what kind of object that is. */

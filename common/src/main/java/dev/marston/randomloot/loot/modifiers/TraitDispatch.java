@@ -350,7 +350,7 @@ public final class TraitDispatch {
 	public static void spendDurability(ItemStack tool, int points, @Nullable LivingEntity holder,
 			EquipmentSlot slot) {
 		if (holder != null && points > 0 && tool != breaking && !tool.isEmpty() && !LootUtils.isRolling(tool)) {
-			points = remaining(tool, points, holder);
+			points = remaining(tool, points, holder, wearing(tool));
 			if (points > 0) {
 				tool.hurtAndBreak(points, holder, slot);
 			}
@@ -365,18 +365,22 @@ public final class TraitDispatch {
 	 * charged what vanilla asked for.
 	 */
 	public static float armorDurability(ItemStack armor, LivingEntity wearer, float durabilityDamage) {
-		return effects(armor, each -> each.wear != null).isEmpty() ? durabilityDamage
-				: remaining(armor, (int) durabilityDamage, wearer);
+		List<TraitEffect> wearing = wearing(armor);
+		return wearing.isEmpty() ? durabilityDamage : remaining(armor, (int) durabilityDamage, wearer, wearing);
+	}
+
+	private static List<TraitEffect> wearing(ItemStack gear) {
+		return effects(gear, each -> each.wear != null);
 	}
 
 	/** What the effects make of {@code points}. A part of a point is the chance of a whole one. */
-	private static int remaining(ItemStack gear, int points, LivingEntity holder) {
+	private static int remaining(ItemStack gear, int points, LivingEntity holder, List<TraitEffect> wearing) {
 		if (points <= 0) {
 			return points;
 		}
 		TraitEvent event = TraitEvent.hold(gear, holder);
 		float left = points;
-		for (TraitEffect effect : effects(gear, each -> each.wear != null)) {
+		for (TraitEffect effect : wearing) {
 			if (effect.allows(event)) {
 				float changed = effect.wear.of(event, left);
 				if (changed != left) {

@@ -27,6 +27,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.level.storage.loot.BuiltInLootTables;
 import org.jetbrains.annotations.Nullable;
 
@@ -106,7 +107,8 @@ public final class TraitFuzz {
 	private static final List<String> TARGET_SOURCES = List.of("target_health", "target_max_health",
 			"target_missing_health", "target_health_share", "target_armor", "target_distance", "target_crowd");
 	private static final List<String> NEARBY = List.of("nearby_monsters", "nearby_players", "nearby_entities");
-	private static final List<String> OPERATIONS = List.of("add_value", "add_multiplied_base", "add_multiplied_total");
+	private static final List<String> OPERATIONS = Stream.of(AttributeModifier.Operation.values())
+			.map(AttributeModifier.Operation::getSerializedName).toList();
 	private static final List<String> NEVER = List.of("[\"crouching\", \"standing\"]", "{ \"not\": \"always\" }",
 			"{ \"from\": \"health\", \"below\": -1 }", "{ \"has_trait\": \"fuzz:nobody\" }",
 			"{ \"any_of\": [{ \"chance\": 0 }, { \"all_of\": [\"day\", \"night\"] }] }");
@@ -125,8 +127,12 @@ public final class TraitFuzz {
 					+ " \"block_state\": \"minecraft:stone\", \"item\": \"minecraft:stick\", \"roll\": 1, \"delay\": 1, \"radius\": 1,"
 					+ " \"water_blocks\": 1, \"burst_impulse_base\": 1, \"target\": [0, 0, 0], \"duration\": 5, \"arrival_in_ticks\": 5,"
 					+ " \"destination\": { \"type\": \"minecraft:block\", \"pos\": [0, 0, 0] } }").toList();
-	private static final List<String> LOOT_TABLES = Stream.concat(Stream.of("fuzz:missing"),
-			BuiltInLootTables.all().stream().map(table -> table.identifier().toString()).sorted()).toList();
+	/** The game lists chests and the like, and every block and entity knows its own. */
+	private static final List<String> LOOT_TABLES = Stream.concat(Stream.of("fuzz:missing"), Stream.of(
+			BuiltInLootTables.all().stream(),
+			BuiltInRegistries.BLOCK.stream().flatMap(block -> block.getLootTable().stream()),
+			BuiltInRegistries.ENTITY_TYPE.stream().flatMap(entity -> entity.getDefaultLootTable().stream()))
+			.flatMap(tables -> tables).map(table -> table.identifier().toString()).distinct().sorted()).toList();
 
 	private static final Map<String, Type> TYPES = new TreeMap<>();
 
