@@ -65,10 +65,9 @@ public final class TraitBlocks {
 
 		section("Doing things to a target");
 		effect("ignite", "Sets on fire.", "'on': 'hit', 'seconds': 4");
-		effect("knockback", "Throws back and up.", "'on': 'hit', 'strength': 1.5, 'lift': 0.5");
-		effect("slam", "Slams into the ground.", "'on': 'hit'");
 		effect("explode", "Makes an explosion.", "'on': 'kill', 'power': 2");
-		effect("summon", "Spawns any entity. A `minecraft:lightning_bolt` strikes the target, and nobody else.", "'on': 'kill', 'chance': 0.1, 'entity': 'minecraft:bee'");
+		effect("summon", "Spawns any entity: a bee, a lightning bolt, anything. With a `direction` you throw it, such as this fireball.",
+				"'on': 'use', 'entity': 'minecraft:fireball', 'direction': 'look', 'power': 1, 'cost': 20");
 
 		section("Breaking blocks");
 		effect("break_blocks", "Breaks more blocks at once in a [shape](#shapes-of-blocks).",
@@ -97,8 +96,8 @@ public final class TraitBlocks {
 		effect("highlight_blocks", "Makes blocks glow through walls.", "'on': 'hold', 'blocks': 'minecraft:diamond_ore', 'radius': 10, 'seconds': 5");
 
 		section("Moving and shooting");
-		effect("teleport", "Teleports the way you look.", "'on': 'use', 'distance': 8, 'cost': 10");
-		effect("throw_fireball", "Throws a fireball.", "'on': 'use', 'power': 1, 'cost': 20");
+		effect("launch", "Throws somebody `away` from you, or in another `direction`: `look`, `up` or `down`.", "'on': 'hit', 'strength': 1.5, 'lift': 0.5");
+		effect("teleport", "Teleports the way you look, or in another `direction`. `into_blocks` also goes into the ground.", "'on': 'use', 'distance': 8, 'cost': 10");
 
 		section("Stats and durability");
 		effect("attribute", "Changes any attribute while the gear is in use, such as reach, speed, step height or maximum health. With `fluctuates`, the bonus changes every so many seconds.",
@@ -114,7 +113,7 @@ public final class TraitBlocks {
 
 		section("Combining and going further");
 		effect("run_all", "Does several effects together, behind one roll of the chance.",
-				"'on': 'hit', 'chance': 0.2, 'effects': [{ 'type': 'ignite', 'seconds': 4 }, { 'type': 'slam' }]");
+				"'on': 'hit', 'chance': 0.2, 'effects': [{ 'type': 'ignite', 'seconds': 4 }, { 'type': 'launch', 'strength': 1 }]");
 		effect("pick_one", "Does one of several effects at random. A higher `weight` makes one more likely.",
 				"'on': 'hit', 'effects': [{ 'type': 'ignite', 'seconds': 4, 'weight': 3 }, { 'type': 'summon', 'entity': 'minecraft:lightning_bolt' }]");
 		effect("count", "Remembers a number on the gear, for other effects of the trait to use.",

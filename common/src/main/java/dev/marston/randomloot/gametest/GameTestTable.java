@@ -152,6 +152,7 @@ public final class GameTestTable {
 			row("early_bird_reads_pre_hit_health", GameTestBodies::earlyBirdReadsPreHitHealth),
 			row("bonus_damage_follows_the_game", GameTestBodies::bonusDamageFollowsTheGame),
 			row("pulling_drops_only_costs_if_there_are_any", GameTestBodies::pullingDropsOnlyCostsIfThereAreAny),
+			row("directions_move_things", GameTestBodies::directionsMoveThings),
 			row("changed_blocks_take_a_shape", GameTestBodies::changedBlocksTakeAShape),
 			row("charge_works_on_any_action", GameTestBodies::chargeWorksOnAnyAction),
 			row("stat_boost_traits_boost_melee", GameTestBodies::statBoostTraitsBoostMelee),

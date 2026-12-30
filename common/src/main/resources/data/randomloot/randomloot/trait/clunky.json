@@ -11,7 +11,7 @@
   ],
   "effects": [
     {
-      "type": "knockback",
+      "type": "launch",
       "on": "hit",
       "strength": 0.4,
       "lift": 0.3

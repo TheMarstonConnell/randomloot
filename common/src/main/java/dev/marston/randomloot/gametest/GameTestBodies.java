@@ -53,7 +53,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.locks.LockSupport;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -3814,22 +3813,56 @@ public final class GameTestBodies {
 		withPack(helper, writePack("pd/randomloot/trait/pull.json", """
 				{ "name": "Pull", "description": "x", "fits": ["#any"],
 				  "effects": [{ "type": "pull_drops", "items": "minecraft:coal", "cost": 7 }] }"""), () -> {
-			for (BlockPos pos : List.of(drop, helper.absolutePos(new BlockPos(1, 5, 1)))) {
+			for (BlockPos pos : List.of(helper.absolutePos(new BlockPos(1, 5, 1)), drop)) {
 				ItemStack pick = newTool(ToolType.PICKAXE, "pd:pull");
 				picks.add(pick);
 				TraitDispatch.blockBroken(pick, Blocks.STONE.defaultBlockState(), pos, player);
 			}
 		});
-		ItemStack lucky = picks.get(0);
-		ItemStack unlucky = picks.get(1);
+		ItemStack lucky = picks.get(1);
+		ItemStack unlucky = picks.get(0);
 		int before = unlucky.getDamageValue();
-		// The effect waits in real time, and a test server's ticks are far shorter than a game's.
-		LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(200));
-		helper.succeedWhen(() -> {
-			helper.assertTrue(lucky.getDamageValue() == before + 7, "should pay for the coal, paid " + (lucky.getDamageValue() - before));
-			helper.assertTrue(coal.distanceTo(player) < 2, "the coal should be at the player");
-			helper.assertTrue(unlucky.getDamageValue() == before, "should not pay for nothing");
-		});
+		// The effect waits in real time. So does this, because by the next tick the fuzz arena may have cleared the coal away.
+		long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+		helper.getLevel().getServer().managedBlock(() -> lucky.getDamageValue() > before || System.nanoTime() > end);
+		helper.assertTrue(lucky.getDamageValue() == before + 7, "should pay for the coal, paid " + (lucky.getDamageValue() - before));
+		helper.assertTrue(coal.distanceTo(player) < 2, "the coal should be at the player");
+		helper.assertTrue(unlucky.getDamageValue() == before, "should not pay for nothing");
+		coal.discard();
+		helper.succeed();
+	}
+
+	/** Pummeling, Clunky and Flame Thrower move things as they did when each had an effect of its own. */
+	public static void directionsMoveThings(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		BlockPos floor = resetFuzzArena(helper);
+		ServerPlayer player = survivalPlayerHolding(helper, ItemStack.EMPTY);
+		player.snapTo(floor.getX() + 0.5, floor.getY() + 1, floor.getZ() + 0.5, 0, 0);
+		Vec3 there = Vec3.atBottomCenterOf(floor.offset(2, 1, 0));
+		LivingEntity cow = helper.spawn(EntityTypes.COW, new BlockPos(1, 2, 1));
+		for (boolean solid : new boolean[] { true, false }) {
+			level.setBlock(floor.offset(2, -1, 0), (solid ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2);
+			cow.setPos(there);
+			ItemStack sword = newTool(ToolType.SWORD, "pummeling");
+			TraitDispatch.hit(sword, cow, player);
+			double sunk = there.y - cow.getY();
+			helper.assertTrue(Math.abs(sunk - (solid ? 0.9 : 1.5)) < 0.01, "should sink in, sank " + sunk);
+			helper.assertTrue(sword.getDamageValue() == 1, "sinking them should only cost the hit, cost " + sword.getDamageValue());
+		}
+		cow.setPos(there);
+		cow.setDeltaMovement(Vec3.ZERO);
+		TraitDispatch.hit(newTool(ToolType.SWORD, "clunky"), cow, player);
+		helper.assertTrue(cow.getDeltaMovement().distanceTo(new Vec3(0.4, 0.3, 0)) < 0.01, "should fly back, got " + cow.getDeltaMovement());
+
+		ItemStack thrower = newTool(ToolType.SWORD, "flame_thrower");
+		helper.assertTrue(TraitDispatch.use(thrower, player), "should throw");
+		LargeFireball ball = level.getEntitiesOfClass(LargeFireball.class, new AABB(floor).inflate(5)).getFirst();
+		Vec3 ahead = new Vec3(player.getX(), player.getY(0.5) + 0.5, player.getZ() + 2.5);
+		helper.assertTrue(ball.position().distanceTo(ahead) < 0.01 && ball.getOwner() == player
+				&& ball.getDeltaMovement().distanceTo(new Vec3(0, 0, 0.1)) < 0.01, "should fly ahead, " + ball.position() + ball.getDeltaMovement());
+		helper.assertTrue(thrower.getDamageValue() == 20, "should cost 20, cost " + thrower.getDamageValue());
+		clearFuzzArena(helper);
+		helper.succeed();
 	}
 
 	/** Frozen turns a disc of still water below its holder to ice, and a change can follow a vein. */

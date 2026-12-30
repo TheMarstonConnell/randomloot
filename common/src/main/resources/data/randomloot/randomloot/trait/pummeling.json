@@ -10,7 +10,13 @@
   ],
   "effects": [
     {
-      "type": "slam"
+      "type": "teleport",
+      "on": "hit",
+      "target": "target",
+      "direction": "down",
+      "distance": 1.5,
+      "into_blocks": true,
+      "cost": 0
     }
   ]
 }

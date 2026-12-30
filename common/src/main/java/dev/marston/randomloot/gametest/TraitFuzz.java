@@ -63,6 +63,7 @@ public final class TraitFuzz {
 	private static final List<String> STATES = List.of("always", "crouching", "standing", "sprinting", "airborne",
 			"full_health", "on_fire", "in_water", "underwater", "in_rain", "day", "night", "clear", "raining",
 			"thundering");
+	private static final List<String> DIRECTIONS = List.of("look", "away", "up", "down");
 	private static final List<String> SHAPES = List.of("vein", "tree", "area", "line", "box", "disc");
 	/** These are about the holder's gear, so a target has none. */
 	private static final List<String> GEAR_STATES = List.of("owner", "first_of_set");
@@ -93,26 +94,34 @@ public final class TraitFuzz {
 		action("ignite", e -> e.level("seconds", 0, 3));
 		TYPES.put("bonus_damage", new Type(ANY, Kind.ACTION_ON_OTHERS, Set.of(), Effect::shareOrAmount));
 		action("heal", Effect::shareOrAmount);
-		action("knockback", e -> e.level("strength", -1, 2).maybe(() -> e.level("lift", 0, 1)));
+		action("launch", e -> e.maybe(() -> e.pick("direction", DIRECTIONS)).level("strength", -1, 2).maybe(() -> e.level("lift", 0, 1)));
 		action("drain_food", e -> e.maybe(() -> e.level("points", 0, 4)));
 		TYPES.put("damage_item", new Type(ANY, Kind.ACTION_ON_HOLDER, Set.of(),
 				e -> e.maybe(() -> e.level("points", 0, 5))));
 		action("particles", e -> e.json("particle", "{ \"type\": \"minecraft:crit\" }"));
 		action("play_sound", e -> e.pick("sound", SOUNDS).maybe(() -> e.level("volume", 0, 1))
 				.maybe(() -> e.level("pitch", 0, 2)));
-		action("summon", e -> e.pick("entity", "minecraft:cow", "minecraft:zombie", "minecraft:lightning_bolt",
-				"minecraft:experience_orb"));
+		action("summon", e -> {
+			e.pick("entity", "minecraft:cow", "minecraft:zombie", "minecraft:lightning_bolt",
+				"minecraft:experience_orb", "minecraft:snowball", "minecraft:fireball");
+			if (e.json.get("entity").getAsString().equals("minecraft:fireball")) {
+				e.level("power", 0, 1);
+			}
+			e.maybe(() -> e.pick("direction", DIRECTIONS).level("strength", -1, 2)).rarely(() -> {
+				if (e.kept.add("DAMAGE")) {
+					e.json.addProperty("keep_cost", true);
+				}
+			});
+		});
 		action("run_function", e -> e.pick("function", "fuzz:missing"));
 		others("execute", Set.of(), e -> { });
-		action("slam", e -> { });
 		TYPES.put("block_experience", new Type(EnumSet.complementOf(EnumSet.of(On.HOLD)), Kind.ACTION,
 				Set.of("count", "points"),
 				e -> e.maybe(() -> e.level("blocks", 1, 4)).maybe(() -> e.level("experience", 0, 5))));
 		action("explode", Set.of("power"), e -> e.level("power", 0, 1.5f));
 		action("find_loot", Set.of("totalFinds"), e -> e.pick("loot_table", "minecraft:blocks/stone",
 				"minecraft:entities/cow", "fuzz:missing").maybe(() -> e.blocks("blocks")));
-		action("teleport", e -> e.level("distance", 0, 4));
-		action("throw_fireball", Set.of("DAMAGE"), e -> e.maybe(() -> e.level("power", 0, 1)));
+		action("teleport", e -> e.level("distance", 0, 4).maybe(() -> e.pick("direction", DIRECTIONS)).flag("into_blocks"));
 		action("bone_meal", e -> e.maybe(e::shape).paced());
 		action("highlight_blocks", e -> e.maybe(() -> e.level("seconds", 0, 3)).maybe(e::shape).blocks("blocks"));
 		action("pull_items", e -> e.level("radius", 0, 4).maybe(() -> e.level("speed", 0, 1)));

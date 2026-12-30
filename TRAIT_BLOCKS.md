@@ -359,28 +359,16 @@ Only a few are tied to something: `change_damage` to `hit` and `hurt`, the three
 { "type": "ignite", "on": "hit", "seconds": 4 }
 ```
 
-**`knockback`**: Throws back and up. See it in [Clunky](common/src/main/resources/data/randomloot/randomloot/trait/clunky.json).
-
-```json
-{ "type": "knockback", "on": "hit", "strength": 1.5, "lift": 0.5 }
-```
-
-**`slam`**: Slams into the ground. See it in [Pummeling](common/src/main/resources/data/randomloot/randomloot/trait/pummeling.json).
-
-```json
-{ "type": "slam", "on": "hit" }
-```
-
 **`explode`**: Makes an explosion. See it in [Explosive](common/src/main/resources/data/randomloot/randomloot/trait/explode.json).
 
 ```json
 { "type": "explode", "on": "kill", "power": 2 }
 ```
 
-**`summon`**: Spawns any entity. A `minecraft:lightning_bolt` strikes the target, and nobody else. See it in [Charged](common/src/main/resources/data/randomloot/randomloot/trait/charged.json), [Hailey's Wrath](common/src/main/resources/data/randomloot/randomloot/trait/haileys_wrath.json).
+**`summon`**: Spawns any entity: a bee, a lightning bolt, anything. With a `direction` you throw it, such as this fireball. See it in [Charged](common/src/main/resources/data/randomloot/randomloot/trait/charged.json), [Flame Thrower](common/src/main/resources/data/randomloot/randomloot/trait/flame_thrower.json), [Hailey's Wrath](common/src/main/resources/data/randomloot/randomloot/trait/haileys_wrath.json).
 
 ```json
-{ "type": "summon", "on": "kill", "chance": 0.1, "entity": "minecraft:bee" }
+{ "type": "summon", "on": "use", "entity": "minecraft:fireball", "direction": "look", "power": 1, "cost": 20 }
 ```
 
 ### Breaking blocks
@@ -469,16 +457,16 @@ Only a few are tied to something: `change_damage` to `hit` and `hurt`, the three
 
 ### Moving and shooting
 
-**`teleport`**: Teleports the way you look. See it in [Void-Touched](common/src/main/resources/data/randomloot/randomloot/trait/void_touched.json).
+**`launch`**: Throws somebody `away` from you, or in another `direction`: `look`, `up` or `down`. See it in [Clunky](common/src/main/resources/data/randomloot/randomloot/trait/clunky.json).
+
+```json
+{ "type": "launch", "on": "hit", "strength": 1.5, "lift": 0.5 }
+```
+
+**`teleport`**: Teleports the way you look, or in another `direction`. `into_blocks` also goes into the ground. See it in [Pummeling](common/src/main/resources/data/randomloot/randomloot/trait/pummeling.json), [Void-Touched](common/src/main/resources/data/randomloot/randomloot/trait/void_touched.json).
 
 ```json
 { "type": "teleport", "on": "use", "distance": 8, "cost": 10 }
-```
-
-**`throw_fireball`**: Throws a fireball. See it in [Flame Thrower](common/src/main/resources/data/randomloot/randomloot/trait/flame_thrower.json).
-
-```json
-{ "type": "throw_fireball", "on": "use", "power": 1, "cost": 20 }
 ```
 
 ### Stats and durability
@@ -532,7 +520,7 @@ Only a few are tied to something: `change_damage` to `hit` and `hurt`, the three
 **`run_all`**: Does several effects together, behind one roll of the chance.
 
 ```json
-{ "type": "run_all", "on": "hit", "chance": 0.2, "effects": [{ "type": "ignite", "seconds": 4 }, { "type": "slam" }] }
+{ "type": "run_all", "on": "hit", "chance": 0.2, "effects": [{ "type": "ignite", "seconds": 4 }, { "type": "launch", "strength": 1 }] }
 ```
 
 **`pick_one`**: Does one of several effects at random. A higher `weight` makes one more likely.

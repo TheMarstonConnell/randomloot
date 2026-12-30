@@ -4,6 +4,7 @@ import static dev.marston.randomloot.loot.modifiers.TraitEffect.weaponDamage;
 import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.SOUND;
 import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.action;
 import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.needsPace;
+import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.only;
 import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.passive;
 import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.shareOrAmount;
 
@@ -50,6 +51,7 @@ import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.hurtingprojectile.LargeFireball;
 import net.minecraft.world.food.FoodData;
 import net.minecraft.world.item.ItemStack;
@@ -71,6 +73,25 @@ final class HolderEffects {
 		Holder<MobEffect> effect = f.decode("effect", BuiltInRegistries.MOB_EFFECT.holderByNameCodec());
 		f.words.put("effect", () -> effect.value().getDisplayName().getString().toLowerCase());
 		return effect;
+	}
+
+	/** Which way somebody or something is moved. */
+	private enum Direction {
+		/** Where whom it happens to looks. */
+		LOOK,
+		/** From the holder to whom it happens to. Nowhere, for the holder. */
+		AWAY,
+		UP,
+		DOWN;
+
+		Vec3 from(LivingEntity holder, LivingEntity subject) {
+			return switch (this) {
+			case LOOK -> subject.getLookAngle();
+			case AWAY -> subject.position().subtract(holder.position()).normalize();
+			case UP -> new Vec3(0, 1, 0);
+			case DOWN -> new Vec3(0, -1, 0);
+			};
+		}
 	}
 
 	/** The ground with room to stand on at {@code target} or up to 5 blocks below, or null. */
@@ -161,12 +182,14 @@ final class HolderEffects {
 				return true;
 			};
 		});
-		action("knockback", (f, trigger) -> {
+		action("launch", (f, trigger) -> {
+			Direction direction = f.choice("direction", Direction.class, Direction.AWAY);
 			LevelValue strength = f.level("strength");
-			LevelValue lift = f.level("lift", 0.3f);
+			LevelValue lift = f.level("lift", direction == Direction.AWAY ? 0.3f : 0);
 			return fx -> fx.act = (event, subject) -> {
-				Vec3 away = subject.position().subtract(event.holder().position()).normalize().scale(fx.at(strength));
-				subject.setDeltaMovement(subject.getDeltaMovement().add(away.x, fx.at(lift), away.z));
+				Vec3 way = direction.from(event.holder(), subject).scale(fx.at(strength));
+				subject.setDeltaMovement(subject.getDeltaMovement().add(way.x,
+						fx.at(lift) + (direction == Direction.AWAY ? 0 : way.y), way.z));
 				// Players move themselves, so they have to be told.
 				subject.syncVelocity = true;
 				return true;
@@ -183,14 +206,27 @@ final class HolderEffects {
 			};
 		});
 		action("teleport", On.USE, Target.HOLDER, 10, (f, trigger) -> {
+			Direction direction = f.choice("direction", Direction.class, Direction.LOOK);
 			LevelValue distance = f.reach("distance");
+			boolean intoBlocks = f.flag("into_blocks", false);
 			return fx -> fx.act = (event, subject) -> {
-				BlockPos to = landing(event.level(),
-						BlockPos.containing(subject.position().add(subject.getLookAngle().scale(fx.at(distance)))));
-				if (to == null) {
+				Vec3 way = direction.from(event.holder(), subject);
+				Vec3 to = subject.position().add(way.scale(fx.at(distance)));
+				if (intoBlocks) {
+					// All the way through a floor with nothing under it, else only partly into the ground.
+					if (way.y < 0 && event.level().getBlockState(BlockPos.containing(to.add(0, -0.5, 0))).isSolid()) {
+						to = subject.position().add(way.scale(Math.min(fx.at(distance), 0.9)));
+					}
+					subject.teleportTo(to.x, to.y, to.z);
+					subject.setDeltaMovement(0, 0, 0);
+					subject.syncVelocity = true;
+					return true;
+				}
+				BlockPos ground = landing(event.level(), BlockPos.containing(to));
+				if (ground == null) {
 					return false;
 				}
-				subject.teleportTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5);
+				subject.teleportTo(ground.getX() + 0.5, ground.getY(), ground.getZ() + 0.5);
 				event.serverLevel().sendParticles(ParticleTypes.PORTAL, subject.getX(), subject.getY() + 1, subject.getZ(), 32, 0.5,
 						0.5, 0.5, 0.1);
 				subject.playSound(SoundEvents.ENDERMAN_TELEPORT, 1.0f, 1.0f);
@@ -198,43 +234,49 @@ final class HolderEffects {
 				return true;
 			};
 		});
-		action("throw_fireball", On.USE, null, 20, (f, trigger) -> {
-			LevelValue power = f.count("power", 1, 0);
-			return fx -> {
-				fx.cost = fx.keptWhole("cost", "DAMAGE", trigger.cost());
-				fx.act = (event, subject) -> {
-					LivingEntity holder = event.holder();
-					Vec3 aim = subject == holder ? holder.getLookAngle()
-							: subject.getBoundingBox().getCenter().subtract(holder.getEyePosition()).normalize();
-					LargeFireball fireball = new LargeFireball(event.level(), holder, aim, Math.min(fx.whole(power), MAX_FIREBALL));
-					// Far enough out not to hit the holder.
-					fireball.setPos(holder.getX() + aim.x * 2.5, holder.getY(0.5D) + 0.5D, holder.getZ() + aim.z * 2.5);
-					event.level().addFreshEntity(fireball);
-					return true;
-				};
-			};
-		});
 		action("summon", (f, trigger) -> {
 			EntityType<?> entity = f.decode("entity", EntityType.CODEC);
-			return fx -> fx.act = (event, subject) -> {
-				// Lightning strikes the subject, wherever the event was.
-				Vec3 pos = entity == EntityTypes.LIGHTNING_BOLT ? subject.position() : event.at(subject);
-				Entity summoned = entity.create(event.serverLevel(), null, BlockPos.containing(pos),
-						EntitySpawnReason.MOB_SUMMONED, false, false);
-				if (summoned == null) {
-					return false;
+			// With a direction it is thrown, by the holder.
+			Direction direction = f.choice("direction", Direction.class, null);
+			only(f, "strength", direction != null, "a summon with a direction");
+			LevelValue strength = f.level("strength", 1);
+			only(f, "power", entity == EntityTypes.FIREBALL, "minecraft:fireball");
+			LevelValue power = f.count("power", 1, 0);
+			boolean keepCost = f.flag("keep_cost", false);
+			return fx -> {
+				if (keepCost) {
+					fx.cost = fx.keptWhole("cost", "DAMAGE", trigger.cost());
 				}
-				summoned.setPos(pos.x, pos.y, pos.z);
-				event.level().addFreshEntity(summoned);
-				if (summoned instanceof LightningBolt bolt) {
-					// Only the subject is struck, and nothing catches fire.
-					bolt.setVisualOnly(true);
-					bolt.setCause(event.holder() instanceof ServerPlayer player ? player : null);
-					subject.damageCooldownTime = 0;
-					subject.thunderHit(event.serverLevel(), bolt);
-				}
-				ModCriteria.traitUsed(event.holder(), fx.trait);
-				return true;
+				fx.act = (event, subject) -> {
+					LivingEntity holder = event.holder();
+					Vec3 way = direction == null ? Vec3.ZERO : direction.from(holder, subject);
+					// Lightning strikes the subject, wherever the event was. What is thrown starts far enough out not to hit the holder.
+					Vec3 pos = direction != null ? new Vec3(holder.getX() + way.x * 2.5, holder.getY(0.5) + 0.5, holder.getZ() + way.z * 2.5)
+							: entity == EntityTypes.LIGHTNING_BOLT ? subject.position() : event.at(subject);
+					Entity summoned = entity == EntityTypes.FIREBALL
+							? new LargeFireball(event.level(), holder, way, Math.min(fx.whole(power), MAX_FIREBALL))
+							: entity.create(event.serverLevel(), null, BlockPos.containing(pos), EntitySpawnReason.MOB_SUMMONED, false, false);
+					if (summoned == null) {
+						return false;
+					}
+					summoned.setPos(pos.x, pos.y, pos.z);
+					if (direction != null) {
+						summoned.setDeltaMovement(way.scale(fx.at(strength)));
+						if (summoned instanceof Projectile projectile) {
+							projectile.setOwner(holder);
+						}
+					}
+					event.level().addFreshEntity(summoned);
+					if (summoned instanceof LightningBolt bolt) {
+						// Only the subject is struck, and nothing catches fire.
+						bolt.setVisualOnly(true);
+						bolt.setCause(holder instanceof ServerPlayer player ? player : null);
+						subject.damageCooldownTime = 0;
+						subject.thunderHit(event.serverLevel(), bolt);
+					}
+					ModCriteria.traitUsed(holder, fx.trait);
+					return true;
+				};
 			};
 		});
 		action("run_function", (f, trigger) -> {

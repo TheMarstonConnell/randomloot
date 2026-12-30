@@ -23,7 +23,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
@@ -36,7 +35,6 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /** Effects that hurt, and those a hit is usually about. */
@@ -145,15 +143,6 @@ final class HitEffects {
 					return type.equals(mostKilled(kills.get())) && dealBonusDamage(event, subject, weaponDamage(event) * fx.at(share));
 				};
 			};
-		});
-		action("slam", On.HIT, null, 0, (f, trigger) -> fx -> fx.act = (event, subject) -> {
-			Vec3 pos = subject.position();
-			// All the way through a floor with nothing under it, else partly into the ground.
-			boolean floor = !event.level().getBlockState(BlockPos.containing(pos.x, pos.y - 2, pos.z)).isSolid();
-			subject.teleportTo(pos.x, pos.y - (floor ? 1.5 : 0.9), pos.z);
-			subject.setDeltaMovement(0, 0, 0);
-			subject.syncVelocity = true;
-			return true;
 		});
 	}
 }

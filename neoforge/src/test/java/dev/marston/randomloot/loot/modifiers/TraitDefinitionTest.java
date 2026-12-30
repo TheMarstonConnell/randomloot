@@ -308,7 +308,7 @@ class TraitDefinitionTest {
 		// Both keep "points" on the gear.
 		assertProblem("cannot share", """
 				{ "name": "Both", "description": "x", "fits": ["sword"],
-				  "effects": [{ "type": "combo", "share": 1 }, { "type": "slam", "on": "hit", "charge": 5 }] }""");
+				  "effects": [{ "type": "combo", "share": 1 }, { "type": "heal", "amount": 1, "on": "hit", "charge": 5 }] }""");
 	}
 
 	private static void assertProblem(String mention, String json) {
@@ -398,16 +398,16 @@ class TraitDefinitionTest {
 	void aPlaceholderSkipsWhatAnEffectLeavesOut() {
 		assertEquals("25% for 4", read("""
 				{ "name": "Mix", "description": "{chance:percent}% for {cost}", "fits": ["sword"],
-				  "effects": [{ "type": "slam" }, { "type": "slam", "chance": 0.25, "cost": 4 }] }""").create().description());
+				  "effects": [{ "type": "execute" }, { "type": "execute", "chance": 0.25, "cost": 4 }] }""").create().description());
 	}
 
 	@Test
 	void traitsThatUseRightClicksExcludeEachOther() {
-		String slam = """
-				{ "name": "Slam", "description": "x", "fits": ["sword"], "effects": [{ "type": "slam", "on": "%s" }] }""";
+		String heal = """
+				{ "name": "Heal", "description": "x", "fits": ["sword"], "effects": [{ "type": "heal", "amount": 1, "on": "%s" }] }""";
 		TraitDeclaration fireball = ModifierRegistry.builtIn().get("flame_thrower");
-		assertTrue(read(slam.formatted("use_on_block")).excludes(fireball));
-		assertFalse(read(slam.formatted("hit")).excludes(fireball));
+		assertTrue(read(heal.formatted("use_on_block")).excludes(fireball));
+		assertFalse(read(heal.formatted("hit")).excludes(fireball));
 	}
 
 	private static TraitDeclaration read(String json) {
@@ -434,7 +434,7 @@ class TraitDefinitionTest {
 			if (example.startsWith("\"effects\"")) {
 				effects = example;
 			} else if (example.startsWith("\"when\"") || example.startsWith("\"requirements\"")) {
-				effects = "\"effects\": [{ \"type\": \"slam\", " + example + " }]";
+				effects = "\"effects\": [{ \"type\": \"execute\", " + example + " }]";
 			} else if (example.startsWith("{")) {
 				effects = "\"effects\": [" + example + "]";
 			} else {

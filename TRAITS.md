@@ -374,16 +374,14 @@ These work with any `on`, except where it says so. One with a usual event needs 
 | `extend_effects` | Makes potion effects last longer: with `hold` they run down slower, and any other event lengthens them at once, but not past `max`. | `multiplier` ↑, `kind` (`beneficial`, `harmful` or `neutral`), `max` ↑ (600 seconds) | `hold` |
 | `ignite` | Sets on fire. | `seconds` ↑ | |
 | `heal` | Restores health. | `share` ↑ of the weapon's damage, `amount` ↑, or both | |
-| `knockback` | Throws back. | `strength` ↑, `lift` ↑ (0.3) | |
+| `launch` | Throws in a [direction](#directions). | `direction` (`away`), `strength` ↑, `lift` ↑ (0.3 for `away`, else 0) | |
 | `drain_food` | Uses up hunger. | `points` ↑ (1) | |
-| `teleport` | Teleports in the direction of their look. | `distance` ↑, `cost` ↑ (10) | `use` |
+| `teleport` | Teleports in a [direction](#directions), to ground with room to stand. | `direction` (`look`), `distance` ↑, `into_blocks` (false), `cost` ↑ (10) | `use` |
 | `particles` | Shows particles. | `particle`, such as `{ "type": "minecraft:crit" }` | |
 | `play_sound` | Plays a sound. | `sound`, `volume` ↑ (1), `pitch` ↑ (1) | |
-| `summon` | Spawns any entity. A `minecraft:lightning_bolt` strikes the target, and nobody else. | `entity` | |
+| `summon` | Spawns any entity, or throws it in a [direction](#directions). A `minecraft:lightning_bolt` strikes the target, and nobody else. | `entity`, `direction`, `strength` ↑ (1), `power` ↑ of a `minecraft:fireball` (1, at most 64), `keep_cost` (false: gear keeps the cost it was made with) | |
 | `run_function` | Runs an `.mcfunction`, as and at the target. | `function` | |
-| `slam` | Slams into the ground. | | `hit` |
 | `explode` | Explodes at the block, or at the target. | `power` ↑ (4, at most 128) | `block_break` |
-| `throw_fireball` | Throws a fireball where the holder looks, or at the target. | `power` ↑ (1, at most 64), `cost` ↑ (20) | `use` |
 | **Damage to anyone but the holder** | | | |
 | `bonus_damage` | Deals extra damage. With `hurt` or `shield_block` it is thorns damage. | `share` ↑ of the weapon's damage, `amount` ↑, or both | |
 | `execute` | Kills the target. Say below what health with [`when`](#asking-more-with-when). | | `hit` |
@@ -416,6 +414,29 @@ These work with any `on`, except where it says so. One with a usual event needs 
 
 - **Limits:** a distance or radius is at most 64 blocks, and the radius of `break_blocks`, `change_blocks`, `bone_meal` and `highlight_blocks` at most 16. One run changes at most 4,096 blocks. A trait that asks for more is refused.
 - **Protection:** these effects never break, place or change blocks where the player may not, such as in spawn protection or outside the world border, and do nothing for a mob that has the gear. Mining effects do break blocks with contents, such as chests, and the contents drop as usual. Explosions, fireballs and functions follow their own rules.
+
+#### Directions
+
+`launch`, `teleport` and `summon` take a `direction`:
+
+- `look` is where the one it happens to looks.
+- `away` is from the holder to the target, so it needs a `target` other than the holder. `launch` only takes the sideways part, and `lift` adds the rest.
+- `up` and `down` are what they say.
+
+A negative `strength` pulls instead. A `summon` with a direction starts just in front of the holder, who counts as the one who threw it. This throws a snowball at whoever hits you:
+
+```json
+{
+  "type": "summon",
+  "on": "hurt",
+  "target": "target",
+  "entity": "minecraft:snowball",
+  "direction": "away",
+  "strength": 1.5
+}
+```
+
+`teleport` with `into_blocks` does not look for ground. It stops all movement, and going `down` it only sinks in partly unless there is room under the floor.
 
 #### Changing blocks
 

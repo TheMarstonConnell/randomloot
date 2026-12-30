@@ -100,6 +100,9 @@ class TraitFuzzTest {
 				{ "health_below", "'type': 'heal', 'on': 'hit', 'amount': 1, 'health_below': 0.5" },
 				{ "custom_event", "'type': 'heal', 'on': 'custom', 'amount': 1" },
 				{ "into", "'type': 'change_blocks', 'on': 'jump'" },
+				{ "power", "'type': 'summon', 'on': 'jump', 'entity': 'minecraft:cow', 'power': 1" },
+				{ "strength", "'type': 'summon', 'on': 'jump', 'entity': 'minecraft:cow', 'strength': 1" },
+				{ "direction", "'type': 'launch', 'on': 'jump', 'strength': 1, 'direction': 'left'" },
 				{ "distance", "'type': 'teleport', 'distance': 65" },
 				{ "distance", "'type': 'teleport', 'distance': -65" },
 				{ "radius", "'type': 'pull_items', 'radius': [65]" },
@@ -111,7 +114,7 @@ class TraitFuzzTest {
 				{ "seconds", "'type': 'combo', 'share': 1, 'seconds': [2, 0]" },
 				{ "when.item_type", "'type': 'heal', 'on': 'hit', 'amount': 1, 'when': { 'item_type': 'minecraft:coal' }" },
 				{ "effects[0].type", "'type': 'run_all', 'on': 'hit', 'effects': [{ 'type': 'stat_boost', 'share': 1 }]" },
-				{ "effects", "'type': 'pick_one', 'on': 'hit', 'effects': [{ 'type': 'slam', 'weight': 0 }]" },
+				{ "effects", "'type': 'pick_one', 'on': 'hit', 'effects': [{ 'type': 'heal', 'amount': 1, 'weight': 0 }]" },
 				{ "multiply", "'type': 'change_damage', 'on': 'hit'" },
 				{ "on", "'type': 'change_damage', 'on': 'kill', 'multiply': 2" },
 				{ "damage_type", "'type': 'change_damage', 'on': ['hit', 'hurt'], 'multiply': 2, 'damage_type': '#minecraft:is_fire'" },
@@ -132,7 +135,7 @@ class TraitFuzzTest {
 				{ "cooldown", "'type': 'attribute', 'attribute': 'minecraft:armor', 'amount': 1, 'cooldown': 3" },
 				{ "max", "'type': 'break_blocks', 'shape': 'vein', 'max': 5000" },
 				{ "effects[0].type", "'type': 'run_all', 'on': 'hit', 'effects': [{ 'type': 'reduce_damage', 'share': 1 }]" },
-				{ "effects[0].on", "'type': 'run_all', 'on': 'hit', 'effects': [{ 'type': 'slam', 'on': 'hit' }]" },
+				{ "effects[0].on", "'type': 'run_all', 'on': 'hit', 'effects': [{ 'type': 'heal', 'amount': 1, 'on': 'hit' }]" },
 				{ "effects", "'type': 'pick_one', 'on': 'hit', 'effects': []" } }) {
 			JsonElement json = JsonParser.parseString(("{ 'name': 'X', 'description': 'x', 'fits': ['#any'],"
 					+ " 'levels': { 'max': 3 }, 'effects': [{ " + wrong[1] + " }] }").replace('\'', '"'));

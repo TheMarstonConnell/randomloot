@@ -10,9 +10,14 @@
   ],
   "effects": [
     {
-      "type": "throw_fireball",
+      "type": "summon",
+      "on": "use",
+      "entity": "minecraft:fireball",
+      "direction": "look",
+      "strength": 0.1,
       "power": 1,
-      "cost": 20
+      "cost": 20,
+      "keep_cost": true
     }
   ]
 }
