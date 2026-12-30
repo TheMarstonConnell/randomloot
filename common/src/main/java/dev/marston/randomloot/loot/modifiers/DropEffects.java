@@ -168,7 +168,7 @@ final class DropEffects {
 					drops.forEach(item -> item.setPos(event.holder().position()));
 					return !drops.isEmpty();
 				};
-				if (event.on() != On.BLOCK_BREAK && event.on() != On.KILL) {
+				if (!WITH_DROPS.contains(event.on())) {
 					return pull.getAsBoolean();
 				}
 				// The drops need a moment to appear.

@@ -3812,9 +3812,6 @@ public final class GameTestBodies {
 		withPack(helper, writePack("pd/randomloot/trait/pull.json", """
 				{ "name": "Pull", "description": "x", "fits": ["#any"],
 				  "effects": [{ "type": "pull_drops", "items": "minecraft:coal", "cost": 7 }] }""",
-				"pd/randomloot/trait/lone.json", """
-				{ "name": "Lone", "description": "x", "fits": ["#any"],
-				  "effects": [{ "type": "pull_drops", "on": "use" }] }""",
 				"pd/randomloot/trait/click.json", """
 				{ "name": "Click", "description": "x", "fits": ["#any"],
 				  "effects": [{ "type": "pull_drops", "on": "use", "cost": 7 }, { "type": "heal", "on": "use", "amount": 1, "cost": 50 }] }"""), () -> {
@@ -3833,10 +3830,15 @@ public final class GameTestBodies {
 			// With a click it is known at once, so that nothing else answers the same one.
 			coal.setPos(player.position().add(0.5, 0, 0));
 			ItemStack clicked = newTool(ToolType.PICKAXE, "pd:click");
-			helper.assertTrue(TraitDispatch.use(clicked, player), "should answer the click");
-			helper.assertTrue(clicked.getDamageValue() == 7, "only the first effect should answer it, cost " + clicked.getDamageValue());
+			player.setItemInHand(InteractionHand.MAIN_HAND, clicked);
+			player.setHealth(10);
+			rightClick(helper, player, null);
+			helper.assertTrue(clicked.getDamageValue() == 7 && player.getHealth() == 10,
+					"only the first effect should answer it, cost " + clicked.getDamageValue() + ", health " + player.getHealth());
 			coal.discard();
-			helper.assertFalse(TraitDispatch.use(newTool(ToolType.PICKAXE, "pd:lone"), player), "nothing to pull, nothing done");
+			rightClick(helper, player, null);
+			helper.assertTrue(clicked.getDamageValue() == 57 && player.getHealth() == 11,
+					"with nothing to pull the second should, cost " + clicked.getDamageValue() + ", health " + player.getHealth());
 		});
 		helper.succeed();
 	}
