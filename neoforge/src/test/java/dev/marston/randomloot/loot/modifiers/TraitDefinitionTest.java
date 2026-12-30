@@ -257,6 +257,11 @@ class TraitDefinitionTest {
 		assertProblem("requirements", FROSTBITE.replace("target_entity", "the_target"));
 		assertProblem("have a target", FROSTBITE.replace("\"on\": \"hit\"", "\"on\": \"hold\", \"target\": \"target\""));
 		assertProblem("effects[0].chance should be from 0 to 1", FROSTBITE.replace("[0.25, 0.5]", "25"));
+		assertProblem("effects[0].chance should be from 0 to 1", FROSTBITE.replace("[0.25, 0.5]", "-0.00005"));
+		// It would be ignored.
+		assertProblem("effects[0].when", """
+				{ "name": "Quick", "description": "x", "fits": ["pickaxe"],
+				  "effects": [{ "type": "stat_boost", "share": 1, "when": "crouching" }] }""");
 		assertProblem("at level 3 of 3", FROSTBITE.replace("[0.25, 0.5]", "{ \"base\": 0.5, \"per_level\": 0.3 }"));
 		assertProblem("effects[0].on", FROSTBITE.replace("\"on\": \"hit\"", "\"on\": \"hold\", \"target\": \"target\""));
 		assertProblem("effects[1].blocks: there is no block", """

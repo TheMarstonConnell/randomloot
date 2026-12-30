@@ -172,14 +172,17 @@ final class JsonFields {
 	/**
 	 * Refuses {@code value}, read from {@code key}, if it is out of bounds at any level the
 	 * trait has. One that follows the game stops at the bounds.
+	 *
+	 * @param lowest  what still passes for {@code min}, which rounding can miss by a little
+	 * @param highest the same for {@code max}
 	 */
-	private LevelValue bounded(String key, LevelValue value, float min, float max, float slack) {
+	private LevelValue bounded(String key, LevelValue value, float min, float max, float lowest, float highest) {
 		if (value.isLive()) {
 			return value.within(min, max);
 		}
 		for (int step = 0; step <= this.steps; step++) {
 			float at = value.at(step);
-			if (!(at >= min - slack && at <= max + slack)) {
+			if (!(at >= lowest && at <= highest)) {
 				throw new JsonParseException(at(key) + " should be " + (min == 0 && max == 1 ? "from 0 to 1"
 						: at > max ? "at most " + (long) max : "at least " + (long) min) + ", not " + at
 						+ (this.steps == 0 ? "" : " at level " + (step + 1) + " of " + (this.steps + 1)));
@@ -190,7 +193,7 @@ final class JsonFields {
 
 
 	LevelValue atMost(String key, LevelValue value, int max) {
-		return bounded(key, value, -max, max, 0);
+		return bounded(key, value, -max, max, -max, max);
 	}
 
 
@@ -225,7 +228,7 @@ final class JsonFields {
 
 	/** A number from 0 to 1. A sum of exactly 1 can come out a little over it. */
 	LevelValue chance(String key) {
-		return bounded(key, level(key), 0, 1, 0.0001f);
+		return bounded(key, level(key), 0, 1, 0, 1.0001f);
 	}
 
 
@@ -239,13 +242,13 @@ final class JsonFields {
 	}
 
 	LevelValue notNegative(String key, LevelValue value) {
-		return bounded(key, value, 0, Float.MAX_VALUE, 0);
+		return bounded(key, value, 0, Float.MAX_VALUE, 0, Float.MAX_VALUE);
 	}
 
 
 	/** A number that counts something, and is at least {@code min} once rounded. */
 	LevelValue count(String key, int fallback, int min) {
-		return bounded(key, level(key, fallback), min, Float.MAX_VALUE, 0.5f);
+		return bounded(key, level(key, fallback), min, Float.MAX_VALUE, min - 0.5f, Float.MAX_VALUE);
 	}
 
 

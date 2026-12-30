@@ -399,6 +399,9 @@ final class HolderEffects {
 			return fx -> fx.act = (event, subject) -> AttributeBoost.renew(event, fx.trait, path, attribute, fx.at(amount), operation);
 		}, f -> Conditions.read(f, Set.of(On.HOLD), When.ALWAYS));
 		passive("stat_boost", f -> {
+			if (f.has("when")) {
+				throw new JsonParseException(f.at("when") + " does not work here; attribute takes one");
+			}
 			LevelValue share = f.level("share");
 			if (share.isLive() && f.onArmor) {
 				throw new JsonParseException(f.at("share") + " can only follow something in the game on tools; use attribute for armor");
