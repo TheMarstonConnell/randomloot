@@ -12,8 +12,8 @@ Source textures are extracted from the Minecraft client jar:
         'assets/minecraft/textures/entity/equipment/humanoid/netherite.png' \
         'assets/minecraft/textures/entity/equipment/humanoid_leggings/netherite.png'
 
-items/armor.json (and items/tool.json) are written by gen.py - run it after
-this script. Run from this directory: python3 gen_armor_netherite.py
+Run gen_armor_details.py after this script, or the sets lose their details, then
+gen.py, which writes items/armor.json (and items/tool.json). Run from this directory: python3 gen_armor_netherite.py
 """
 
 import json

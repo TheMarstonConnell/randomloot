@@ -3,11 +3,12 @@
 Item + worn-layer template art comes from the original Random Loot mod
 (https://github.com/TheMarstonConnell/randomlootmod, assets/randomloot/textures):
 sets 1-5 are gradient-mapped from the titanium set, sets 6-10 from the heavy set.
-Sets 11-15 (netherite recolors) live in gen_armor_netherite.py; the item
+Sets 11-15 (netherite recolors) live in gen_armor_netherite.py, and
+gen_armor_details.py then paints what makes each of sets 1-15 its own; the item
 definitions (items/tool.json + items/armor.json) are owned by gen.py. Run from
 this directory with the old repo checked out at OLD_REPO:
 
-    python3 gen_armor.py && python3 gen_armor_netherite.py && python3 gen.py
+    python3 gen_armor.py && python3 gen_armor_netherite.py && python3 gen_armor_details.py && python3 gen.py
 """
 
 import json
