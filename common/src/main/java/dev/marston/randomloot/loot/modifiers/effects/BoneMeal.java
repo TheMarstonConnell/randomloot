@@ -18,10 +18,10 @@ import net.minecraft.world.level.block.state.BlockState;
 
 public class BoneMeal extends TraitAction {
     private final LevelValue seconds;
-    private final int radius;
+    private final LevelValue radius;
     private final BlockMatch blocks;
 
-    public BoneMeal(Trigger trigger, LevelValue seconds, int radius, BlockMatch blocks) {
+    public BoneMeal(Trigger trigger, LevelValue seconds, LevelValue radius, BlockMatch blocks) {
         super(trigger);
         this.seconds = seconds;
         this.radius = radius;
@@ -43,9 +43,10 @@ public class BoneMeal extends TraitAction {
         BlockPos center = subject.blockPosition();
         List<BlockPos> bonemealableBlocks = new ArrayList<>();
 
-        for (int x = -this.radius; x <= this.radius; x++) {
-            for (int y = -this.radius; y <= this.radius; y++) {
-                for (int z = -this.radius; z <= this.radius; z++) {
+        int radius = Math.min(whole(this.radius), BreakBlocks.MAX_AREA);
+        for (int x = -radius; x <= radius; x++) {
+            for (int y = -radius; y <= radius; y++) {
+                for (int z = -radius; z <= radius; z++) {
                     BlockPos checkPos = center.offset(x, y, z);
                     BlockState state = level.getBlockState(checkPos);
 

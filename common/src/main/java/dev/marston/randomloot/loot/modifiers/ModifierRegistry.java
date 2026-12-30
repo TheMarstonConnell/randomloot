@@ -3,7 +3,6 @@ package dev.marston.randomloot.loot.modifiers;
 import dev.marston.randomloot.RandomLoot;
 import dev.marston.randomloot.loot.LootUtils;
 import dev.marston.randomloot.loot.modifiers.TraitDeclaration.Group;
-import dev.marston.randomloot.loot.modifiers.effects.OwnerBonus;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
@@ -37,7 +36,7 @@ import java.util.TreeMap;
 public final class ModifierRegistry {
 
 	/** One loaded set of traits. Swapped whole, so a reader never sees half of a reload. */
-	private record Loaded(Map<String, Modifier> traits, List<PreHitModifier> preHit, List<String> ownerBonus) {
+	private record Loaded(Map<String, Modifier> traits, List<PreHitModifier> preHit, List<String> heldSpeed) {
 	}
 
 	private static final Map<String, TraitDeclaration> BUILT_IN = TraitLoader.readBuiltIn();
@@ -84,9 +83,9 @@ public final class ModifierRegistry {
 		return loaded.preHit();
 	}
 
-	/** Whether the gear has a trait switched on that rewards its owner. Reads no more than the gear's trait keys. */
-	static boolean hasOwnerBonus(ItemStack gear) {
-		for (String tag : loaded.ownerBonus()) {
+	/** Whether the gear has a trait switched on whose mining speed depends on the holder. Reads no more than the gear's trait keys. */
+	static boolean hasHeldSpeed(ItemStack gear) {
+		for (String tag : loaded.heldSpeed()) {
 			if (LootUtils.hasEnabledModifier(gear, tag)) {
 				return true;
 			}
@@ -108,20 +107,22 @@ public final class ModifierRegistry {
 	private static Loaded load(Collection<TraitDeclaration> declarations) {
 		Map<String, Modifier> traits = new TreeMap<>();
 		List<PreHitModifier> preHit = new ArrayList<>();
-		List<String> ownerBonus = new ArrayList<>();
+		List<String> heldSpeed = new ArrayList<>();
 		for (TraitDeclaration declaration : declarations) {
 			Trait trait = declaration.create();
 			traits.put(declaration.tag, trait);
 			for (TraitEffect effect : trait.effects()) {
-				if (effect instanceof PreHitModifier reader) {
-					preHit.add(reader);
-				}
-				if (effect instanceof OwnerBonus) {
-					ownerBonus.add(declaration.tag);
+				effect.forEach(part -> {
+					if (part instanceof PreHitModifier reader) {
+						preHit.add(reader);
+					}
+				});
+				if (effect instanceof HeldSpeedModifier speed && speed.changesHeldSpeed()) {
+					heldSpeed.add(declaration.tag);
 				}
 			}
 		}
-		return new Loaded(Collections.unmodifiableMap(traits), List.copyOf(preHit), List.copyOf(ownerBonus));
+		return new Loaded(Collections.unmodifiableMap(traits), List.copyOf(preHit), List.copyOf(heldSpeed));
 	}
 
 	/** A new instance of the named trait holding what {@code tag} stores, or null for a name nobody defined. */

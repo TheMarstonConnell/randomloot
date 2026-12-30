@@ -16,14 +16,15 @@ import java.util.List;
 public class PullItems extends TraitAction {
 	/** Pull radius in blocks. */
 	private final LevelValue radius;
+	/** How much faster the items get each time, in blocks per tick. */
+	private final LevelValue speed;
 
-	public PullItems(Trigger trigger, LevelValue radius) {
+	public PullItems(Trigger trigger, LevelValue radius, LevelValue speed) {
 		super(trigger);
 		this.radius = radius;
+		this.speed = speed;
 	}
 
-	/** Per-tick acceleration toward the wearer. */
-	private static final double PULL = 0.15;
 
 	@Override
 	protected boolean act(TraitEvent event, LivingEntity subject) {
@@ -39,7 +40,7 @@ public class PullItems extends TraitAction {
 				continue;
 			}
 
-			item.setDeltaMovement(item.getDeltaMovement().scale(0.8).add(toSubject.normalize().scale(PULL)));
+			item.setDeltaMovement(item.getDeltaMovement().scale(0.8).add(toSubject.normalize().scale(at(this.speed))));
 		}
 		return !items.isEmpty();
 	}

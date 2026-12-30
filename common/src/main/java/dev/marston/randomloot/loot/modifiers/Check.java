@@ -1,5 +1,12 @@
 package dev.marston.randomloot.loot.modifiers;
 
+import dev.marston.randomloot.loot.modifiers.effects.ItemMatch;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.util.ExtraCodecs;
+import net.minecraft.tags.TagKey;
+import net.minecraft.resources.Identifier;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.core.Holder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParseException;
@@ -23,7 +30,8 @@ interface Check {
 	}
 
 	/** The objects {@code when} takes, by the field that tells them apart. */
-	Set<String> KINDS = Set.of("not", "any_of", "all_of", "from", "chance", "target_type", "block_type", "requirements", "has_trait");
+	Set<String> KINDS = Set.of("not", "any_of", "all_of", "from", "chance", "target_type", "block_type", "requirements", "has_trait",
+			"biome", "dimension", "item_type");
 
 	/** Reads {@code key}: one check, or a list that must all hold. */
 	static List<Check> readAll(JsonFields f, String key, Set<On> on) {
@@ -96,9 +104,24 @@ interface Check {
 			return m -> m.event().other() != null && Conditions.isOneOf(types, m.event().other());
 		}
 		case "block_type" -> {
-			TraitEffectTypes.needsBlock(f, "block_type", on);
 			BlockMatch blocks = TraitEffectTypes.blocks(f, "block_type");
-			return m -> m.event().block() != null && blocks.matches(m.event().block());
+			return m -> blocks.matches(m.event().stateAt(m.event().holder()));
+		}
+		case "biome" -> {
+			List<TagOrElementLocation> biomes = f.decode("biome", TraitEffectTypes.IDS_OR_TAGS);
+			return m -> {
+				Holder<Biome> biome = m.event().level().getBiome(m.event().holder().blockPosition());
+				return biomes.stream().anyMatch(entry -> entry.tag() ? biome.is(TagKey.create(Registries.BIOME, entry.id())) : biome.is(entry.id()));
+			};
+		}
+		case "dimension" -> {
+			List<Identifier> dimensions = f.decode("dimension", ExtraCodecs.compactListCodec(Identifier.CODEC));
+			return m -> dimensions.contains(m.event().level().dimension().identifier());
+		}
+		case "item_type" -> {
+			TraitEffectTypes.needsItem(f, "item_type", on);
+			ItemMatch items = TraitEffectTypes.items(f, "item_type");
+			return m -> m.event().item() != null && items.matches(m.event().item());
 		}
 		default -> {
 			LootItemCondition requirements = f.serverOnly("requirements", TraitEffectTypes.REQUIREMENTS);

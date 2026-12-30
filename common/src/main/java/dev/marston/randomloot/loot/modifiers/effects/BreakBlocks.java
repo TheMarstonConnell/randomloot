@@ -1,5 +1,6 @@
 package dev.marston.randomloot.loot.modifiers.effects;
 
+import java.util.Collection;
 import dev.marston.randomloot.loot.modifiers.BlockBreakModifier;
 import dev.marston.randomloot.loot.modifiers.LevelValue;
 import dev.marston.randomloot.loot.modifiers.TraitAction;
@@ -30,8 +31,10 @@ public class BreakBlocks extends TraitAction {
 	}
 
 	/** The widest square, which with the deepest layers is still quick to look through. */
-	private static final int MAX_AREA = 16;
-	private static final int MAX_REACH = 64;
+	static final int MAX_AREA = 16;
+	static final int MAX_REACH = 64;
+	/** The most blocks one run may break. */
+	public static final int MAX_BLOCKS = 4096;
 
 	private final Shape shape;
 	private final LevelValue size;
@@ -39,7 +42,7 @@ public class BreakBlocks extends TraitAction {
 	@Nullable
 	private final BlockMatch blocks;
 	private final BlockMatch except;
-	private final int max;
+	private final LevelValue max;
 
 	/**
 	 * @param size   an area's radius, else how many blocks far
@@ -49,7 +52,7 @@ public class BreakBlocks extends TraitAction {
 	 * @param max    most blocks one run breaks, besides one the player broke
 	 */
 	public BreakBlocks(Trigger trigger, Shape shape, LevelValue size, LevelValue depth, @Nullable BlockMatch blocks,
-			BlockMatch except, int max) {
+			BlockMatch except, LevelValue max) {
 		super(trigger);
 		this.shape = shape;
 		this.size = size;
@@ -59,11 +62,35 @@ public class BreakBlocks extends TraitAction {
 		this.max = max;
 	}
 
+	/** Whether the block {@code subject}'s event is about is one the player is breaking already. */
+	private static boolean isBreaking(TraitEvent event, LivingEntity subject) {
+		return event.on() == TraitEvent.On.BLOCK_BREAK && subject == event.holder();
+	}
+
+	/** Breaks {@code positions}, and the event's own block unless that is breaking already. */
+	static boolean around(TraitEvent event, LivingEntity subject, Collection<BlockPos> positions, ServerPlayer player,
+			Predicate<BlockState> breakable) {
+		BlockPos origin = event.blockAt(subject);
+		List<BlockPos> all = new ArrayList<>(positions);
+		all.remove(origin);
+		if (!isBreaking(event, subject)) {
+			ServerLevel level = event.serverLevel();
+			if (!player.mayBuild()) {
+				return false;
+			}
+			all.addFirst(origin);
+			// Below 0 is what cannot be broken, such as bedrock.
+			all.removeIf(pos -> level.getBlockState(pos).isAir() || level.getBlockState(pos).getDestroySpeed(level, pos) < 0
+					|| !level.mayInteract(player, pos));
+		}
+		return BlockBreakModifier.breakAlso(event.gear(), all, player, breakable);
+	}
+
 	@Override
 	protected boolean act(TraitEvent event, LivingEntity subject) {
-		BlockPos origin = event.blockPos();
-		BlockState first = event.block();
-		if (!(subject instanceof ServerPlayer player) || !player.mayBuild() || origin == null || first == null) {
+		BlockPos origin = event.blockAt(subject);
+		BlockState first = event.stateAt(subject);
+		if (!(event.holder() instanceof ServerPlayer player) || !player.mayBuild()) {
 			return false;
 		}
 		ServerLevel level = event.serverLevel();
@@ -80,11 +107,11 @@ public class BreakBlocks extends TraitAction {
 				&& level.getBlockState(pos).getDestroySpeed(level, pos) >= 0 && level.mayInteract(player, pos);
 
 		List<BlockPos> positions = new ArrayList<>();
-		if (event.on() == TraitEvent.On.USE_ON_BLOCK && breakable.test(origin)) {
+		if (!isBreaking(event, subject) && breakable.test(origin)) {
 			positions.add(origin);
 		}
 		int size = Math.clamp(Math.round(at(this.size)), 0, this.shape == Shape.AREA ? MAX_AREA : MAX_REACH);
-		int left = this.max - positions.size();
+		int left = Math.min(whole(this.max), MAX_BLOCKS) - positions.size();
 		if (connected) {
 			positions.addAll(BlockShapes.connected(origin, size, left, this.shape == Shape.TREE, breakable));
 		} else {

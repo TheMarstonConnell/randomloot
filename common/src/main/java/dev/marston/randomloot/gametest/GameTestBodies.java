@@ -1,5 +1,10 @@
 package dev.marston.randomloot.gametest;
 
+import net.minecraft.advancements.triggers.CriteriaTriggers;
+import net.minecraft.world.entity.animal.cow.Cow;
+import net.minecraft.world.entity.projectile.FishingHook;
+import net.minecraft.world.entity.ExperienceOrb;
+import dev.marston.randomloot.loot.modifiers.Later;
 import net.minecraft.world.entity.Mob;
 import java.util.function.Supplier;
 import java.util.HashMap;
@@ -44,7 +49,6 @@ import dev.marston.randomloot.loot.NameGenerator;
 import dev.marston.randomloot.loot.TraitEligibility;
 import dev.marston.randomloot.loot.TraitGrant;
 import dev.marston.randomloot.loot.modifiers.ArmorDispatcher;
-import dev.marston.randomloot.loot.modifiers.BlockBreakModifier;
 import dev.marston.randomloot.loot.modifiers.HolderWatch;
 import dev.marston.randomloot.loot.modifiers.effects.AttributeBoost;
 import dev.marston.randomloot.loot.modifiers.Modifier;
@@ -494,7 +498,7 @@ public final class GameTestBodies {
 			// Damage to the worn piece: Unbreaking rolls for each point. All 100 points
 			// getting through live armor is a 1 in several billion chance.
 			ItemStack chestplate = gear(helper, ToolType.CHESTPLATE, rolling, "unbreaking");
-			float charged = TraitDispatch.armorDurability(chestplate, level, 100.0f);
+			float charged = TraitDispatch.armorDurability(chestplate, player, 100.0f);
 			helper.assertTrue((charged < 100.0f) != rolling, "a hit on a " + state + " chestplate: Unbreaking "
 					+ (rolling ? "must not" : "should") + " roll, the piece is charged " + charged + " of 100");
 		}
@@ -572,12 +576,12 @@ public final class GameTestBodies {
 				"a tool should roll Unbreaking per point, spent " + axe.getDamageValue() + " of 100");
 
 		ItemStack chestplate = newArmor(ToolType.CHESTPLATE, "unbreaking");
-		float charged = TraitDispatch.armorDurability(chestplate, helper.getLevel(), 100.0f);
+		float charged = TraitDispatch.armorDurability(chestplate, player, 100.0f);
 		helper.assertTrue(charged > 0.0f && charged < 100.0f,
 				"worn armor should roll Unbreaking per point, charged " + charged + " of 100");
 
 		// A piece without the trait is charged exactly what vanilla asked for.
-		helper.assertTrue(TraitDispatch.armorDurability(newArmor(ToolType.CHESTPLATE), helper.getLevel(), 2.5f) == 2.5f,
+		helper.assertTrue(TraitDispatch.armorDurability(newArmor(ToolType.CHESTPLATE), player, 2.5f) == 2.5f,
 				"armor without Unbreaking should be charged the hit as it came");
 
 		helper.succeed();
@@ -594,6 +598,16 @@ public final class GameTestBodies {
 	}
 
 	/** What the gear stores for a trait. */
+	/** Catches a cod, breeds two cows and buys an emerald, as far as the game's own bookkeeping goes. */
+	private static void doDeeds(GameTestHelper helper, ServerPlayer player) {
+		CriteriaTriggers.FISHING_ROD_HOOKED.trigger(player, new ItemStack(Items.FISHING_ROD),
+				new FishingHook(player, helper.getLevel(), 0, 0), List.of(new ItemStack(Items.COD)));
+		Cow cow = helper.spawn(EntityTypes.COW, new BlockPos(1, 2, 1));
+		CriteriaTriggers.BRED_ANIMALS.trigger(player, cow, cow, null);
+		CriteriaTriggers.TRADE.trigger(player, helper.spawn(EntityTypes.VILLAGER, new BlockPos(1, 2, 1)),
+				new ItemStack(Items.EMERALD, 2));
+	}
+
 	private static CompoundTag storedTrait(ItemStack gear, String tagName) {
 		return GearTags.read(gear, Modifier.MODTAG).getCompoundOrEmpty(tagName);
 	}
@@ -2323,6 +2337,16 @@ public final class GameTestBodies {
 		attacker.setPos(player.position());
 		freshHit(helper, player, player.damageSources().playerAttack(attacker), 4.0f);
 
+		// CRITICAL_HIT, DEATH, ITEM_BREAK
+		player.crit(attacker);
+		helper.hurt(helper.spawn(EntityTypes.COW, new BlockPos(1, 2, 1)), level.damageSources().generic(), 1000.0f);
+		new ItemStack(Items.IRON_SWORD).hurtAndBreak(1, player, EquipmentSlot.MAINHAND);
+
+		// PICKUP, PICKUP_EXPERIENCE, FISH, BREED, TRADE
+		pickUp(player, new ItemStack(Items.STICK));
+		pickUpOrb(player, 1);
+		doDeeds(helper, player);
+
 		// CREATIVE_TAB
 		buildCreativeTab(helper, ModItems.CREATIVE_TAB);
 
@@ -2829,7 +2853,43 @@ public final class GameTestBodies {
 			HolderWatch.tick(player);
 		}
 		case SHIELD_BLOCK -> GameHooks.shieldBlock(player, player.damageSources().playerAttack(other), 3.0f);
+		case CRITICAL_HIT -> {
+			LivingEntity mob = fuzzMob(helper, floor.offset(1, 1, 0));
+			GameHooks.criticalHit(player, mob);
+			player.attack(mob);
 		}
+		case LOW_HEALTH -> {
+			HolderWatch.tick(player);
+			player.setHealth(1);
+			HolderWatch.tick(player);
+		}
+		case DEATH -> freshHit(helper, player, player.damageSources().playerAttack(other), 1000);
+		case ITEM_BREAK -> {
+			gear.setDamageValue(gear.getMaxDamage() - 1);
+			gear.hurtAndBreak(3, player, slot);
+		}
+		case LEVEL_UP -> LootUtils.addXp(gear, player, 1000);
+		case PICKUP -> pickUp(player, new ItemStack(Items.COAL, 3));
+		case PICKUP_EXPERIENCE -> pickUpOrb(player, 5);
+		case ENTER_BIOME, ENTER_DIMENSION, SLEEP -> TraitDispatch.holderEvent(player, event, null, 0);
+		case FISH -> GameHooks.fished(player, List.of(new ItemStack(Items.COD)));
+		case BREED -> GameHooks.bred(player, fuzzMob(helper, floor.offset(1, 1, 0)), null);
+		case TRADE -> GameHooks.traded(player, fuzzMob(helper, floor.offset(1, 1, 0)), new ItemStack(Items.EMERALD));
+		case CUSTOM -> TraitDispatch.custom(player, Identifier.fromNamespaceAndPath("fuzz", "event"), 2);
+		}
+	}
+
+	private static void pickUp(ServerPlayer player, ItemStack stack) {
+		ItemEntity item = new ItemEntity(player.level(), player.getX(), player.getY(), player.getZ(), stack);
+		item.playerTouch(player);
+		item.discard();
+	}
+
+	private static void pickUpOrb(ServerPlayer player, int value) {
+		player.takeXpDelay = 0;
+		ExperienceOrb orb = new ExperienceOrb(player.level(), player.getX(), player.getY(), player.getZ(), value);
+		orb.playerTouch(player);
+		orb.discard();
 	}
 
 	/** Lets the player come down after falling this far. */
@@ -3118,6 +3178,164 @@ public final class GameTestBodies {
 	}
 
 	/** Every example of TRAIT_BLOCKS.md is one a player can copy. */
+	public static void deedsReachGear(GameTestHelper helper) {
+		String effects = Stream.of("critical_hit", "level_up", "pickup", "pickup_experience", "sleep", "fish", "breed", "trade",
+				"low_health", "custom", "enter_biome", "enter_dimension")
+				.map(on -> "{ \"type\": \"count\", \"on\": \"" + on + "\", \"counter\": \"" + on + "\""
+						+ (List.of("pickup", "pickup_experience", "trade", "custom").contains(on) ? ", \"add\": { \"from\": \"amount\" }" : "")
+						+ (on.equals("pickup") ? ", \"when\": { \"item_type\": \"minecraft:coal\" }" : "")
+						+ (on.equals("low_health") ? ", \"health_below\": 0.5" : "")
+						+ (on.equals("custom") ? ", \"custom_event\": \"do:thing\"" : "") + " }")
+				.collect(Collectors.joining(", "));
+		withPack(helper, writePack("do/randomloot/trait/diary.json",
+				"{ \"name\": \"Diary\", \"description\": \"x\", \"fits\": [\"#any\"], \"effects\": [" + effects + "] }"), () -> {
+			ServerPlayer player = survivalPlayerHolding(helper, newTool(ToolType.SWORD, "do:diary"));
+			ItemStack sword = player.getMainHandItem();
+			HolderWatch.tick(player);
+
+			LivingEntity cow = helper.spawn(EntityTypes.COW, new BlockPos(1, 2, 1));
+			player.crit(cow);
+			helper.assertTrue(counter(sword, "do:diary", "critical_hit") == 0, "the hit itself comes first");
+			sword.hurtEnemy(cow, player);
+			sword.hurtEnemy(cow, player);
+
+			pickUp(player, new ItemStack(Items.COAL, 3));
+			pickUp(player, new ItemStack(Items.STICK, 5));
+			pickUpOrb(player, 7);
+			doDeeds(helper, player);
+			LootUtils.addXp(sword, player, GearStats.maxXp(LootUtils.getLevel(sword)));
+
+			// Below half once, however often it is hurt down there.
+			for (float health : new float[] { 15, 9, 5, 20, 8 }) {
+				player.setHealth(health);
+				HolderWatch.tick(player);
+			}
+			CommandSourceStack console = helper.getLevel().getServer().createCommandSourceStack().withSuppressedOutput()
+					.withEntity(player);
+			helper.getLevel().getServer().getCommands().performPrefixedCommand(console, "randomloot trigger @s do:thing 4");
+			helper.getLevel().getServer().getCommands().performPrefixedCommand(console, "randomloot trigger @s do:other 9");
+
+			Map<String, Integer> expected = Map.of("critical_hit", 1, "level_up", 1, "pickup", 3, "pickup_experience", 7, "fish", 1,
+					"breed", 1, "trade", 2, "low_health", 2, "custom", 4, "enter_biome", 0);
+			expected.forEach((on, times) -> helper.assertTrue(counter(sword, "do:diary", on) == times,
+					on + " should be at " + times + ", not " + counter(sword, "do:diary", on)));
+			player.discard();
+		});
+		helper.succeed();
+	}
+
+	/** A trait can heal its holder out of dying, but not out of /kill. */
+	public static void traitsCheatDeath(GameTestHelper helper) {
+		withPack(helper, writePack("do/randomloot/trait/phoenix.json", """
+				{ "name": "Phoenix", "description": "x", "fits": ["#any"],
+				  "effects": [{ "type": "heal", "on": "death", "amount": 6 }] }"""), () -> {
+			ServerPlayer player = mockVulnerablePlayer(helper);
+			player.setItemInHand(InteractionHand.MAIN_HAND, newTool(ToolType.SWORD, "do:phoenix"));
+			freshHit(helper, player, player.damageSources().generic(), 1000);
+			helper.assertTrue(player.isAlive() && player.getHealth() == 6, "should live on with 6, not " + player.getHealth());
+			freshHit(helper, player, player.damageSources().genericKill(), 1000);
+			helper.assertTrue(player.isDeadOrDying(), "nobody cheats /kill");
+			player.discard();
+		});
+		helper.succeed();
+	}
+
+	/** A trait can repair its gear out of breaking, and only its own. */
+	public static void traitsSaveBreakingGear(GameTestHelper helper) {
+		withPack(helper, writePack("do/randomloot/trait/last.json", """
+				{ "name": "Last Stand", "description": "x", "fits": ["#any"],
+				  "effects": [{ "type": "self_repair", "on": "item_break", "points": 20, "every": 1 },
+				              { "type": "damage_item", "on": "item_break", "points": 50 }] }"""), () -> {
+			for (String trait : List.of("do:last", "critical")) {
+				ServerPlayer player = survivalPlayerHolding(helper, newTool(ToolType.SWORD, trait));
+				ItemStack sword = player.getMainHandItem();
+				int max = sword.getMaxDamage();
+				sword.setDamageValue(max - 1);
+				sword.hurtAndBreak(1, player, EquipmentSlot.MAINHAND);
+				if (trait.equals("critical")) {
+					helper.assertTrue(sword.isEmpty(), "should break without the trait");
+				} else {
+					helper.assertTrue(sword.getDamageValue() == max - 20, "should have 20 left, has " + (max - sword.getDamageValue()));
+				}
+				player.discard();
+			}
+		});
+		helper.succeed();
+	}
+
+	/** Effects that used to be tied to one event and one kind of block, on others. */
+	public static void traitsChangeBlocks(GameTestHelper helper) {
+		withPack(helper, writePack("do/randomloot/trait/midas.json", """
+				{ "name": "Midas", "description": "x", "fits": ["#any"],
+				  "effects": [{ "type": "change_blocks", "on": "use_on_block", "blocks": "minecraft:stone",
+				                "into": "minecraft:gold_block", "radius": 1, "max": 5 }] }""",
+				"do/randomloot/trait/refill.json", """
+				{ "name": "Refill", "description": "x", "fits": ["#any"],
+				  "effects": [{ "type": "change_blocks", "on": "block_break", "blocks": "minecraft:stone",
+				                "into": "minecraft:cobblestone" }] }""",
+				"do/randomloot/trait/magma.json", """
+				{ "name": "Magma", "description": "x", "fits": ["#any"],
+				  "effects": [{ "type": "freeze_water", "on": "jump", "radius": 1, "blocks": "minecraft:lava",
+				                "into": "minecraft:obsidian" }] }""",
+				"do/randomloot/trait/tap.json", """
+				{ "name": "Tap", "description": "x", "fits": ["#any"],
+				  "effects": [{ "type": "mine_vein", "on": "use_on_block", "reach": 5 }] }""",
+				"do/randomloot/trait/wisp.json", """
+				{ "name": "Wisp", "description": "x", "fits": ["#any"],
+				  "effects": [{ "type": "light_fire", "on": "hit", "target": "target", "block": "minecraft:soul_fire" }] }"""), () -> {
+			ServerPlayer player = survivalPlayerHolding(helper, newTool(ToolType.PICKAXE, "do:midas"));
+			ServerLevel level = helper.getLevel();
+			BlockPos floor = resetFuzzArena(helper);
+			player.setPos(Vec3.atBottomCenterOf(floor.above()));
+
+			BlockPos clicked = floor.offset(2, 0, 2);
+			level.setBlock(clicked.east(), Blocks.CHEST.defaultBlockState(), 2);
+			useOn(player, clicked);
+			int gold = 0;
+			for (BlockPos pos : BlockPos.betweenClosed(clicked.offset(-1, 0, -1), clicked.offset(1, 0, 1))) {
+				gold += level.getBlockState(pos).is(Blocks.GOLD_BLOCK) ? 1 : 0;
+			}
+			helper.assertTrue(gold == 5 && level.getBlockState(clicked).is(Blocks.GOLD_BLOCK), "should make 5 gold blocks, not " + gold);
+			helper.assertTrue(level.getBlockState(clicked.east()).is(Blocks.CHEST), "and leave the chest");
+
+			// The broken block is changed once it is gone, and still drops.
+			player.setItemInHand(InteractionHand.MAIN_HAND, newTool(ToolType.PICKAXE, "do:refill"));
+			BlockPos broken = floor.offset(-2, 0, 2);
+			player.gameMode.destroyBlock(broken);
+			helper.assertTrue(level.getBlockState(broken).isAir(), "not before the tick ends");
+			Later.onServerTick();
+			helper.assertTrue(level.getBlockState(broken).is(Blocks.COBBLESTONE), "should refill the hole, there is " + level.getBlockState(broken));
+
+			player.setItemInHand(InteractionHand.MAIN_HAND, newTool(ToolType.PICKAXE, "do:magma"));
+			level.setBlock(floor, Blocks.LAVA.defaultBlockState(), 2);
+			player.jumpFromGround();
+			helper.assertTrue(level.getBlockState(floor).is(Blocks.OBSIDIAN), "should turn lava, there is " + level.getBlockState(floor));
+
+			player.setItemInHand(InteractionHand.MAIN_HAND, newTool(ToolType.PICKAXE, "do:tap"));
+			BlockPos ore = floor.offset(3, 1, -3);
+			level.setBlock(ore, Blocks.COAL_ORE.defaultBlockState(), 2);
+			level.setBlock(ore.above(), Blocks.COAL_ORE.defaultBlockState(), 2);
+			useOn(player, ore);
+			helper.assertTrue(level.getBlockState(ore).isAir() && level.getBlockState(ore.above()).isAir(), "should mine the clicked vein");
+
+			player.setItemInHand(InteractionHand.MAIN_HAND, newTool(ToolType.SWORD, "do:wisp"));
+			BlockPos soil = floor.offset(-3, 0, -3);
+			level.setBlock(soil, Blocks.SOUL_SAND.defaultBlockState(), 2);
+			LivingEntity cow = fuzzMob(helper, soil.above());
+			cow.setOnGround(true);
+			player.getMainHandItem().hurtEnemy(cow, player);
+			helper.assertTrue(level.getBlockState(soil.above()).is(Blocks.SOUL_FIRE), "should light the target's feet, there is " + level.getBlockState(soil.above()));
+			clearFuzzArena(helper);
+			player.discard();
+		});
+		helper.succeed();
+	}
+
+	private static void useOn(ServerPlayer player, BlockPos pos) {
+		player.gameMode.useItemOn(player, player.level(), player.getMainHandItem(), InteractionHand.MAIN_HAND,
+				new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+	}
+
 	public static void traitBlocksLoad(GameTestHelper helper) {
 		Map<String, String> examples = TraitBlocks.examples();
 		String[] files = examples.entrySet().stream()
@@ -3467,7 +3685,7 @@ public final class GameTestBodies {
 		BlockPos relative = new BlockPos(1, 1, 1);
 		helper.setBlock(new BlockPos(1, 0, 1), Blocks.STONE);
 		BlockPos absolute = helper.absolutePos(relative);
-		ItemStack pick = newTool(ToolType.PICKAXE);
+		ItemStack pick = newTool(ToolType.PICKAXE, "melting");
 		ServerPlayer player = survivalPlayerHolding(helper, pick);
 
 		ItemEntity raw = new ItemEntity(helper.getLevel(), absolute.getX() + 0.5, absolute.getY() + 0.5,
@@ -3480,8 +3698,7 @@ public final class GameTestBodies {
 		raw.setUnlimitedLifetime();
 		helper.getLevel().addFreshEntity(raw);
 
-		effect("melting", BlockBreakModifier.class).startBreak(pick,
-				Blocks.COPPER_ORE.defaultBlockState(), absolute, player);
+		TraitDispatch.blockBroken(pick, Blocks.COPPER_ORE.defaultBlockState(), absolute, player);
 
 		// Melting runs a moment after the break so the drops exist; poll for it.
 		helper.succeedWhen(() -> {

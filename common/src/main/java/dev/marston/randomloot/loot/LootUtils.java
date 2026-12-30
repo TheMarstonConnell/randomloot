@@ -1,5 +1,6 @@
 package dev.marston.randomloot.loot;
 
+import dev.marston.randomloot.loot.modifiers.TraitDispatch;
 import com.mojang.serialization.MapCodec;
 import dev.marston.randomloot.Config;
 import dev.marston.randomloot.RandomLoot;
@@ -392,6 +393,10 @@ public class LootUtils {
 		}
 
 		setLevelAndXP(item, step.level(), step.xp());
+
+		if (step.levelsGained() > 0) {
+			TraitDispatch.levelUp(item, holder, step.level());
+		}
 	}
 
 	public static int getLevel(ItemStack item) {

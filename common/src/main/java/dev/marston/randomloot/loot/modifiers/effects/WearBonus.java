@@ -1,13 +1,14 @@
 package dev.marston.randomloot.loot.modifiers.effects;
 
-import dev.marston.randomloot.loot.modifiers.EntityHurtModifier;
+import dev.marston.randomloot.loot.modifiers.HeldSpeedModifier;
+import dev.marston.randomloot.loot.modifiers.TraitEvent;
+import dev.marston.randomloot.loot.modifiers.TraitAction;
 import dev.marston.randomloot.loot.modifiers.LevelValue;
 import dev.marston.randomloot.loot.modifiers.StatsModifier;
-import dev.marston.randomloot.loot.modifiers.TraitEffect;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 
-public class WearBonus extends TraitEffect implements EntityHurtModifier, StatsModifier {
+public class WearBonus extends TraitAction implements StatsModifier, HeldSpeedModifier {
 	private final LevelValue damage;
 	private final LevelValue speed;
 
@@ -15,7 +16,8 @@ public class WearBonus extends TraitEffect implements EntityHurtModifier, StatsM
 	 * @param damage share of the attack damage added when the gear is about to break
 	 * @param speed  the same for dig speed
 	 */
-	public WearBonus(LevelValue damage, LevelValue speed) {
+	public WearBonus(Trigger trigger, LevelValue damage, LevelValue speed) {
+		super(trigger);
 		this.damage = damage;
 		this.speed = speed;
 	}
@@ -27,14 +29,24 @@ public class WearBonus extends TraitEffect implements EntityHurtModifier, StatsM
 	}
 
 	@Override
-	public void hurtEnemy(ItemStack itemstack, LivingEntity hurtee, LivingEntity hurter) {
+	protected boolean act(TraitEvent event, LivingEntity hurtee) {
 		// Rounded through 1 + x and back, as before the shrink, so the bonus stays the same float.
-		float multiplier = 1.0f + wornShare(itemstack) * at(this.damage);
-		dealBonusDamage(hurtee, hurter, attackDamage(itemstack) * (multiplier - 1.0f));
+		float multiplier = 1.0f + wornShare(event.gear()) * at(this.damage);
+		return dealBonusDamage(hurtee, event.holder(), weaponDamage(event) * (multiplier - 1.0f));
 	}
 
 	@Override
 	public float getStats(ItemStack itemstack) {
-		return 1.0f + wornShare(itemstack) * at(this.speed);
+		return this.speed.isLive() ? 1.0f : 1.0f + wornShare(itemstack) * at(this.speed);
+	}
+
+	@Override
+	public boolean changesHeldSpeed() {
+		return this.speed.isLive();
+	}
+
+	@Override
+	public float heldSpeed(ItemStack tool, LivingEntity holder) {
+		return this.speed.isLive() ? 1.0f + wornShare(tool) * at(this.speed) : 1.0f;
 	}
 }

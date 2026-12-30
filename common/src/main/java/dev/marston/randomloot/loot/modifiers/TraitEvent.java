@@ -1,5 +1,6 @@
 package dev.marston.randomloot.loot.modifiers;
 
+import net.minecraft.resources.Identifier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
@@ -22,10 +23,21 @@ import org.jetbrains.annotations.Nullable;
  * @param block  the block that was broken or clicked, or null
  * @param source the damage the wearer is about to take or has blocked, or null
  * @param blockPos where that block is, or null
- * @param amount the damage of a hit, or how far somebody fell; 0 for an event with neither
+ * @param amount how much of it there was: the damage of a hit, how far somebody fell, how many
+ *               items they picked up; 0 for an event without an amount
+ * @param item   what was eaten, picked up, caught or bought, or null
+ * @param name   what a custom event is called, or null
+ * @param before for low health, the share of it the holder had before
+ * @param click  the click on a block, or null
  */
 public record TraitEvent(On on, ItemStack gear, Level level, LivingEntity holder, @Nullable LivingEntity other,
-		Vec3 pos, @Nullable BlockState block, @Nullable DamageSource source, @Nullable BlockPos blockPos, float amount) {
+		Vec3 pos, @Nullable BlockState block, @Nullable DamageSource source, @Nullable BlockPos blockPos, float amount,
+		@Nullable ItemStack item, @Nullable Identifier name, float before, @Nullable UseOnContext click) {
+
+	private TraitEvent(On on, ItemStack gear, Level level, LivingEntity holder, @Nullable LivingEntity other, Vec3 pos,
+			@Nullable BlockState block, @Nullable DamageSource source, @Nullable BlockPos blockPos, float amount) {
+		this(on, gear, level, holder, other, pos, block, source, blockPos, amount, null, null, 0, null);
+	}
 
 	/** The kinds of event, by the names a definition uses. */
 	public enum On {
@@ -56,7 +68,35 @@ public record TraitEvent(On on, ItemStack gear, Level level, LivingEntity holder
 		/** The holder took the gear in hand, or put it on. */
 		EQUIP(HolderModifier.class),
 		/** The holder's shield stopped damage. */
-		SHIELD_BLOCK(HolderModifier.class);
+		SHIELD_BLOCK(HolderModifier.class),
+		/** The holder landed a critical hit. */
+		CRITICAL_HIT(HolderModifier.class),
+		/** The holder's health dropped below the share of it the effect asks for. */
+		LOW_HEALTH(HolderModifier.class),
+		/** The holder is about to die, and lives on if the effects leave them with any health. */
+		DEATH(HolderModifier.class),
+		/** The gear is about to break, and does not if the effects repair it. */
+		ITEM_BREAK(HolderModifier.class),
+		/** The gear gained a level. */
+		LEVEL_UP(HolderModifier.class),
+		/** The holder picked up an item. */
+		PICKUP(HolderModifier.class),
+		/** The holder picked up an experience orb. */
+		PICKUP_EXPERIENCE(HolderModifier.class),
+		/** The holder came into another biome. */
+		ENTER_BIOME(HolderModifier.class),
+		/** The holder came into another dimension. */
+		ENTER_DIMENSION(HolderModifier.class),
+		/** The holder got up after a full sleep. */
+		SLEEP(HolderModifier.class),
+		/** The holder reeled in a catch. */
+		FISH(HolderModifier.class),
+		/** The holder bred two animals. */
+		BREED(HolderModifier.class),
+		/** The holder traded with a villager. */
+		TRADE(HolderModifier.class),
+		/** Somebody ran {@code /randomloot trigger}. */
+		CUSTOM(HolderModifier.class);
 
 		/** The interface an effect answers this event through. */
 		public final Class<?> hook;
@@ -73,6 +113,36 @@ public record TraitEvent(On on, ItemStack gear, Level level, LivingEntity holder
 	/** Where something that happens to {@code subject} should appear: at the event's block if it has one. */
 	public Vec3 at(LivingEntity subject) {
 		return this.block != null ? this.pos : subject.position();
+	}
+
+	/**
+	 * The block something that happens to {@code subject} is about: the event's own for the
+	 * holder, if it has one, and else the one they stand on.
+	 */
+	public BlockPos blockAt(LivingEntity subject) {
+		return this.blockPos != null && subject == this.holder ? this.blockPos : subject.getOnPos();
+	}
+
+	/** What {@link #blockAt} is, or was before it broke. */
+	public BlockState stateAt(LivingEntity subject) {
+		return this.block != null && subject == this.holder ? this.block : this.level.getBlockState(blockAt(subject));
+	}
+
+	/** The holder's health dropped, from one share of it to another. */
+	static TraitEvent lowHealth(ItemStack gear, LivingEntity holder, float before, float now) {
+		return new TraitEvent(On.LOW_HEALTH, gear, holder.level(), holder, null, holder.position(), null, null, null, now,
+				null, null, before, null);
+	}
+
+	/** Something the holder did to an item, somebody else, or both. */
+	static TraitEvent deed(On on, ItemStack gear, LivingEntity holder, @Nullable LivingEntity other, @Nullable ItemStack item, float amount) {
+		return new TraitEvent(on, gear, holder.level(), holder, other, holder.position(), null, null, null, amount, item,
+				null, 0, null);
+	}
+
+	static TraitEvent custom(ItemStack gear, LivingEntity holder, Identifier name, float amount) {
+		return new TraitEvent(On.CUSTOM, gear, holder.level(), holder, null, holder.position(), null, null, null, amount,
+				null, name, 0, null);
 	}
 
 	public static TraitEvent hit(ItemStack weapon, LivingEntity target, LivingEntity attacker, float damage) {
@@ -112,6 +182,6 @@ public record TraitEvent(On on, ItemStack gear, Level level, LivingEntity holder
 		BlockPos clicked = ctx.getClickedPos();
 		return new TraitEvent(On.USE_ON_BLOCK, ctx.getItemInHand(), ctx.getLevel(), ctx.getPlayer(), null,
 				Vec3.atBottomCenterOf(clicked.relative(ctx.getClickedFace())), ctx.getLevel().getBlockState(clicked), null,
-				clicked, 0);
+				clicked, 0, null, null, 0, ctx);
 	}
 }

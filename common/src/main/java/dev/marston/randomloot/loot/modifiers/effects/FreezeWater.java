@@ -1,5 +1,7 @@
 package dev.marston.randomloot.loot.modifiers.effects;
 
+import net.minecraft.world.level.block.Block;
+import org.jetbrains.annotations.Nullable;
 import dev.marston.randomloot.loot.modifiers.LevelValue;
 import dev.marston.randomloot.loot.modifiers.TraitAction;
 import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
@@ -14,10 +16,18 @@ import net.minecraft.world.level.block.state.BlockState;
 
 public class FreezeWater extends TraitAction {
 	private final LevelValue radius;
+	@Nullable
+	private final BlockMatch blocks;
+	private final Block into;
 
-	public FreezeWater(Trigger trigger, LevelValue radius) {
+	/**
+	 * @param blocks what it turns into {@code into}, or null for still water
+	 */
+	public FreezeWater(Trigger trigger, LevelValue radius, @Nullable BlockMatch blocks, Block into) {
 		super(trigger);
 		this.radius = radius;
+		this.blocks = blocks;
+		this.into = into;
 	}
 
 	@Override
@@ -44,8 +54,9 @@ public class FreezeWater extends TraitAction {
 				BlockState below = level.getBlockState(pos);
 
 				// Create frosted ice on water surface (mimic Frost Walker)
-				if (below.is(Blocks.WATER) && below.getValue(LiquidBlock.LEVEL) == 0) {
-					level.setBlockAndUpdate(pos, Blocks.FROSTED_ICE.defaultBlockState());
+				if (this.blocks == null ? below.is(Blocks.WATER) && below.getValue(LiquidBlock.LEVEL) == 0
+						: this.blocks.matches(below) && ChangeBlocks.mayChange(event, pos, below, this.into)) {
+					level.setBlockAndUpdate(pos, this.into.withPropertiesOf(below));
 					froze = true;
 				}
 			}

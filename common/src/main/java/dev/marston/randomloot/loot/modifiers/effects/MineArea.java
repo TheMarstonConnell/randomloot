@@ -1,30 +1,28 @@
 package dev.marston.randomloot.loot.modifiers.effects;
 
-import dev.marston.randomloot.loot.modifiers.BlockBreakModifier;
-import dev.marston.randomloot.loot.modifiers.TraitEffect;
-import net.minecraft.core.BlockPos;
+import org.jetbrains.annotations.Nullable;
+import dev.marston.randomloot.loot.modifiers.LevelValue;
+import dev.marston.randomloot.loot.modifiers.TraitEvent;
+import dev.marston.randomloot.loot.modifiers.TraitAction;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.state.BlockState;
 
 
-public class MineArea extends TraitEffect implements BlockBreakModifier {
-	private final int radius;
+public class MineArea extends TraitAction {
+	private final LevelValue radius;
+	@Nullable
+	private final BlockMatch blocks;
 
-	public MineArea(int radius) {
+	public MineArea(Trigger trigger, LevelValue radius, @Nullable BlockMatch blocks) {
+		super(trigger);
 		this.radius = radius;
+		this.blocks = blocks;
 	}
 
 	@Override
-	public void startBreak(ItemStack itemstack, BlockState broken, BlockPos pos, LivingEntity p) {
-		if (!(p instanceof ServerPlayer player)) {
-			return;
-		}
-
-		if (BlockBreakModifier.breakAlso(itemstack, BlockShapes.area(pos, player, this.radius, 1), player, itemstack::isCorrectToolForDrops)) {
-			acted();
-		}
+	protected boolean act(TraitEvent event, LivingEntity subject) {
+		return event.holder() instanceof ServerPlayer player && BreakBlocks.around(event, subject,
+				BlockShapes.area(event.blockAt(subject), player, Math.min(whole(this.radius), BreakBlocks.MAX_AREA), 1), player,
+				state -> event.gear().isCorrectToolForDrops(state) && (this.blocks == null || this.blocks.matches(state)));
 	}
-
 }

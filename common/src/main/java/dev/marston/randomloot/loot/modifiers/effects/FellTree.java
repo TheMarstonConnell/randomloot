@@ -1,29 +1,30 @@
 package dev.marston.randomloot.loot.modifiers.effects;
 
+import dev.marston.randomloot.loot.modifiers.LevelValue;
+import dev.marston.randomloot.loot.modifiers.TraitEvent;
+import dev.marston.randomloot.loot.modifiers.TraitAction;
 import java.util.HashSet;
 import java.util.Set;
 
-import dev.marston.randomloot.loot.modifiers.BlockBreakModifier;
-import dev.marston.randomloot.loot.modifiers.TraitEffect;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
-public class FellTree extends TraitEffect implements BlockBreakModifier {
+public class FellTree extends TraitAction {
 	private final BlockMatch logs;
-	private final int max;
+	private final LevelValue max;
 
 	/** @param max most blocks one break fells, the broken one included */
-	public FellTree(BlockMatch logs, int max) {
+	public FellTree(Trigger trigger, BlockMatch logs, LevelValue max) {
+		super(trigger);
 		this.logs = logs;
 		this.max = max;
 	}
 
-	private void findConnectedLogs(Level level, BlockPos pos, Set<BlockPos> found) {
-		if (found.size() >= this.max || found.contains(pos)) {
+	private void findConnectedLogs(Level level, BlockPos pos, Set<BlockPos> found, int max) {
+		if (found.size() >= max || found.contains(pos)) {
 			return;
 		}
 
@@ -35,7 +36,7 @@ public class FellTree extends TraitEffect implements BlockBreakModifier {
 		found.add(pos);
 
 		for (BlockPos neighbor : treeNeighbors(pos)) {
-			findConnectedLogs(level, neighbor, found);
+			findConnectedLogs(level, neighbor, found, max);
 		}
 	}
 
@@ -55,29 +56,20 @@ public class FellTree extends TraitEffect implements BlockBreakModifier {
 	}
 
 	@Override
-	public void startBreak(ItemStack itemstack, BlockState broken, BlockPos pos, LivingEntity p) {
-		if (!(p instanceof ServerPlayer player)) {
-			return;
+	protected boolean act(TraitEvent event, LivingEntity subject) {
+		if (!(event.holder() instanceof ServerPlayer player) || !this.logs.matches(event.stateAt(subject))) {
+			return false;
 		}
-
-		Level level = player.level();
-
-		if (!this.logs.matches(broken)) {
-			return;
-		}
-
-		// Seed the search with the block the player broke instead of re-reading it:
-		// it is still in the world on NeoForge but already gone on Fabric. It counts
-		// toward the maximum either way and is broken by the normal path, not here.
+		// Seed the search with the event's block instead of re-reading it: one the player
+		// broke is still in the world on NeoForge but already gone on Fabric. It counts
+		// toward the maximum either way.
+		BlockPos pos = event.blockAt(subject);
+		int max = Math.min(whole(this.max), BreakBlocks.MAX_BLOCKS);
 		Set<BlockPos> logsToBreak = new HashSet<>();
 		logsToBreak.add(pos);
 		for (BlockPos neighbor : treeNeighbors(pos)) {
-			findConnectedLogs(level, neighbor, logsToBreak);
+			findConnectedLogs(player.level(), neighbor, logsToBreak, max);
 		}
-		logsToBreak.remove(pos);
-
-		if (BlockBreakModifier.breakAlso(itemstack, logsToBreak, player, this.logs::matches)) {
-			acted();
-		}
+		return BreakBlocks.around(event, subject, logsToBreak, player, this.logs::matches);
 	}
 }

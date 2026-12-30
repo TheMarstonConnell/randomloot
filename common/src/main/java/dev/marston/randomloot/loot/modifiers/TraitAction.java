@@ -1,5 +1,9 @@
 package dev.marston.randomloot.loot.modifiers;
 
+import org.jetbrains.annotations.Nullable;
+import java.util.stream.Collectors;
+import java.util.function.BooleanSupplier;
+import java.util.Arrays;
 import com.google.gson.JsonParseException;
 import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
 import net.minecraft.core.BlockPos;
@@ -49,21 +53,23 @@ public abstract class TraitAction extends TraitEffect implements EntityHurtModif
 	/**
 	 * When an action happens, and to whom.
 	 *
+	 * @param target     null for whoever is on the other end of the event, or else the holder
 	 * @param radius     how far a nearby target reaches, in blocks
 	 * @param nearbyType the kinds of entity a nearby target has to be; empty for any
 	 * @param cost       the durability the gear pays each time the action does something
 	 */
-	public record Trigger(Set<On> on, Target target, LevelValue radius, List<TagOrElementLocation> nearbyType,
+	public record Trigger(Set<On> on, @Nullable Target target, LevelValue radius, List<TagOrElementLocation> nearbyType,
 			LevelValue cost) {
 
-		static final Set<On> WITH_TARGET = Set.of(On.HIT, On.KILL, On.HURT, On.SHIELD_BLOCK);
+		static final Set<On> WITH_TARGET = Set.of(On.HIT, On.KILL, On.HURT, On.SHIELD_BLOCK, On.CRITICAL_HIT,
+				On.DEATH, On.BREED, On.TRADE);
 
 		public Trigger {
 			if (on.isEmpty()) {
 				throw new JsonParseException("it should name at least one event");
 			}
 			if (target == Target.TARGET && !WITH_TARGET.containsAll(on)) {
-				throw new JsonParseException("only hit, kill, hurt and shield_block have a target");
+				throw new JsonParseException("only " + TraitEffectTypes.namesOf(WITH_TARGET) + " have a target");
 			}
 		}
 	}
@@ -74,6 +80,9 @@ public abstract class TraitAction extends TraitEffect implements EntityHurtModif
 	 * stop. So while one answers an event, that event sets off no more actions.
 	 */
 	private static final Set<On> ANSWERING = EnumSet.noneOf(On.class);
+
+	/** The hooks that carry events. */
+	private static final Set<Class<?>> EVENTS = Arrays.stream(On.values()).map(on -> on.hook).collect(Collectors.toUnmodifiableSet());
 
 	protected final Trigger trigger;
 
@@ -94,7 +103,7 @@ public abstract class TraitAction extends TraitEffect implements EntityHurtModif
 	}
 
 	@Override
-	protected final boolean wants(On on) {
+	protected boolean wants(On on) {
 		return this.trigger.on().contains(on);
 	}
 
@@ -110,7 +119,8 @@ public abstract class TraitAction extends TraitEffect implements EntityHurtModif
 				return true;
 			}
 		}
-		return false;
+		// Anything else is not an event: a stat, or the note a hit effect takes.
+		return !EVENTS.contains(hook) && hook.isInstance(this);
 	}
 
 	@Override
@@ -155,6 +165,11 @@ public abstract class TraitAction extends TraitEffect implements EntityHurtModif
 				: InteractionResult.PASS;
 	}
 
+	/** What a client shows of a click on a block before the server has answered. PASS to show nothing. */
+	protected InteractionResult predict(UseOnContext ctx) {
+		return InteractionResult.SUCCESS;
+	}
+
 	@Override
 	public final void onHolderEvent(TraitEvent event) {
 		run(event);
@@ -182,15 +197,38 @@ public abstract class TraitAction extends TraitEffect implements EntityHurtModif
 			acted |= act(event, subject);
 		}
 		if (acted) {
-			ran(event);
-			TraitDispatch.spendDurability(event.gear(), cost(), event.holder(),
-					event.holder().getEquipmentSlotForItem(event.gear()));
-			startCooldown(event);
+			finish(event);
 		}
 		return acted;
 	}
 
+	/** Pays for a run that did something, and starts the cooldown. */
+	protected final void finish(TraitEvent event) {
+		ran(event);
+		TraitDispatch.spendDurability(event.gear(), cost(), event.holder(), event.holder().getEquipmentSlotForItem(event.gear()));
+		startCooldown(event);
+	}
+
+	/**
+	 * Lets {@code change} do something to the event's block. One that is breaking is still
+	 * there on one loader and gone on the other, so that waits for the end of the tick.
+	 */
+	protected final boolean toBlock(TraitEvent event, LivingEntity subject, BooleanSupplier change) {
+		if (event.on() != On.BLOCK_BREAK || subject != event.holder()) {
+			return change.getAsBoolean();
+		}
+		Later.run(() -> {
+			if (change.getAsBoolean()) {
+				finish(event);
+			}
+		});
+		return false;
+	}
+
 	private List<? extends LivingEntity> subjects(TraitEvent event) {
+		if (this.trigger.target() == null) {
+			return List.of(event.other() != null ? event.other() : event.holder());
+		}
 		return switch (this.trigger.target()) {
 		case HOLDER -> List.of(event.holder());
 		case TARGET -> event.other() == null ? List.of() : List.of(event.other());

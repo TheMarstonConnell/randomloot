@@ -18,8 +18,8 @@ public class PlaceBlock extends PlacingEffect {
 	private final Block wallBlock;
 
 	/** @param wallBlock what goes on the side of a block, for one that hangs there like a torch, or null */
-	public PlaceBlock(Block block, @Nullable Block wallBlock, int cost) {
-		super(cost);
+	public PlaceBlock(Trigger trigger, Block block, @Nullable Block wallBlock) {
+		super(trigger);
 		this.block = block;
 		this.wallBlock = wallBlock;
 	}

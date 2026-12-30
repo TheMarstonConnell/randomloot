@@ -3,6 +3,14 @@
     "minVersion": "0.8",
     "package": "dev.marston.randomloot.neoforge.mixin",
     "mixins": [
+        "BredAnimalsTriggerMixin",
+        "DeathProtectionMixin",
+        "ExperienceOrbMixin",
+        "FishingRodHookedTriggerMixin",
+        "ItemEntityMixin",
+        "ItemStackMixin",
+        "ServerPlayerMixin",
+        "TradeTriggerMixin",
         "BlockMixin",
         "EntityDropsMixin",
         "ServerPlayerGameModeMixin"

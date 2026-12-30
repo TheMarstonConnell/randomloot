@@ -119,6 +119,26 @@ Use these for `on`. A list, such as `["hit", "kill"]`, means any of them.
 | `eat` | You finish eating or drinking. |
 | `equip` | You take the gear in hand or put it on. |
 | `shield_block` | Your shield stops damage. |
+| `critical_hit` | You land a critical hit. |
+| `low_health` | Your health drops below 30%. Set another line with `health_below`. |
+| `death` | You are about to die. If you `heal` the `holder` now, you live. |
+| `item_break` | The gear is about to break. If you `self_repair` it now, it does not. |
+| `level_up` | The gear gains a level. |
+| `pickup` | You pick up an item. |
+| `pickup_experience` | You pick up an experience orb. |
+| `enter_biome` | You come into another biome. |
+| `enter_dimension` | You come into another dimension. |
+| `sleep` | You get up after a full night's sleep. |
+| `fish` | You catch something with a fishing rod. |
+| `breed` | You breed two animals. |
+| `trade` | You trade with a villager. |
+| `custom` | Somebody runs `/randomloot trigger <players> <name>`. Name it with `custom_event`. |
+
+`custom` lets anything that can run a command set off a trait: a function, a command block, an advancement or a quest. This one answers `/randomloot trigger @a mypack:blessing`:
+
+```json
+{ "type": "heal", "on": "custom", "custom_event": "mypack:blessing", "amount": 10 }
+```
 
 ## Who: targets
 
@@ -127,16 +147,16 @@ Use these for `target`. Left out, it is whoever you hit or killed, and otherwise
 | `target` | Who it is |
 |---|---|
 | `holder` | You. |
-| `target` | Whoever you hit or killed, or who hurt you. |
+| `target` | Whoever you hit or killed, who hurt you, whom you traded with, or the baby you bred. |
 | `nearby_monsters` | Every monster near you. |
 | `nearby_players` | Every other player near you. |
 | `nearby_entities` | Every other living thing near you. |
 
-Some effects are choosy. `bonus_damage` and `execute` never happen to you, so on an event such as `jump` give them a nearby target. A `share` of the weapon's damage only works with `hit` and `kill`; elsewhere, use `amount`. `count`, `damage_item` and `break_blocks` are always about you and your gear.
+Some effects are choosy. `bonus_damage` and `execute` never happen to you, so on an event such as `jump` give them a nearby target. The other damage bonuses are the same. `count` and `damage_item` are always about you and your gear.
 
 ## Only if: conditions
 
-Add any of these to an effect. All of them have to hold. `stat_boost` and `unbreaking` take none, and `attribute` takes only `when` and `requirements`.
+Add any of these to an effect. All of them have to hold. `stat_boost` takes none, `unbreaking` only `when`, and `attribute` only `when` and `requirements`.
 
 | Field | What it does | Example |
 |---|---|---|
@@ -145,7 +165,7 @@ Add any of these to an effect. All of them have to hold. `stat_boost` and `unbre
 | `interval` | With `hold`: happens once in this many seconds. | `"interval": 5` |
 | `every` | Happens every so many times. | `"every": 10` is every 10th hit |
 | `target_type` | Only for these mobs. | `"target_type": "minecraft:zombie"` |
-| `block_type` | Only for these blocks. | `"block_type": "#minecraft:logs"` |
+| `block_type` | Only for these blocks: the one you broke or clicked, or else the one you stand on. | `"block_type": "#minecraft:logs"` |
 | `when` | Only in one of the states below. | `"when": "crouching"` |
 | `requirements` | Any vanilla [loot condition](https://minecraft.wiki/w/Predicate). | `"requirements": { "type": "minecraft:weather_check", "thundering": true }` |
 
@@ -162,6 +182,9 @@ Add any of these to an effect. All of them have to hold. `stat_boost` and `unbre
 | `in_rain` | Rain falls on you. |
 | `day` | It is day. |
 | `night` | It is night. |
+| `clear` | The weather is clear. |
+| `raining` | It rains or snows somewhere in the world. |
+| `thundering` | There is a thunderstorm. |
 | `first_of_set` | This is the first of your pieces with the trait. Use it so a set bonus comes once. |
 
 `when` can also ask a question:
@@ -176,11 +199,14 @@ Add any of these to an effect. All of them have to hold. `stat_boost` and `unbre
 | `{ "chance": 0.5 }` | A roll succeeds. |
 | `{ "target_type": "minecraft:zombie" }` | The mob is of that kind. |
 | `{ "block_type": "minecraft:stone" }` | The block is of that kind. |
+| `{ "biome": "#minecraft:is_ocean" }` | You are in one of these biomes. |
+| `{ "dimension": "minecraft:the_nether" }` | You are in one of these dimensions. |
+| `{ "item_type": "minecraft:cod" }` | The item is of that kind. For `eat`, `pickup`, `fish` and `trade`. |
 | `{ "requirements": { "type": "minecraft:weather_check", "thundering": true } }` | The loot condition passes. This one needs a thunderstorm. |
 
 ## Numbers
 
-Most numbers can be written in any of these ways:
+Almost every number can be written in any of these ways:
 
 | Write | What you get |
 |---|---|
@@ -221,6 +247,8 @@ These are the numbers `from` can follow. The `target_` ones and `damage` need an
 | `trait_level` | The trait's level, or that of another one named by `trait`. |
 | `random` | A random number from 0 to 1. |
 | `damage` | The damage of the hit. |
+| `amount` | How much of the event there was: the damage, blocks fallen, items or experience picked up, the gear's new level, or the number of a `custom` event. |
+| `gear_level` | The level of the gear itself. |
 | `target_health` | The target's health. |
 | `target_max_health` | The target's health when full. |
 | `target_missing_health` | How much health the target has lost. |
@@ -236,7 +264,9 @@ These are the numbers `from` can follow. The `target_` ones and `damage` need an
 
 ## What: effects
 
-If the example has an `on`, you can pick another event, unless it says otherwise. Most of these also take a `cost`: the durability the gear pays each time. If the example has no `on`, the effect has a fixed moment.
+Almost every effect works on any event: add an `on`. An example without one does its usual thing. The ones that say "while you crouch" only need that on their usual event, until you add a `when`. Most effects also take a `cost`: the durability the gear pays each time.
+
+Only a few are tied to something: `change_damage` and `reduce_damage` to `hit` and `hurt`, the three `_drops` effects that say so to `block_break` and `kill`, and `attribute`, `stat_boost` and `unbreaking` to the gear being in use.
 
 "See it in" links to traits of the mod that use the block. Their files are good ones to copy from.
 
@@ -266,7 +296,7 @@ If the example has an `on`, you can pick another event, unless it says otherwise
 { "type": "change_damage", "on": "hurt", "multiply": 0.5, "chance": 0.2 }
 ```
 
-**`combo`**: More damage for hits in quick succession. See it in [Dexterous](common/src/main/resources/data/randomloot/randomloot/trait/combo.json).
+**`combo`**: More damage for attacks in quick succession. See it in [Dexterous](common/src/main/resources/data/randomloot/randomloot/trait/combo.json).
 
 ```json
 { "type": "combo", "share": 0.1, "seconds": 2 }
@@ -322,13 +352,13 @@ If the example has an `on`, you can pick another event, unless it says otherwise
 
 ### Protection
 
-**`reduce_damage`**: Armor takes a share off the damage. Can be limited to one kind of damage. See it in [Bulwark](common/src/main/resources/data/randomloot/randomloot/trait/bulwark.json), [Featherweight](common/src/main/resources/data/randomloot/randomloot/trait/featherweight.json).
+**`reduce_damage`**: Takes a share off the damage you take, and can be limited to one kind of damage. With `hit`, off what you deal. See it in [Bulwark](common/src/main/resources/data/randomloot/randomloot/trait/bulwark.json), [Featherweight](common/src/main/resources/data/randomloot/randomloot/trait/featherweight.json).
 
 ```json
 { "type": "reduce_damage", "share": 0.2, "damage_type": "#minecraft:is_fire" }
 ```
 
-**`reflect_damage`**: Armor sends a share of the damage back at the attacker. See it in [Thorny](common/src/main/resources/data/randomloot/randomloot/trait/thorny.json).
+**`reflect_damage`**: Sends a share of the damage back at the attacker. See it in [Thorny](common/src/main/resources/data/randomloot/randomloot/trait/thorny.json).
 
 ```json
 { "type": "reflect_damage", "share": 0.25 }
@@ -354,7 +384,7 @@ If the example has an `on`, you can pick another event, unless it says otherwise
 { "type": "remove_effect", "on": "eat", "effect": "minecraft:poison" }
 ```
 
-**`extend_effects`**: Good potion effects last longer. See it in [Catalyst](common/src/main/resources/data/randomloot/randomloot/trait/catalyst.json).
+**`extend_effects`**: Potion effects last longer: slowly while you hold the gear, or at once on any other event. See it in [Catalyst](common/src/main/resources/data/randomloot/randomloot/trait/catalyst.json).
 
 ```json
 { "type": "extend_effects", "multiplier": 1.5 }
@@ -366,7 +396,7 @@ If the example has an `on`, you can pick another event, unless it says otherwise
 { "type": "drain_food", "on": "use", "points": 2 }
 ```
 
-**`well_fed`**: A bonus while your hunger bar is full. See it in [Feasting](common/src/main/resources/data/randomloot/randomloot/trait/feasting.json).
+**`well_fed`**: Mine faster and hit harder while your hunger bar is at least half full. Below that you mine slower, unless `slow_when_hungry` is `false`. `hunger` moves the line. See it in [Feasting](common/src/main/resources/data/randomloot/randomloot/trait/feasting.json).
 
 ```json
 { "type": "well_fed", "share": 0.2 }
@@ -412,25 +442,25 @@ If the example has an `on`, you can pick another event, unless it says otherwise
 
 ### Breaking blocks
 
-**`break_blocks`**: Breaks more blocks at once in a [shape](#shapes-for-break_blocks). Works with `block_break` and `use_on_block`.
+**`break_blocks`**: Breaks more blocks at once in a [shape](#shapes-for-break_blocks).
 
 ```json
 { "type": "break_blocks", "on": "block_break", "shape": "area", "radius": 1 }
 ```
 
-**`mine_vein`**: Breaks connected blocks of the same kind while you crouch. See it in [Veiny](common/src/main/resources/data/randomloot/randomloot/trait/veiny.json).
+**`mine_vein`**: Breaks connected blocks of the same kind, while you crouch. See it in [Veiny](common/src/main/resources/data/randomloot/randomloot/trait/veiny.json).
 
 ```json
 { "type": "mine_vein", "reach": 5 }
 ```
 
-**`mine_area`**: Breaks a flat square while you crouch. See it in [Excavator](common/src/main/resources/data/randomloot/randomloot/trait/excavator.json).
+**`mine_area`**: Breaks a flat square, while you crouch. `blocks` limits it to some blocks. See it in [Excavator](common/src/main/resources/data/randomloot/randomloot/trait/excavator.json).
 
 ```json
 { "type": "mine_area", "radius": 1 }
 ```
 
-**`fell_tree`**: Breaks the logs connected to the one you broke. See it in [Lumbering](common/src/main/resources/data/randomloot/randomloot/trait/lumbering.json).
+**`fell_tree`**: Breaks the connected logs, or any other `blocks`. See it in [Lumbering](common/src/main/resources/data/randomloot/randomloot/trait/lumbering.json).
 
 ```json
 { "type": "fell_tree", "max": 64 }
@@ -456,13 +486,13 @@ If the example has an `on`, you can pick another event, unless it says otherwise
 { "type": "add_drops", "on": "kill", "chance": 0.05, "item": "minecraft:emerald" }
 ```
 
-**`smelt_drops`**: Smelts what a block drops. See it in [Melting](common/src/main/resources/data/randomloot/randomloot/trait/melting.json).
+**`smelt_drops`**: Smelts what drops, or only some `items`. See it in [Melting](common/src/main/resources/data/randomloot/randomloot/trait/melting.json).
 
 ```json
-{ "type": "smelt_drops" }
+{ "type": "smelt_drops", "items": "#minecraft:logs" }
 ```
 
-**`pull_drops`**: Brings what a block drops to you. See it in [Magnetic](common/src/main/resources/data/randomloot/randomloot/trait/attracting.json).
+**`pull_drops`**: Brings what drops to you, or only some `items`. See it in [Magnetic](common/src/main/resources/data/randomloot/randomloot/trait/attracting.json).
 
 ```json
 { "type": "pull_drops" }
@@ -480,24 +510,30 @@ If the example has an `on`, you can pick another event, unless it says otherwise
 { "type": "block_experience", "on": "block_break", "blocks": 10, "experience": 3 }
 ```
 
-**`pull_items`**: Pulls in items lying nearby. See it in [Magnetized](common/src/main/resources/data/randomloot/randomloot/trait/magnetized.json).
+**`pull_items`**: Pulls in items lying nearby. `speed` is how hard. See it in [Magnetized](common/src/main/resources/data/randomloot/randomloot/trait/magnetized.json).
 
 ```json
-{ "type": "pull_items", "on": "hold", "radius": 5 }
+{ "type": "pull_items", "on": "hold", "radius": 5, "speed": 0.15 }
 ```
 
 ### The world around you
 
-**`place_block`**: Places a block where you right-click while you crouch. See it in [Forger's Grace](common/src/main/resources/data/randomloot/randomloot/trait/dirt_place.json), [Spelunking](common/src/main/resources/data/randomloot/randomloot/trait/torch_place.json).
+**`change_blocks`**: Turns blocks into other blocks: the one you click or break, or the one somebody stands on, and those around it.
+
+```json
+{ "type": "change_blocks", "on": "use_on_block", "blocks": "minecraft:stone", "into": "minecraft:gold_block", "radius": 1, "max": 5 }
+```
+
+**`place_block`**: Places a block where you right-click, while you crouch. See it in [Forger's Grace](common/src/main/resources/data/randomloot/randomloot/trait/dirt_place.json), [Spelunking](common/src/main/resources/data/randomloot/randomloot/trait/torch_place.json).
 
 ```json
 { "type": "place_block", "block": "minecraft:torch", "wall_block": "minecraft:wall_torch" }
 ```
 
-**`light_fire`**: Lights a fire where you right-click while you crouch. See it in [Fire Starter](common/src/main/resources/data/randomloot/randomloot/trait/fire_place.json).
+**`light_fire`**: Lights a fire where you right-click, while you crouch. `block` picks another fire. See it in [Fire Starter](common/src/main/resources/data/randomloot/randomloot/trait/fire_place.json).
 
 ```json
-{ "type": "light_fire", "cost": 2 }
+{ "type": "light_fire", "cost": 2, "block": "minecraft:soul_fire" }
 ```
 
 **`bone_meal`**: Grows a nearby plant. See it in [Naturalist](common/src/main/resources/data/randomloot/randomloot/trait/naturalist.json).
@@ -506,16 +542,16 @@ If the example has an `on`, you can pick another event, unless it says otherwise
 { "type": "bone_meal", "on": "hold", "radius": 5, "seconds": 10 }
 ```
 
-**`freeze_water`**: Freezes the water under you. See it in [Frozen](common/src/main/resources/data/randomloot/randomloot/trait/frozen.json).
+**`freeze_water`**: Freezes the water under you, or turns other `blocks` `into` something. This one makes lava safe to walk on. See it in [Frozen](common/src/main/resources/data/randomloot/randomloot/trait/frozen.json).
 
 ```json
-{ "type": "freeze_water", "on": "hold", "radius": 2 }
+{ "type": "freeze_water", "on": "hold", "radius": 2, "blocks": "minecraft:lava", "into": "minecraft:obsidian" }
 ```
 
 **`highlight_blocks`**: Makes blocks glow through walls. See it in [Detecting](common/src/main/resources/data/randomloot/randomloot/trait/detecting.json), [Tomb Raider](common/src/main/resources/data/randomloot/randomloot/trait/spawner.json).
 
 ```json
-{ "type": "highlight_blocks", "on": "hold", "blocks": "minecraft:diamond_ore" }
+{ "type": "highlight_blocks", "on": "hold", "blocks": "minecraft:diamond_ore", "radius": 10, "seconds": 5 }
 ```
 
 ### Moving and shooting
@@ -546,7 +582,7 @@ If the example has an `on`, you can pick another event, unless it says otherwise
 { "type": "stat_boost", "share": 0.2 }
 ```
 
-**`unbreaking`**: A chance to lose no durability, always. See it in [Unbreaking](common/src/main/resources/data/randomloot/randomloot/trait/unbreaking.json).
+**`unbreaking`**: A chance to lose no durability. Add a `when` to limit it. See it in [Unbreaking](common/src/main/resources/data/randomloot/randomloot/trait/unbreaking.json).
 
 ```json
 { "type": "unbreaking", "chance": 0.3 }

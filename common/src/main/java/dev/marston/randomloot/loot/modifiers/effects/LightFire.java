@@ -1,5 +1,7 @@
 package dev.marston.randomloot.loot.modifiers.effects;
 
+import net.minecraft.world.level.block.Block;
+import org.jetbrains.annotations.Nullable;
 import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
@@ -19,8 +21,13 @@ import net.minecraft.world.level.gameevent.GameEvent;
 
 public class LightFire extends PlacingEffect {
 
-	public LightFire(int cost) {
-		super(cost);
+	@Nullable
+	private final Block fire;
+
+	/** @param fire what it puts down, or null for whichever fire burns there */
+	public LightFire(Trigger trigger, @Nullable Block fire) {
+		super(trigger);
+		this.fire = fire;
 	}
 
 	@Override
@@ -40,13 +47,14 @@ public class LightFire extends PlacingEffect {
 		}
 
 		BlockPos firePos = blockpos.relative(ctx.getClickedFace());
-		if (!BaseFireBlock.canBePlacedAt(level, firePos, ctx.getHorizontalDirection())) {
+		if (this.fire == null ? !BaseFireBlock.canBePlacedAt(level, firePos, ctx.getHorizontalDirection())
+				: !level.getBlockState(firePos).isAir() || !this.fire.defaultBlockState().canSurvive(level, firePos)) {
 			return InteractionResult.FAIL;
 		}
 
 		level.playSound(player, firePos, SoundEvents.FLINTANDSTEEL_USE, SoundSource.BLOCKS, 1.0F,
 				level.getRandom().nextFloat() * 0.4F + 0.8F);
-		level.setBlock(firePos, BaseFireBlock.getState(level, firePos), 11);
+		level.setBlock(firePos, this.fire == null ? BaseFireBlock.getState(level, firePos) : this.fire.defaultBlockState(), 11);
 		level.gameEvent(player, GameEvent.BLOCK_PLACE, blockpos);
 		if (player instanceof ServerPlayer serverPlayer) {
 			CriteriaTriggers.PLACED_BLOCK.trigger(serverPlayer, firePos, ctx.getItemInHand());

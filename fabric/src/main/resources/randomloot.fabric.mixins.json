@@ -4,6 +4,13 @@
     "package": "dev.marston.randomloot.fabric.mixin",
     "compatibilityLevel": "JAVA_25",
     "mixins": [
+        "BredAnimalsTriggerMixin",
+        "DeathProtectionMixin",
+        "ExperienceOrbMixin",
+        "FishingRodHookedTriggerMixin",
+        "ItemEntityMixin",
+        "ServerPlayerMixin",
+        "TradeTriggerMixin",
         "AnvilMenuMixin",
         "BlockMixin",
         "EntityDropsMixin",

@@ -1,5 +1,7 @@
 package dev.marston.randomloot.fabric.mixin;
 
+import net.minecraft.server.level.ServerPlayer;
+import java.util.function.Consumer;
 import dev.marston.randomloot.platform.GameHooks;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -21,5 +23,12 @@ public abstract class ItemStackMixin {
     private int randomloot$armorUnbreaking(int amount, int amountArg, LivingEntity owner, EquipmentSlot slot) {
         ItemStack self = (ItemStack) (Object) this;
         return (int) GameHooks.armorHurt(owner, self, slot, amount);
+    }
+
+    /** ITEM_BREAK. */
+    @ModifyVariable(method = "applyDamage(ILnet/minecraft/server/level/ServerPlayer;Ljava/util/function/Consumer;)V",
+            at = @At("HEAD"), argsOnly = true)
+    private int randomloot$itemBreak(int damage, int damageArg, ServerPlayer owner, Consumer<ItemStack> onBreak) {
+        return GameHooks.applyDamage((ItemStack) (Object) this, damage, owner);
     }
 }

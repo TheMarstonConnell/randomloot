@@ -1,5 +1,11 @@
 package dev.marston.randomloot.commands;
 
+import net.minecraft.resources.Identifier;
+import net.minecraft.commands.arguments.IdentifierArgument;
+import net.minecraft.commands.arguments.FloatArgument;
+import net.minecraft.commands.arguments.EntityArgument;
+import java.util.Collection;
+import dev.marston.randomloot.loot.modifiers.TraitDispatch;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 
@@ -35,6 +41,7 @@ import java.util.stream.Stream;
  * /randomloot trait add &lt;trait&gt;    - add a trait to the held gear (levels it if already present)
  * /randomloot trait remove &lt;trait&gt; - remove a trait from the held gear
  * /randomloot xp &lt;amount&gt;          - add XP to the held gear
+ * /randomloot trigger &lt;players&gt; &lt;name&gt; [amount] - set off a custom event for the gear they have in use
  * </pre>
  */
 public class ModCommands {
@@ -87,7 +94,32 @@ public class ModCommands {
 				.then(Commands.literal("xp")
 						.then(Commands.argument("amount", IntegerArgument.integer(1))
 								.executes(ctx -> addXp(ctx.getSource(),
-										IntegerArgument.getInteger(ctx, "amount"))))));
+										IntegerArgument.getInteger(ctx, "amount")))))
+				.then(Commands.literal("trigger")
+						.then(Commands.argument("players", EntityArgument.players())
+								.then(Commands.argument("name", IdentifierArgument.id())
+										.executes(ctx -> trigger(ctx.getSource(), EntityArgument.getPlayers(ctx, "players"),
+												IdentifierArgument.getId(ctx, "name"), 0))
+										.then(Commands.argument("amount", FloatArgument.floatArg())
+												.executes(ctx -> trigger(ctx.getSource(), EntityArgument.getPlayers(ctx, "players"),
+														IdentifierArgument.getId(ctx, "name"), FloatArgument.getFloat(ctx, "amount"))))))));
+	}
+
+	/** Sets off a custom event. Its result is how many of the players have gear in use to hear of it. */
+	private static int trigger(CommandSourceStack source, Collection<ServerPlayer> players, Identifier name, float amount) {
+		int reached = 0;
+		for (ServerPlayer player : players) {
+			if (TraitDispatch.custom(player, name, amount)) {
+				reached++;
+			}
+		}
+		if (reached == 0) {
+			source.sendFailure(Component.literal("None of them has Random Loot gear in use."));
+			return 0;
+		}
+		int told = reached;
+		source.sendSuccess(() -> Component.literal("Triggered " + name + " for " + told + (told == 1 ? " player" : " players")), true);
+		return reached;
 	}
 
 	private static int give(CommandSourceStack source, String typeName) throws CommandSyntaxException {

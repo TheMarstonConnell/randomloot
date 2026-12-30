@@ -1,29 +1,36 @@
 package dev.marston.randomloot.loot.modifiers.effects;
 
+import dev.marston.randomloot.loot.modifiers.TraitEvent;
+import dev.marston.randomloot.loot.modifiers.TraitAction;
 import java.util.ArrayList;
 
-import dev.marston.randomloot.loot.modifiers.HoldModifier;
 import dev.marston.randomloot.loot.modifiers.LevelValue;
-import dev.marston.randomloot.loot.modifiers.TraitEffect;
 import net.minecraft.core.Holder;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ItemStack;
 
 /**
- * While the item is held or
- * worn, the holder's beneficial status effects tick down more slowly, so potions and buffs
- * linger.
+ * While the item is held or worn, status effects tick down more slowly, so potions and
+ * buffs linger. On any other event, the ones there are get longer at once.
  */
-public class ExtendEffects extends TraitEffect implements HoldModifier {
-	/** Beneficial effects last this many times longer. */
+public class ExtendEffects extends TraitAction {
+	/** Effects last this many times longer. */
 	private final LevelValue multiplier;
 
-	public ExtendEffects(LevelValue multiplier) {
+	private final LevelValue max;
+	private final MobEffectCategory kind;
+
+	/**
+	 * @param max  seconds past which anything but holding the gear makes no effect last longer
+	 * @param kind which effects last longer
+	 */
+	public ExtendEffects(Trigger trigger, LevelValue multiplier, LevelValue max, MobEffectCategory kind) {
+		super(trigger);
 		this.multiplier = multiplier;
+		this.max = max;
+		this.kind = kind;
 	}
 
 	/**
@@ -37,14 +44,15 @@ public class ExtendEffects extends TraitEffect implements HoldModifier {
 	}
 
 	@Override
-	public void hold(ItemStack stack, ServerLevel level, LivingEntity holder) {
+	protected boolean act(TraitEvent event, LivingEntity subject) {
+		boolean acted = false;
 		float refundChance = getRefundChance();
 
 		// Copy first: addEffect below mutates the live active-effects collection.
-		for (MobEffectInstance active : new ArrayList<>(holder.getActiveEffects())) {
+		for (MobEffectInstance active : new ArrayList<>(subject.getActiveEffects())) {
 			Holder<MobEffect> effect = active.getEffect();
 
-			if (effect.value().getCategory() != MobEffectCategory.BENEFICIAL) {
+			if (effect.value().getCategory() != this.kind) {
 				continue;
 			}
 
@@ -54,12 +62,25 @@ public class ExtendEffects extends TraitEffect implements HoldModifier {
 				continue;
 			}
 
-			if (level.getRandom().nextFloat() < refundChance) {
+			if (event.on() != TraitEvent.On.HOLD) {
+				double longer = Math.min((double) duration * at(this.multiplier), Math.min(at(this.max), 1_000_000) * 20.0);
+				if (longer > duration) {
+					acted = true;
+					extend(subject, active, (int) longer);
+				}
+				continue;
+			}
+			if (event.level().getRandom().nextFloat() < refundChance) {
 				// Re-add one tick longer; vanilla extends the duration when the amplifier matches.
-				acted();
-				holder.addEffect(new MobEffectInstance(effect, duration + 1, active.getAmplifier(),
-						active.isAmbient(), active.isVisible(), active.showIcon()));
+				acted = true;
+				extend(subject, active, duration + 1);
 			}
 		}
+		return acted;
+	}
+
+	private static void extend(LivingEntity subject, MobEffectInstance active, int duration) {
+		subject.addEffect(new MobEffectInstance(active.getEffect(), duration, active.getAmplifier(), active.isAmbient(),
+				active.isVisible(), active.showIcon()));
 	}
 }

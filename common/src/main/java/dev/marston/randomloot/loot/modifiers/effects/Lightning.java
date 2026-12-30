@@ -1,5 +1,6 @@
 package dev.marston.randomloot.loot.modifiers.effects;
 
+import dev.marston.randomloot.loot.modifiers.LevelValue;
 import dev.marston.randomloot.advancements.ModCriteria;
 import dev.marston.randomloot.loot.modifiers.ChargeTracker;
 import dev.marston.randomloot.loot.modifiers.Modifier;
@@ -18,18 +19,18 @@ import net.minecraft.world.level.Level;
 
 public class Lightning extends TraitAction {
 	/** Seconds to charge. Stored, so gear keeps the time it was made with. */
-	private final Stored<Integer> points;
+	private final LevelValue points;
 	private final Stored<Long> charged = stored(ModifierConstants.CHARGED, 0L);
 
-	public Lightning(Trigger trigger, int seconds) {
+	public Lightning(Trigger trigger, LevelValue seconds) {
 		super(trigger);
-		this.points = shownAs("seconds", stored(ModifierConstants.POINTS, seconds));
+		this.points = keptWhole("seconds", ModifierConstants.POINTS, seconds);
 	}
 
 	@Override
 	public Component writeDetailsToLore(Level level) {
-		if (level != null) {
-			float charge = ChargeTracker.getCharge(level, charged.get(), points.get());
+		if (level != null && !unknown(this.points)) {
+			float charge = ChargeTracker.getCharge(level, charged.get(), whole(this.points));
 
 			String perc = String.format("%.0f%% Charged", charge * 100.0f);
 
@@ -41,7 +42,7 @@ public class Lightning extends TraitAction {
 
 	@Override
 	protected boolean ready(TraitEvent event) {
-		return ChargeTracker.getCharge(event.level(), charged.get(), points.get()) >= 1.0f;
+		return ChargeTracker.getCharge(event.level(), charged.get(), whole(this.points)) >= 1.0f;
 	}
 
 	/** One charge strikes everybody the run is for. */

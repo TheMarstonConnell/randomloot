@@ -106,6 +106,6 @@ public final class ArmorDispatcher {
 			return durabilityDamage;
 		}
 
-		return TraitDispatch.armorDurability(stack, wearer.level(), durabilityDamage);
+		return TraitDispatch.armorDurability(stack, wearer, durabilityDamage);
 	}
 }

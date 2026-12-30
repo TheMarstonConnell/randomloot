@@ -1,29 +1,25 @@
 package dev.marston.randomloot.loot.modifiers.effects;
 
+import dev.marston.randomloot.loot.modifiers.TraitEvent;
+import dev.marston.randomloot.loot.modifiers.TraitAction;
 import dev.marston.randomloot.loot.modifiers.LevelValue;
-import dev.marston.randomloot.loot.modifiers.TraitEffect;
-import dev.marston.randomloot.loot.modifiers.WearerHurtModifier;
-import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ItemStack;
 
-/**
- * Armor trait: reflects a share of incoming damage back at the attacker.
- */
-public class ReflectDamage extends TraitEffect implements WearerHurtModifier {
+/** Deals a share of what happened to somebody else: of the damage taken, blocked or dealt, or of the blocks fallen. */
+public class ReflectDamage extends TraitAction {
 	private final LevelValue share;
 
-	public ReflectDamage(LevelValue share) {
+	public ReflectDamage(Trigger trigger, LevelValue share) {
+		super(trigger);
 		this.share = share;
 	}
 
 	@Override
-	public float onWearerHurt(ItemStack stack, LivingEntity wearer, DamageSource source, float damage) {
-		if (source.getEntity() instanceof LivingEntity attacker && attacker != wearer) {
-			acted();
-			attacker.hurt(wearer.damageSources().thorns(wearer), damage * at(this.share));
+	protected boolean act(TraitEvent event, LivingEntity subject) {
+		if (event.on() == TraitEvent.On.HIT || event.on() == TraitEvent.On.CRITICAL_HIT) {
+			return dealBonusDamage(subject, event.holder(), event.amount() * at(this.share));
 		}
-
-		return damage;
+		subject.hurt(event.holder().damageSources().thorns(event.holder()), event.amount() * at(this.share));
+		return true;
 	}
 }

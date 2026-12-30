@@ -1,5 +1,6 @@
 package dev.marston.randomloot.loot.modifiers.effects;
 
+import dev.marston.randomloot.loot.modifiers.LevelValue;
 import dev.marston.randomloot.loot.modifiers.TraitAction;
 import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
 import dev.marston.randomloot.loot.modifiers.TraitEvent;
@@ -27,26 +28,30 @@ import java.util.Map;
 public class HighlightBlocks extends TraitAction {
 	private final BlockMatch blocks;
 	private final BlockMatch except;
+	private final LevelValue radius;
+	private final LevelValue seconds;
 
-	public HighlightBlocks(Trigger trigger, BlockMatch blocks, BlockMatch except) {
+	/**
+	 * @param radius  half the size of the cube around the subject that is searched
+	 * @param seconds how long a block glows after it was last seen
+	 */
+	public HighlightBlocks(Trigger trigger, BlockMatch blocks, BlockMatch except, LevelValue radius, LevelValue seconds) {
 		super(trigger);
 		this.blocks = blocks;
 		this.except = except;
+		this.radius = radius;
+		this.seconds = seconds;
 	}
 
-	/** Half-extent of the cube scanned around the holder. */
-	private static final int SCAN_RADIUS = 10;
-	/** Ticks between scans; the 20^3 block sweep is too expensive to run every tick. */
+	/** Ticks between scans; the block sweep is too expensive to run every tick. */
 	private static final int SCAN_INTERVAL = 20;
 	/** Ticks between marker lifecycle sweeps. */
 	private static final int CLEANUP_INTERVAL = 10;
-	/** Lifecycle sweeps a marker survives before being despawned. */
-	private static final int MAX_MARKER_LIFE = 10;
 
 	private static int time = 0;
 
 	/**
-	 * Live markers and the lifecycle sweeps each has survived (from -1). Only touched on
+	 * Live markers and the lifecycle sweeps each has left. Only touched on
 	 * the server thread. An expired marker is discarded outright, with no death animation
 	 * or drops. This used to teleport it to (0, -256, 0) with zero health and wait for it
 	 * to die, but an entity moved into an unloaded chunk stops ticking and is saved there
@@ -70,12 +75,12 @@ public class HighlightBlocks extends TraitAction {
 			return;
 		}
 
-		markers.replaceAll((sh, n) -> n + 1);
+		markers.replaceAll((sh, n) -> n - 1);
 		markers.entrySet().removeIf(e -> {
 			Shulker sh = e.getKey();
 			// Check loaded-ness first: getBlockState on an unloaded position would
 			// force the chunk back in just to ask about a marker nobody can see.
-			boolean gone = e.getValue() > MAX_MARKER_LIFE
+			boolean gone = e.getValue() <= 0
 					|| sh.isRemoved()
 					|| !sh.level().isLoaded(sh.blockPosition())
 					|| sh.level().getBlockState(sh.blockPosition()).isAir();
@@ -93,15 +98,18 @@ public class HighlightBlocks extends TraitAction {
 			return false;
 		}
 
+		int radius = Math.min(whole(this.radius), BreakBlocks.MAX_AREA);
+		// A sweep to get going, and one for a marker made right before it.
+		int life = Math.round(at(this.seconds) * 20 / CLEANUP_INTERVAL) + 2;
 		boolean found = false;
-		for (int i = -SCAN_RADIUS; i < SCAN_RADIUS; i++) {
-			for (int j = -SCAN_RADIUS; j < SCAN_RADIUS; j++) {
-				for (int k = -SCAN_RADIUS; k < SCAN_RADIUS; k++) {
+		for (int i = -radius; i < radius; i++) {
+			for (int j = -radius; j < radius; j++) {
+				for (int k = -radius; k < radius; k++) {
 					BlockPos p = new BlockPos((int) (subject.getX() + i), (int) (subject.getY() + j),
 							(int) (subject.getZ() + k));
 					if (isTarget(level.getBlockState(p))
 							&& level.getEntities(EntityTypes.SHULKER, new AABB(p), e -> true).isEmpty()) {
-						spawnMarker(level, p);
+						spawnMarker(level, p, life);
 						found = true;
 					}
 				}
@@ -110,7 +118,7 @@ public class HighlightBlocks extends TraitAction {
 		return found;
 	}
 
-	private static void spawnMarker(Level level, BlockPos p) {
+	private static void spawnMarker(Level level, BlockPos p, int life) {
 		// Never written to disk: a marker only means something while this class is
 		// tracking it, and a saved copy would come back as an untracked, invulnerable,
 		// AI-less shulker stuck inside the block forever. Unsaved entities are also left
@@ -130,6 +138,6 @@ public class HighlightBlocks extends TraitAction {
 		level.addFreshEntity(se);
 		se.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 1200, 0, false, false));
 
-		markers.put(se, -1);
+		markers.put(se, life);
 	}
 }

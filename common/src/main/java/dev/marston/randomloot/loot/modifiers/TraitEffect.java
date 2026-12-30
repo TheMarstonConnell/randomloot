@@ -1,5 +1,7 @@
 package dev.marston.randomloot.loot.modifiers;
 
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import java.util.function.Consumer;
 import dev.marston.randomloot.loot.LootItem;
 import dev.marston.randomloot.loot.LootUtils;
 import net.minecraft.world.damagesource.DamageSource;
@@ -106,6 +108,27 @@ public abstract class TraitEffect {
 		return this.moment == null ? value.at(this.trait.step()) : value.at(this.moment);
 	}
 
+	/** {@link #at} for a number that counts something. */
+	protected final int whole(LevelValue value) {
+		return Math.round(at(value));
+	}
+
+	/** Whether {@code value} follows the game and no event is there to ask it about, as in a tooltip. */
+	protected final boolean unknown(LevelValue value) {
+		return this.moment == null && value.isLive();
+	}
+
+	/** Answers questions about its numbers as of {@code event}, without having been set off by it. */
+	final void during(TraitEvent event) {
+		this.moment = new Moment(this.trait, event);
+	}
+
+	/** Runs {@code action} on this effect and every one inside it. */
+	final void forEach(Consumer<TraitEffect> action) {
+		action.accept(this);
+		children().forEach(child -> child.forEach(action));
+	}
+
 	/** Declares an int this effect keeps on gear under {@code key}, starting at {@code initial}. */
 	protected final Stored<Integer> stored(String key, int initial) {
 		return stored(key, initial, CompoundTag::getIntOr, CompoundTag::putInt);
@@ -140,6 +163,27 @@ public abstract class TraitEffect {
 		return field;
 	}
 
+	/**
+	 * A number that gear keeps as it was made with, under {@code key}. One that grows with the
+	 * level or follows the game has nothing to keep, and is read from the definition.
+	 */
+	protected final LevelValue kept(String name, String key, LevelValue value) {
+		if (!value.isFixed()) {
+			return value;
+		}
+		Stored<Float> field = shownAs(name, stored(key, value.at(0)));
+		return step -> field.get();
+	}
+
+	/** The same for a whole number. */
+	protected final LevelValue keptWhole(String name, String key, LevelValue value) {
+		if (!value.isFixed()) {
+			return value;
+		}
+		Stored<Integer> field = shownAs(name, stored(key, Math.round(value.at(0))));
+		return step -> field.get();
+	}
+
 	/** The value of a description's {@code {name}}: a Number, a String, or null when this effect has none. */
 	@Nullable
 	final Object described(String name) {
@@ -167,6 +211,22 @@ public abstract class TraitEffect {
 	/** The weapon's attack damage, which most bonus-damage effects take a share of. */
 	public static float attackDamage(ItemStack weapon) {
 		return LootItem.getAttackDamage(weapon, LootUtils.getToolType(weapon));
+	}
+
+	/**
+	 * The damage of a hit with the gear. For gear that is not a weapon, such as armor that
+	 * strikes back, the damage of whatever the holder has in hand.
+	 */
+	protected static float weaponDamage(TraitEvent event) {
+		if (event.gear().getItem() instanceof LootItem) {
+			return attackDamage(event.gear());
+		}
+		ItemStack held = event.holder().getMainHandItem();
+		if (held.getItem() instanceof LootItem) {
+			return attackDamage(held);
+		}
+		return event.holder().getAttributes().hasAttribute(Attributes.ATTACK_DAMAGE)
+				? (float) event.holder().getAttributeValue(Attributes.ATTACK_DAMAGE) : 1;
 	}
 
 	/**

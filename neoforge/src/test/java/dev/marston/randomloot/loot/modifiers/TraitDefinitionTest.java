@@ -262,9 +262,6 @@ class TraitDefinitionTest {
 		assertProblem("effects[1].blocks: there is no block", """
 				{ "name": "Dig", "description": "x", "fits": ["pickaxe"],
 				  "effects": [{ "type": "smelt_drops" }, { "type": "fell_tree", "blocks": "minecraft:stoen" }] }""");
-		assertProblem("effects[0].share is of the damage", """
-				{ "name": "Spite", "description": "x", "fits": ["#armor"],
-				  "effects": [{ "type": "bonus_damage", "on": "hurt", "target": "target", "share": 1 }] }""");
 		assertProblem("effects[0].target", """
 				{ "name": "Ouch", "description": "x", "fits": ["sword"],
 				  "effects": [{ "type": "bonus_damage", "on": "hit", "target": "holder", "amount": 1 }] }""");
@@ -273,7 +270,6 @@ class TraitDefinitionTest {
 				  "effects": [{ "type": "damage_item", "on": "hit", "target": "target" }] }""");
 		assertProblem("levels.max should be at most", FROSTBITE.replace("\"max\": 3", "\"max\": 2147483647"));
 		assertProblem("effects[0].interval only works for hold", FROSTBITE.replace("\"on\":", "\"interval\": 1, \"on\":"));
-		assertProblem("effects[0].block_type only works for", FROSTBITE.replace("\"on\":", "\"block_type\": \"stone\", \"on\":"));
 		assertProblem("effects[0].when[1] should be one of", FROSTBITE.replace("\"on\":", "\"when\": [\"day\", \"noon\"], \"on\":"));
 		assertProblem("effects[0].nearby_type", FROSTBITE.replace("\"on\":", "\"nearby_type\": \"cow\", \"on\":"));
 		// Nothing sets these off, so there is nothing to put a condition on.

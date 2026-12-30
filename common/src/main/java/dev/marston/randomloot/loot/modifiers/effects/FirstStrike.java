@@ -1,20 +1,21 @@
 package dev.marston.randomloot.loot.modifiers.effects;
 
+import dev.marston.randomloot.loot.modifiers.TraitEvent;
+import dev.marston.randomloot.loot.modifiers.TraitAction;
 import dev.marston.randomloot.loot.modifiers.LevelValue;
 import dev.marston.randomloot.loot.modifiers.PreHitModifier;
-import dev.marston.randomloot.loot.modifiers.TraitEffect;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ItemStack;
 
 import java.util.Collections;
 import java.util.Set;
 import java.util.WeakHashMap;
 
-public class FirstStrike extends TraitEffect implements PreHitModifier {
+public class FirstStrike extends TraitAction implements PreHitModifier {
 	private final LevelValue share;
 	private boolean atFullHealth;
 
-	public FirstStrike(LevelValue share) {
+	public FirstStrike(Trigger trigger, LevelValue share) {
+		super(trigger);
 		this.share = share;
 	}
 
@@ -50,13 +51,12 @@ public class FirstStrike extends TraitEffect implements PreHitModifier {
 	}
 
 	@Override
-	public void hurtEnemy(ItemStack itemstack, LivingEntity hurtee, LivingEntity hurter) {
+	protected boolean act(TraitEvent event, LivingEntity hurtee) {
 		// The hit has already landed, so ask what the pre-damage hook saw. Adding the
 		// tool's base damage back onto the current health used to stand in for this, but
 		// that undercounts any hit that crits or carries Sharpness/Strength, and those
 		// then failed the check against a genuinely untouched target.
-		if (this.atFullHealth) {
-			dealBonusDamage(hurtee, hurter, attackDamage(itemstack) * at(this.share));
-		}
+		boolean full = event.on() == TraitEvent.On.HIT ? this.atFullHealth : hurtee.getHealth() >= hurtee.getMaxHealth();
+		return full && dealBonusDamage(hurtee, event.holder(), weaponDamage(event) * at(this.share));
 	}
 }

@@ -1,26 +1,32 @@
 package dev.marston.randomloot.loot.modifiers.effects;
 
+import dev.marston.randomloot.loot.modifiers.LevelValue;
+import dev.marston.randomloot.loot.modifiers.TraitEvent;
+import dev.marston.randomloot.loot.modifiers.TraitAction;
 import java.util.Random;
 
-import dev.marston.randomloot.loot.modifiers.EntityHurtModifier;
 import dev.marston.randomloot.loot.modifiers.Modifier;
 import dev.marston.randomloot.loot.modifiers.Stored;
-import dev.marston.randomloot.loot.modifiers.TraitEffect;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
-public class FluctuatingDamage extends TraitEffect implements EntityHurtModifier {
-    private final float max;
-    /** Ticks between swings of the bonus. */
-    private final long interval;
+public class FluctuatingDamage extends TraitAction {
+    private final LevelValue max;
+    /** Seconds between swings of the bonus. */
+    private final LevelValue seconds;
 
-    public FluctuatingDamage(float max, float seconds) {
+    public FluctuatingDamage(Trigger trigger, LevelValue max, LevelValue seconds) {
+        super(trigger);
         this.max = max;
-        this.interval = Math.max(1, Math.round(seconds * 20));
+        this.seconds = seconds;
+    }
+
+    /** Ticks between swings. */
+    private long interval() {
+        return Math.max(1, Math.round(at(this.seconds) * 20));
     }
 
     private static final String SEED = "chaoticSeed";
@@ -43,14 +49,18 @@ public class FluctuatingDamage extends TraitEffect implements EntityHurtModifier
      */
     private float getCurrentState(Level level) {
         // Get which "period" we're in (changes every interval)
-        long period = level.getGameTime() / this.interval;
+        long period = level.getGameTime() / interval();
         // Use seed XOR'd with period * large prime for better distribution
         Random rand = new Random(seed.get() ^ (period * 6364136223846793005L));
-        return (rand.nextFloat() * 2 * this.max) - this.max;
+        float max = at(this.max);
+        return (rand.nextFloat() * 2 * max) - max;
     }
 
     @Override
     public Component writeDetailsToLore(Level level) {
+        if (unknown(this.max) || unknown(this.seconds)) {
+            return null;
+        }
         if (level == null) {
             return Modifier.makeComp("Unknown", ChatFormatting.GRAY);
         }
@@ -60,7 +70,7 @@ public class FluctuatingDamage extends TraitEffect implements EntityHurtModifier
         
         // Calculate time until next update
         long gameTime = level.getGameTime();
-        long ticksUntilUpdate = this.interval - (gameTime % this.interval);
+        long ticksUntilUpdate = interval() - (gameTime % interval());
         int secondsUntilUpdate = (int) Math.ceil(ticksUntilUpdate / 20.0);
         
         String stateText;
@@ -79,14 +89,12 @@ public class FluctuatingDamage extends TraitEffect implements EntityHurtModifier
     }
 
     @Override
-    public void hurtEnemy(ItemStack itemstack, LivingEntity hurtee, LivingEntity hurter) {
+    protected boolean act(TraitEvent event, LivingEntity hurtee) {
         float currentState = getCurrentState(hurtee.level());
 
         // Apply damage modifier based on current state. dealBonusDamage ignores
         // non-positive amounts, so negative fluctuations simply add no bonus
         // (a negative hurt() would heal the target).
-        if (currentState > 0) {
-            dealBonusDamage(hurtee, hurter, attackDamage(itemstack) * currentState);
-        }
+        return currentState > 0 && dealBonusDamage(hurtee, event.holder(), weaponDamage(event) * currentState);
     }
 }

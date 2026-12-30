@@ -22,7 +22,13 @@ public class Heal extends TraitAction {
 			return false;
 		}
 		float share = at(this.share);
-		subject.heal((share == 0.0f ? 0.0f : attackDamage(event.gear()) * share) + at(this.amount));
+		float amount = (share == 0.0f ? 0.0f : weaponDamage(event) * share) + at(this.amount);
+		if (event.on() == TraitEvent.On.DEATH && subject == event.holder()) {
+			// The game heals nobody who has no health left, and that is what cheats death.
+			subject.setHealth(amount);
+		} else {
+			subject.heal(amount);
+		}
 		return true;
 	}
 }

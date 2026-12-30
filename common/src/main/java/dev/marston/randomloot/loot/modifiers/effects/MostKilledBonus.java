@@ -1,27 +1,26 @@
 package dev.marston.randomloot.loot.modifiers.effects;
 
+import dev.marston.randomloot.loot.modifiers.TraitEvent;
+import dev.marston.randomloot.loot.modifiers.TraitAction;
 import dev.marston.randomloot.loot.LootUtils;
-import dev.marston.randomloot.loot.modifiers.EntityHurtModifier;
-import dev.marston.randomloot.loot.modifiers.EntityKillModifier;
 import dev.marston.randomloot.loot.modifiers.LevelValue;
 import dev.marston.randomloot.loot.modifiers.Modifier;
 import dev.marston.randomloot.loot.modifiers.Stored;
-import dev.marston.randomloot.loot.modifiers.TraitEffect;
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 import java.util.HashMap;
 import java.util.Map;
 
-public class MostKilledBonus extends TraitEffect implements EntityHurtModifier, EntityKillModifier {
+public class MostKilledBonus extends TraitAction {
 	private final LevelValue share;
 
-	public MostKilledBonus(LevelValue share) {
+	public MostKilledBonus(Trigger trigger, LevelValue share) {
+		super(trigger);
 		this.share = share;
 	}
 
@@ -64,6 +63,9 @@ public class MostKilledBonus extends TraitEffect implements EntityHurtModifier, 
 
 	@Override
 	public Component writeDetailsToLore(Level level) {
+		if (unknown(this.share)) {
+			return null;
+		}
 		String mostKilled = getMostKilledEntity();
 		if (mostKilled == null) {
 			return Modifier.makeComp("No nemesis yet", ChatFormatting.GRAY);
@@ -76,20 +78,12 @@ public class MostKilledBonus extends TraitEffect implements EntityHurtModifier, 
 	}
 
 	@Override
-	public void hurtEnemy(ItemStack itemstack, LivingEntity hurtee, LivingEntity hurter) {
-		String entityKey = EntityType.getKey(hurtee.getType()).toString();
-		String mostKilled = getMostKilledEntity();
-
-		// Apply bonus damage if attacking most-killed type
-		if (mostKilled != null && mostKilled.equals(entityKey)) {
-			dealBonusDamage(hurtee, hurter, attackDamage(itemstack) * at(this.share));
+	protected boolean act(TraitEvent event, LivingEntity subject) {
+		if (event.on() == TraitEvent.On.KILL) {
+			killCounts.get().merge(EntityType.getKey(event.other().getType()).toString(), 1, Integer::sum);
+			return false;
 		}
-	}
-
-	@Override
-	public void onKill(ItemStack itemstack, LivingEntity victim, LivingEntity killer) {
-		String entityKey = EntityType.getKey(victim.getType()).toString();
-
-		killCounts.get().merge(entityKey, 1, Integer::sum);
+		return EntityType.getKey(subject.getType()).toString().equals(getMostKilledEntity())
+				&& dealBonusDamage(subject, event.holder(), weaponDamage(event) * at(this.share));
 	}
 }

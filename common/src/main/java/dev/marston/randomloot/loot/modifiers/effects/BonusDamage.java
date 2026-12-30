@@ -18,6 +18,6 @@ public class BonusDamage extends TraitAction {
 
 	@Override
 	protected boolean act(TraitEvent event, LivingEntity subject) {
-		return dealBonusDamage(subject, event.holder(), attackDamage(event.gear()) * at(this.share) + at(this.amount));
+		return dealBonusDamage(subject, event.holder(), weaponDamage(event) * at(this.share) + at(this.amount));
 	}
 }

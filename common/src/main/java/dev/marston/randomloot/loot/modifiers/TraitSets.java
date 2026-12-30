@@ -54,6 +54,8 @@ final class TraitSets {
 		List<ItemStack> hearing = switch (event.on()) {
 		// Only the tool in hand hears of these.
 		case HIT, KILL, BLOCK_BREAK, USE, USE_ON_BLOCK -> List.of();
+		// Only the piece it is about.
+		case ITEM_BREAK, LEVEL_UP -> List.of();
 		case HURT -> LootGearItem.inUse(event.holder()).stream()
 				.filter(gear -> gear.getItem() instanceof LootArmorItem).toList();
 		default -> LootGearItem.inUse(event.holder());

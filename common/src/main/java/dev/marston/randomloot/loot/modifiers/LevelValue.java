@@ -30,6 +30,11 @@ public interface LevelValue {
 		return false;
 	}
 
+	/** Whether the value is one plain number. */
+	default boolean isFixed() {
+		return false;
+	}
+
 	/** This value kept between two others. */
 	default LevelValue within(float min, float max) {
 		LevelValue value = this;
@@ -52,7 +57,17 @@ public interface LevelValue {
 	}
 
 	static LevelValue constant(float value) {
-		return step -> value;
+		return new LevelValue() {
+			@Override
+			public float at(int step) {
+				return value;
+			}
+
+			@Override
+			public boolean isFixed() {
+				return true;
+			}
+		};
 	}
 
 	/** Reads the forms that are not an object. */

@@ -38,6 +38,8 @@ final class JsonFields {
 	private final boolean client;
 	/** How many levels the trait has above its first, once that is known. */
 	int steps;
+	/** Whether the trait can be on armor. */
+	boolean onArmor;
 	private final Set<String> read = new LinkedHashSet<>();
 	private int depth;
 
@@ -74,6 +76,7 @@ final class JsonFields {
 	JsonFields child(JsonElement json, String name) {
 		JsonFields child = new JsonFields(json, this.ops, at(name), this.client);
 		child.steps = this.steps;
+		child.onArmor = this.onArmor;
 		child.live = this.live;
 		child.counted = this.counted;
 		child.countersRead = this.countersRead;
@@ -151,7 +154,7 @@ final class JsonFields {
 		return level(key, fallback);
 	}
 
-	private void refuseLive(String key) {
+	void refuseLive(String key) {
 		if (isLive(key)) {
 			throw new JsonParseException(at(key) + " cannot follow something in the game here");
 		}
@@ -233,6 +236,20 @@ final class JsonFields {
 		for (int step = 0; step <= this.steps; step++) {
 			if (!(value.at(step) >= 0)) {
 				throw new JsonParseException(at(key) + " should be at least 0, not " + value.at(step));
+			}
+		}
+		return value;
+	}
+
+	/** A number that counts something, and is at least {@code min} at every level once rounded. One that follows the game stops there. */
+	LevelValue count(String key, int fallback, int min) {
+		LevelValue value = level(key, fallback);
+		if (value.isLive()) {
+			return value.within(min, Float.MAX_VALUE);
+		}
+		for (int step = 0; step <= this.steps; step++) {
+			if (!(value.at(step) >= min - 0.5f)) {
+				throw new JsonParseException(at(key) + " should be at least " + min + ", not " + value.at(step));
 			}
 		}
 		return value;

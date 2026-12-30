@@ -1,5 +1,9 @@
 package dev.marston.randomloot.loot.modifiers.effects;
 
+import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
+import dev.marston.randomloot.loot.modifiers.TraitEvent;
+import dev.marston.randomloot.loot.modifiers.HitDamageModifier;
+import java.util.Set;
 import dev.marston.randomloot.loot.modifiers.LevelValue;
 import dev.marston.randomloot.loot.modifiers.TraitEffect;
 import dev.marston.randomloot.loot.modifiers.WearerHurtModifier;
@@ -12,8 +16,9 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
-/** Armor: takes a share off the damage its wearer is about to take. */
-public class ReduceDamage extends TraitEffect implements WearerHurtModifier {
+/** Takes a share off the damage of the hit: what the wearer is about to take, or what the weapon deals. */
+public class ReduceDamage extends TraitEffect implements WearerHurtModifier, HitDamageModifier {
+	private final Set<On> on;
 	private final LevelValue share;
 	@Nullable
 	private final TagKey<DamageType> damageType;
@@ -24,11 +29,23 @@ public class ReduceDamage extends TraitEffect implements WearerHurtModifier {
 	 * @param damageType the kinds of damage it works on, or null for every kind
 	 * @param sound      played when it takes something off, or null
 	 */
-	public ReduceDamage(LevelValue share, @Nullable TagKey<DamageType> damageType,
+	public ReduceDamage(Set<On> on, LevelValue share, @Nullable TagKey<DamageType> damageType,
 			@Nullable Holder<SoundEvent> sound) {
+		this.on = on;
 		this.share = share;
 		this.damageType = damageType;
 		this.sound = sound;
+	}
+
+	@Override
+	public boolean answers(Class<?> hook) {
+		return hook == HitDamageModifier.class && this.on.contains(On.HIT)
+				|| hook == WearerHurtModifier.class && this.on.contains(On.HURT);
+	}
+
+	@Override
+	public float changeHit(TraitEvent event, float damage) {
+		return reduce(event.holder(), damage);
 	}
 
 	@Override
@@ -36,6 +53,10 @@ public class ReduceDamage extends TraitEffect implements WearerHurtModifier {
 		if (this.damageType != null && !source.is(this.damageType)) {
 			return damage;
 		}
+		return reduce(wearer, damage);
+	}
+
+	private float reduce(LivingEntity wearer, float damage) {
 
 		acted();
 		if (this.sound != null) {

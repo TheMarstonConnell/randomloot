@@ -1,5 +1,6 @@
 package dev.marston.randomloot.loot.modifiers;
 
+import dev.marston.randomloot.loot.LootUtils;
 import com.google.gson.JsonParseException;
 import java.util.HashMap;
 import java.util.Map;
@@ -42,7 +43,10 @@ final class LiveValue implements LevelValue {
 		TRAIT_LEVEL(m -> m.trait().step() + 1),
 		RANDOM(m -> m.event().level().getRandom().nextFloat()),
 		/** The hit's damage, as it was taken; for a hurt wearer, as it is about to be; for a block, what it stopped. */
-		DAMAGE(m -> m.event().amount(), On.HIT, On.HURT, On.SHIELD_BLOCK),
+		DAMAGE(m -> m.event().amount(), On.HIT, On.HURT, On.SHIELD_BLOCK, On.CRITICAL_HIT),
+		/** How much of the event there was, whatever that is for each. */
+		AMOUNT(m -> m.event().amount()),
+		GEAR_LEVEL(m -> LootUtils.getLevel(m.event().gear())),
 		TARGET_HEALTH(m -> m.event().other() == null ? 0 : m.event().other().getHealth(), TraitAction.Trigger.WITH_TARGET),
 		TARGET_MAX_HEALTH(m -> m.event().other() == null ? 0 : m.event().other().getMaxHealth(),
 				TraitAction.Trigger.WITH_TARGET),
@@ -184,12 +188,17 @@ final class LiveValue implements LevelValue {
 	private static long lastSweep;
 
 	private static ToDoubleFunction<Moment> nearby(JsonFields f, Source kind, Class<? extends LivingEntity> type) {
-		int radius = f.whole("radius", 8, 1);
-		if (radius > JsonFields.MAX_REACH) {
-			throw new JsonParseException(f.at("radius") + " should be at most " + JsonFields.MAX_REACH + ", not " + radius);
+		f.refuseLive("radius");
+		LevelValue reach = f.count("radius", 8, 1);
+		for (int step = 0; step <= f.steps; step++) {
+			if (reach.at(step) > JsonFields.MAX_REACH) {
+				throw new JsonParseException(f.at("radius") + " should be at most " + JsonFields.MAX_REACH + ", not " + reach.at(step));
+			}
 		}
 		return m -> {
-			if (m.event().on() != On.HOLD) {
+			int radius = Math.round(reach.at(m));
+			// The counts are the server's.
+			if (m.event().on() != On.HOLD || m.event().level().isClientSide()) {
 				return count(m, type, radius);
 			}
 			long time = m.event().level().getGameTime();

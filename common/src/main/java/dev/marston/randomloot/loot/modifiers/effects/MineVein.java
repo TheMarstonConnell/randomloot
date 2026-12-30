@@ -1,14 +1,13 @@
 package dev.marston.randomloot.loot.modifiers.effects;
 
-import dev.marston.randomloot.loot.modifiers.BlockBreakModifier;
+import dev.marston.randomloot.loot.modifiers.LevelValue;
+import dev.marston.randomloot.loot.modifiers.TraitEvent;
+import dev.marston.randomloot.loot.modifiers.TraitAction;
 import dev.marston.randomloot.loot.modifiers.ModifierConstants;
-import dev.marston.randomloot.loot.modifiers.Stored;
-import dev.marston.randomloot.loot.modifiers.TraitEffect;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -16,20 +15,21 @@ import net.minecraft.world.level.block.state.BlockState;
 import java.util.HashSet;
 import java.util.Set;
 
-public class MineVein extends TraitEffect implements BlockBreakModifier {
+public class MineVein extends TraitAction {
 	/** How far the vein is followed. Stored, so gear keeps the reach it was made with. */
-	private final Stored<Float> power;
+	private final LevelValue power;
 
-	public MineVein(float reach) {
-		this.power = shownAs("reach", stored(ModifierConstants.POWER, reach));
+	public MineVein(Trigger trigger, LevelValue reach) {
+		super(trigger);
+		this.power = kept("reach", ModifierConstants.POWER, reach);
 	}
 
 	private static final Direction[] SPREAD = {Direction.UP, Direction.DOWN, Direction.EAST, Direction.WEST,
 			Direction.NORTH, Direction.SOUTH};
 
 	private void checkAndBreak(BlockPos pos, Level level, int index, Block blockType, Set<BlockPos> tobreak,
-			Set<BlockPos> visited) {
-		if (index > power.get()) {
+			Set<BlockPos> visited, float reach) {
+		if (index > reach) {
 			return;
 		}
 
@@ -53,26 +53,19 @@ public class MineVein extends TraitEffect implements BlockBreakModifier {
 		int dex = index + 1;
 
 		for (Direction d : SPREAD) {
-			checkAndBreak(pos.relative(d), level, dex, blockType, tobreak, visited);
+			checkAndBreak(pos.relative(d), level, dex, blockType, tobreak, visited, reach);
 		}
 	}
 
 	@Override
-	public void startBreak(ItemStack itemstack, BlockState broken, BlockPos pos, LivingEntity p) {
-		if (!(p instanceof ServerPlayer player)) {
-			return;
+	protected boolean act(TraitEvent event, LivingEntity subject) {
+		BlockState first = event.stateAt(subject);
+		if (!(event.holder() instanceof ServerPlayer player) || !event.gear().isCorrectToolForDrops(first)) {
+			return false;
 		}
-
-		if (!itemstack.isCorrectToolForDrops(broken)) {
-			return;
-		}
-
 		Set<BlockPos> toBreak = new HashSet<BlockPos>();
-		checkAndBreak(pos, player.level(), 0, broken.getBlock(), toBreak, new HashSet<BlockPos>());
-
-		if (BlockBreakModifier.breakAlso(itemstack, toBreak, player, s -> true)) {
-			acted();
-		}
+		checkAndBreak(event.blockAt(subject), player.level(), 0, first.getBlock(), toBreak, new HashSet<BlockPos>(),
+				Math.min(at(this.power), BreakBlocks.MAX_REACH));
+		return BreakBlocks.around(event, subject, toBreak, player, s -> true);
 	}
-
 }

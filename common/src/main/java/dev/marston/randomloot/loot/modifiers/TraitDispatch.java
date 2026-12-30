@@ -1,5 +1,7 @@
 package dev.marston.randomloot.loot.modifiers;
 
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.resources.Identifier;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -13,7 +15,6 @@ import dev.marston.randomloot.loot.GearTags;
 import dev.marston.randomloot.loot.LootGearItem;
 import dev.marston.randomloot.loot.LootUtils;
 import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
-import dev.marston.randomloot.loot.modifiers.effects.OwnerBonus;
 import dev.marston.randomloot.loot.modifiers.effects.Unbreaking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -69,12 +70,18 @@ public final class TraitDispatch {
 		// read theirs first. The sort is stable: the rest keep their order.
 		hooks.sort(Comparator.comparing(hook -> !(hook.effect() instanceof PreHitModifier)));
 		for (Hook<EntityHurtModifier> hook : hooks) {
-			if (hook.effect() instanceof PreHitModifier effect) {
-				effect.recall(target);
-			}
+			hook.base().forEach(effect -> {
+				if (effect instanceof PreHitModifier reader) {
+					reader.recall(target);
+				}
+			});
 		}
 		for (Hook<EntityHurtModifier> hook : hooks) {
 			hook.run(event, onHit -> onHit.hurtEnemy(weapon, target, attacker));
+		}
+		if (critical.refersTo(target)) {
+			critical.clear();
+			tell(attacker, gear -> TraitEvent.deed(On.CRITICAL_HIT, gear, attacker, target, null, event.amount()));
 		}
 
 		spend(weapon, traits, 1, attacker, EquipmentSlot.MAINHAND);
@@ -116,10 +123,14 @@ public final class TraitDispatch {
 			if (!hook.allowed(event)) {
 				continue;
 			}
-			if (ctx.getLevel().isClientSide() && hook.base() instanceof TraitAction) {
-				// The client swings and leaves the rest to the server: it cannot tell whether there
-				// is something to do.
-				return InteractionResult.SUCCESS;
+			if (ctx.getLevel().isClientSide() && hook.base() instanceof TraitAction action) {
+				// Most only swing and leave the rest to the server: the client cannot tell whether
+				// there is something to do.
+				InteractionResult predicted = action.predict(ctx);
+				if (predicted.consumesAction()) {
+					return predicted;
+				}
+				continue;
 			}
 			InteractionResult result = hook.call(event, onUse -> onUse.use(ctx));
 			if (result.consumesAction()) {
@@ -207,8 +218,8 @@ public final class TraitDispatch {
 			return damage;
 		}
 
-		TraitEvent event = TraitEvent.hurt(armor, wearer, source, damage);
 		for (Hook<WearerHurtModifier> hook : hooks(traitsOf(armor), WearerHurtModifier.class)) {
+			TraitEvent event = TraitEvent.hurt(armor, wearer, source, damage);
 			if (!hook.allowed(event)) {
 				continue;
 			}
@@ -301,9 +312,77 @@ public final class TraitDispatch {
 		if (holder.level().isClientSide()) {
 			return;
 		}
-		for (ItemStack gear : LootGearItem.inUse(holder)) {
-			holderEvent(gear, TraitEvent.holder(on, gear, holder, source, amount));
+		tell(holder, gear -> TraitEvent.holder(on, gear, holder, source, amount));
+	}
+
+	/** The holder did something to an item, somebody else, or both. */
+	public static void deed(LivingEntity holder, On on, @Nullable LivingEntity other, @Nullable ItemStack item, float amount) {
+		if (!holder.level().isClientSide()) {
+			tell(holder, gear -> TraitEvent.deed(on, gear, holder, other, item, amount));
 		}
+	}
+
+	/** Somebody ran the command for a custom event. True if the holder has gear in use to hear of it. */
+	public static boolean custom(LivingEntity holder, Identifier name, float amount) {
+		return tell(holder, gear -> TraitEvent.custom(gear, holder, name, amount));
+	}
+
+	/** Every piece of gear the holder has in use hears of its own event. True if there is any. */
+	static boolean tell(LivingEntity holder, Function<ItemStack, TraitEvent> event) {
+		List<ItemStack> using = LootGearItem.inUse(holder);
+		for (ItemStack gear : using) {
+			holderEvent(gear, event.apply(gear));
+		}
+		return !using.isEmpty();
+	}
+
+	/** Who took a critical hit whose weapon has yet to hear of the hit itself. */
+	private static WeakReference<LivingEntity> critical = new WeakReference<>(null);
+
+	/** The holder landed a critical hit. The weapon's own hit effects come first, if it has any. */
+	public static void criticalHit(LivingEntity holder, LivingEntity target) {
+		if (holder.getMainHandItem().getItem() instanceof LootItem && !LootUtils.isRolling(holder.getMainHandItem())) {
+			critical = new WeakReference<>(target);
+		} else {
+			deed(holder, On.CRITICAL_HIT, target, null, damageTaken(target));
+		}
+	}
+
+	/** The holder is about to die. True if the traits of their gear kept them alive. */
+	public static boolean death(LivingEntity holder, DamageSource source) {
+		holderEvent(holder, On.DEATH, source, 0);
+		if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+			// Nobody gets out of /kill or the void, whatever the traits healed.
+			holder.setHealth(0);
+			return false;
+		}
+		return holder.getHealth() > 0;
+	}
+
+	/** The gear gained a level, and is at {@code level} now. */
+	public static void levelUp(ItemStack gear, LivingEntity holder, int level) {
+		if (!holder.level().isClientSide()) {
+			holderEvent(gear, TraitEvent.holder(On.LEVEL_UP, gear, holder, null, level));
+		}
+	}
+
+	/** The gear whose last effects are happening. It cannot break a second time meanwhile. */
+	@Nullable
+	private static ItemStack breaking;
+
+	/** The gear is about to have {@code damage} and break. Returns the damage it should have after its traits. */
+	public static int itemBreak(ItemStack gear, LivingEntity holder, int damage) {
+		if (breaking != null) {
+			return damage;
+		}
+		int before = gear.getDamageValue();
+		breaking = gear;
+		try {
+			holderEvent(gear, TraitEvent.holder(On.ITEM_BREAK, gear, holder, null, 0));
+		} finally {
+			breaking = null;
+		}
+		return gear.getDamageValue() + damage - before;
 	}
 
 	/** The same for one piece of gear. */
@@ -324,22 +403,24 @@ public final class TraitDispatch {
 
 		float multiplier = 1.0f;
 		for (Hook<StatsModifier> hook : hooks(traitsOf(gear), StatsModifier.class)) {
+			// One that follows the game needs somebody to ask about: see heldSpeedMultiplier.
 			multiplier *= hook.effect().getStats(gear);
 		}
 		return multiplier;
 	}
 
-	/** What the holder's mining speed with this tool is multiplied by for being its owner. Either side. */
-	public static float ownerSpeedMultiplier(ItemStack tool, LivingEntity holder) {
+	/** What the holder's mining speed with this tool is multiplied by for what depends on them. Either side. */
+	public static float heldSpeedMultiplier(ItemStack tool, LivingEntity holder) {
 		// This runs on every destroy-speed query while mining, so ask for the keys first
 		// instead of deserializing the whole trait list.
-		if (!ModifierRegistry.hasOwnerBonus(tool) || !OwnerBonus.isOwner(tool, holder)) {
+		if (!ModifierRegistry.hasHeldSpeed(tool) || LootUtils.isRolling(tool)) {
 			return 1.0f;
 		}
-
+		TraitEvent event = TraitEvent.hold(tool, holder);
 		float multiplier = 1.0f;
-		for (Hook<OwnerBonus> hook : hooks(traitsOf(tool), OwnerBonus.class)) {
-			multiplier *= hook.effect().speedMultiplier();
+		for (Hook<HeldSpeedModifier> hook : hooks(traitsOf(tool), HeldSpeedModifier.class)) {
+			hook.base().during(event);
+			multiplier *= hook.effect().heldSpeed(tool, holder);
 		}
 		return multiplier;
 	}
@@ -358,7 +439,7 @@ public final class TraitDispatch {
 	 */
 	public static void spendDurability(ItemStack tool, int points, @Nullable LivingEntity holder,
 			EquipmentSlot slot) {
-		if (holder != null && points > 0 && !tool.isEmpty() && !LootUtils.isRolling(tool)) {
+		if (holder != null && points > 0 && tool != breaking && !tool.isEmpty() && !LootUtils.isRolling(tool)) {
 			spend(tool, traitsOf(tool), points, holder, slot);
 		}
 	}
@@ -370,13 +451,13 @@ public final class TraitDispatch {
 	 * back, so those are the points that are rolled. A piece still in its reveal roll
 	 * gets no roll: it is charged what vanilla asked for.
 	 */
-	public static float armorDurability(ItemStack armor, Level level, float durabilityDamage) {
+	public static float armorDurability(ItemStack armor, LivingEntity wearer, float durabilityDamage) {
 		if (LootUtils.isRolling(armor)) {
 			return durabilityDamage;
 		}
 
 		List<Hook<Unbreaking>> unbreaking = hooks(traitsOf(armor), Unbreaking.class);
-		return unbreaking.isEmpty() ? durabilityDamage : remaining(unbreaking, (int) durabilityDamage, level);
+		return unbreaking.isEmpty() ? durabilityDamage : remaining(unbreaking, (int) durabilityDamage, armor, wearer);
 	}
 
 	/** The gear's traits. {@link LootUtils#getModifiers} leaves out the config-disabled ones. */
@@ -458,20 +539,22 @@ public final class TraitDispatch {
 	private static void spend(ItemStack gear, List<Modifier> traits, int points, LivingEntity holder,
 			EquipmentSlot slot) {
 		// A hook may have used the gear up before its own event's point is spent.
-		if (gear.isEmpty()) {
+		if (gear.isEmpty() || gear == breaking) {
 			return;
 		}
 
-		points = remaining(hooks(traits, Unbreaking.class), points, holder.level());
+		points = remaining(hooks(traits, Unbreaking.class), points, gear, holder);
 		if (points > 0) {
 			gear.hurtAndBreak(points, holder, slot);
 		}
 	}
 
 	/** What is left of {@code points} once each Unbreaking effect has had its rolls. */
-	private static int remaining(List<Hook<Unbreaking>> unbreaking, int points, Level level) {
+	private static int remaining(List<Hook<Unbreaking>> unbreaking, int points, ItemStack gear, LivingEntity holder) {
 		for (Hook<Unbreaking> hook : unbreaking) {
-			points = hook.effect().remaining(points, level);
+			if (hook.allowed(TraitEvent.hold(gear, holder))) {
+				points = hook.effect().remaining(points, holder.level());
+			}
 		}
 		return points;
 	}

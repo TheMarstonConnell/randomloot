@@ -1,17 +1,20 @@
 package dev.marston.randomloot.loot.modifiers.effects;
 
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.LivingEntity;
+import dev.marston.randomloot.loot.modifiers.LevelValue;
+import dev.marston.randomloot.loot.modifiers.TraitEvent;
+import dev.marston.randomloot.loot.modifiers.TraitAction;
 import java.util.function.Function;
 
-import dev.marston.randomloot.loot.modifiers.Stored;
-import dev.marston.randomloot.loot.modifiers.TraitDispatch;
-import dev.marston.randomloot.loot.modifiers.TraitEffect;
-import dev.marston.randomloot.loot.modifiers.UseModifier;
 import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -22,20 +25,19 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
 
 /**
- * Base for right-click effects that place or ignite a block while crouching and charge
- * durability on success ({@link PlaceBlock}, {@link LightFire}). Owns the crouch gate, the
- * durability cost and its {@code DAMAGE} NBT field; subclasses implement
+ * Base for effects that place or ignite a block ({@link PlaceBlock}, {@link LightFire}).
+ * Owns the durability cost and its {@code DAMAGE} NBT field; subclasses implement
  * {@link #place(UseOnContext)}.
  */
-public abstract class PlacingEffect extends TraitEffect implements UseModifier {
+public abstract class PlacingEffect extends TraitAction {
 	protected static final String DAMAGE = "DAMAGE";
 
 	/** Durability a placement costs. Stored, so gear keeps the cost it was made with. */
-	protected final Stored<Integer> damage;
+	private final LevelValue damage;
 
-	/** @param durabilityCost what a placement costs on freshly granted gear */
-	protected PlacingEffect(int durabilityCost) {
-		this.damage = shownAs("cost", stored(DAMAGE, durabilityCost));
+	protected PlacingEffect(Trigger trigger) {
+		super(trigger);
+		this.damage = keptWhole("cost", DAMAGE, trigger.cost());
 	}
 
 	/** Attempts the placement; durability is only charged on SUCCESS. */
@@ -75,13 +77,29 @@ public abstract class PlacingEffect extends TraitEffect implements UseModifier {
 	}
 
 	@Override
-	public InteractionResult use(UseOnContext ctx) {
-		InteractionResult result = place(ctx);
+	protected int cost() {
+		return whole(this.damage);
+	}
 
-		if (result == InteractionResult.SUCCESS) {
-			TraitDispatch.spendDurability(ctx.getItemInHand(), this.damage.get(), ctx.getPlayer(), EquipmentSlot.MAINHAND);
+	/** Shows the block at once, like any block item. */
+	@Override
+	protected InteractionResult predict(UseOnContext ctx) {
+		return this.trigger.target() == Target.HOLDER ? place(ctx) : InteractionResult.SUCCESS;
+	}
+
+	/** Places at the click, and for any other event on top of the block it is about, or in its place if there is none. */
+	@Override
+	protected boolean act(TraitEvent event, LivingEntity subject) {
+		if (!(event.holder() instanceof Player player) || !player.mayBuild()) {
+			return false;
 		}
-
-		return result;
+		if (event.click() != null && subject == player) {
+			return place(event.click()) == InteractionResult.SUCCESS;
+		}
+		BlockPos pos = event.blockAt(subject);
+		return toBlock(event, subject, () -> event.level().mayInteract(player, pos) && place(new UseOnContext(event.level(), player,
+				InteractionHand.MAIN_HAND, event.gear(),
+				new BlockHitResult(Vec3.atBottomCenterOf(pos.above()), Direction.UP, pos, false)) {
+		}) == InteractionResult.SUCCESS);
 	}
 }

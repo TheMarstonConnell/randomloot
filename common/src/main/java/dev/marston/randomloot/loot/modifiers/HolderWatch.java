@@ -1,5 +1,10 @@
 package dev.marston.randomloot.loot.modifiers;
 
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.Level;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.core.Holder;
+import org.jetbrains.annotations.Nullable;
 import dev.marston.randomloot.loot.LootGearItem;
 import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
 import java.lang.ref.WeakReference;
@@ -12,11 +17,13 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * Notices what a player does that the game has no event for, by comparing them with a tick
- * ago: starting and ending a sneak, landing, and taking gear in hand or putting it on.
+ * ago: starting and ending a sneak, landing,
+ * losing health, getting up, coming into another place, and taking gear in hand or putting it on.
  */
 public final class HolderWatch {
 
-	private record Seen(WeakReference<ServerPlayer> player, boolean crouching, boolean onGround, double fallen, List<ItemStack> gear) {
+	private record Seen(WeakReference<ServerPlayer> player, boolean crouching, boolean onGround, double fallen, List<ItemStack> gear,
+			float health, boolean rested, ResourceKey<Level> dimension, @Nullable Holder<Biome> biome) {
 	}
 
 	/** Server thread only. Somebody who joins or respawns is a new player, and starts with nothing to compare. */
@@ -47,13 +54,16 @@ public final class HolderWatch {
 
 		boolean onGround = player.onGround();
 		List<ItemStack> gear = LootGearItem.inUse(player);
-		Seen last = SEEN.get(player.getUUID());
-		if (last != null && !last.player().refersTo(player)) {
-			last = null;
-		}
+		Seen seen = SEEN.get(player.getUUID());
+		Seen last = seen != null && seen.player().refersTo(player) ? seen : null;
 		// The game resets the distance as the player lands, so the last one in the air counts.
 		double fallen = onGround ? 0 : Math.max(player.fallDistance, last == null || last.onGround() ? 0 : last.fallen());
-		SEEN.put(player.getUUID(), new Seen(new WeakReference<>(player), player.isCrouching(), onGround, fallen, gear));
+		float health = player.getHealth() / player.getMaxHealth();
+		ResourceKey<Level> dimension = player.level().dimension();
+		// Nobody to tell of it without gear.
+		Holder<Biome> biome = gear.isEmpty() ? null : player.level().getBiome(player.blockPosition());
+		SEEN.put(player.getUUID(), new Seen(new WeakReference<>(player), player.isCrouching(), onGround, fallen, gear,
+				health, player.isSleepingLongEnough(), dimension, biome));
 		if (last == null) {
 			return;
 		}
@@ -69,6 +79,18 @@ public final class HolderWatch {
 		}
 		if (onGround && !last.onGround()) {
 			TraitDispatch.holderEvent(player, On.LAND, null, (float) last.fallen());
+		}
+		if (health < last.health()) {
+			TraitDispatch.tell(player, stack -> TraitEvent.lowHealth(stack, player, last.health(), health));
+		}
+		if (last.rested() && !player.isSleeping()) {
+			TraitDispatch.holderEvent(player, On.SLEEP, null, 0);
+		}
+		if (dimension != last.dimension()) {
+			TraitDispatch.holderEvent(player, On.ENTER_DIMENSION, null, 0);
+		}
+		if (biome != null && last.biome() != null && !biome.equals(last.biome())) {
+			TraitDispatch.holderEvent(player, On.ENTER_BIOME, null, 0);
 		}
 	}
 

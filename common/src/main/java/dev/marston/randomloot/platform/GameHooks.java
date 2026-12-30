@@ -1,5 +1,7 @@
 package dev.marston.randomloot.platform;
 
+import java.util.Collection;
+import dev.marston.randomloot.loot.modifiers.Later;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.core.component.DataComponents;
 import dev.marston.randomloot.loot.modifiers.HolderWatch;
@@ -33,7 +35,6 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -52,7 +53,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.storage.loot.LootContext;
-import org.jetbrains.annotations.Nullable;
 
 /**
  * The loader hook contract: one method per {@link GameHook}, and the only thing in common
@@ -233,7 +233,7 @@ public final class GameHooks {
 	public static float breakSpeed(Player player, float speed) {
 		delivered(GameHook.BREAK_SPEED);
 		ItemStack tool = player.getMainHandItem();
-		return tool.is(ModItems.TOOL.get()) ? speed * TraitDispatch.ownerSpeedMultiplier(tool, player) : speed;
+		return tool.is(ModItems.TOOL.get()) ? speed * TraitDispatch.heldSpeedMultiplier(tool, player) : speed;
 	}
 
 	/**
@@ -286,7 +286,7 @@ public final class GameHooks {
 	public static void finishedUsing(LivingEntity entity, ItemStack used) {
 		delivered(GameHook.EAT);
 		if (used.has(DataComponents.CONSUMABLE)) {
-			TraitDispatch.holderEvent(entity, On.EAT, null, 0);
+			TraitDispatch.deed(entity, On.EAT, null, used, 0);
 		}
 	}
 
@@ -305,6 +305,121 @@ public final class GameHooks {
 	}
 
 	/**
+	 * {@link GameHook#CRITICAL_HIT}: a player's melee hit was a critical one.
+	 *
+	 * <p><b>Stage</b>: in {@code ServerPlayer.crit}, after the damage and before the weapon's
+	 * {@code hurtEnemy}. <b>Side</b>: server. <b>Scope</b>: every player, with any weapon.
+	 *
+	 * <p>Pinned by {@code deeds_reach_gear}.
+	 */
+	public static void criticalHit(ServerPlayer player, Entity target) {
+		delivered(GameHook.CRITICAL_HIT);
+		if (target instanceof LivingEntity living) {
+			TraitDispatch.criticalHit(player, living);
+		}
+	}
+
+	/**
+	 * {@link GameHook#DEATH}: a living entity has no health left. Returns whether it lives on.
+	 *
+	 * <p><b>Stage</b>: the end of {@code checkTotemDeathProtection}, with its result, so a totem
+	 * goes first. <b>Side</b>: server. <b>Scope</b>: every living entity.
+	 *
+	 * <p>Pinned by {@code traits_cheat_death}.
+	 */
+	public static boolean death(LivingEntity entity, DamageSource source, boolean saved) {
+		delivered(GameHook.DEATH);
+		return saved || !entity.level().isClientSide() && TraitDispatch.death(entity, source);
+	}
+
+	/**
+	 * {@link GameHook#ITEM_BREAK}: an item is about to get new damage. Returns the damage to give it.
+	 *
+	 * <p><b>Stage</b>: the start of {@code ItemStack.applyDamage}, after Unbreaking.
+	 * <b>Side</b>: server. <b>Scope</b>: every item a player uses up; common keeps gear that breaks.
+	 *
+	 * <p>Pinned by {@code traits_save_breaking_gear}.
+	 */
+	public static int applyDamage(ItemStack stack, int damage, @Nullable LivingEntity owner) {
+		delivered(GameHook.ITEM_BREAK);
+		// Fabric only knows the owner when it is a player, so neither loader tells of a mob.
+		return owner instanceof ServerPlayer && LootUtils.isLootGear(stack) && stack.isDamageableItem()
+				&& damage >= stack.getMaxDamage() ? TraitDispatch.itemBreak(stack, owner, damage) : damage;
+	}
+
+	/**
+	 * {@link GameHook#PICKUP}: a player picked up some or all of an item on the ground.
+	 *
+	 * <p><b>Stage</b>: once it is in the inventory. <b>Side</b>: server. <b>Scope</b>: every pickup.
+	 *
+	 * <p>Pinned by {@code deeds_reach_gear}.
+	 *
+	 * @param before what lay on the ground
+	 * @param left   what still does
+	 */
+	public static void pickedUp(Player player, ItemStack before, ItemStack left) {
+		delivered(GameHook.PICKUP);
+		int count = before.getCount() - left.getCount();
+		if (count > 0) {
+			TraitDispatch.deed(player, On.PICKUP, null, before.copyWithCount(count), count);
+		}
+	}
+
+	/**
+	 * {@link GameHook#PICKUP_EXPERIENCE}: a player picked up an experience orb worth {@code value}.
+	 *
+	 * <p><b>Stage</b>: in {@code ExperienceOrb.playerTouch}, before Mending and the player get it.
+	 * <b>Side</b>: server. <b>Scope</b>: every orb, each of a stack on its own.
+	 *
+	 * <p>Pinned by {@code deeds_reach_gear}.
+	 */
+	public static void pickedUpExperience(Player player, int value) {
+		delivered(GameHook.PICKUP_EXPERIENCE);
+		TraitDispatch.deed(player, On.PICKUP_EXPERIENCE, null, null, value);
+	}
+
+	/**
+	 * {@link GameHook#FISH}: a player reeled in their line.
+	 *
+	 * <p><b>Stage</b>: the start of the fishing advancement trigger. <b>Side</b>: server.
+	 * <b>Scope</b>: every catch. {@code caught} is empty for a hooked entity, which common leaves out.
+	 *
+	 * <p>Pinned by {@code deeds_reach_gear}.
+	 */
+	public static void fished(ServerPlayer player, Collection<ItemStack> caught) {
+		delivered(GameHook.FISH);
+		if (!caught.isEmpty()) {
+			TraitDispatch.deed(player, On.FISH, null, caught.iterator().next().copy(), caught.size());
+		}
+	}
+
+	/**
+	 * {@link GameHook#BREED}: two animals a player fed made {@code child}, or an egg if it is null.
+	 *
+	 * <p><b>Stage</b>: the start of the breeding advancement trigger. <b>Side</b>: server.
+	 * <b>Scope</b>: every pair.
+	 *
+	 * <p>Pinned by {@code deeds_reach_gear}.
+	 */
+	public static void bred(ServerPlayer player, LivingEntity parent, @Nullable LivingEntity child) {
+		delivered(GameHook.BREED);
+		TraitDispatch.deed(player, On.BREED, child != null ? child : parent, null, 0);
+	}
+
+	/**
+	 * {@link GameHook#TRADE}: a player bought {@code bought} from a villager or trader.
+	 *
+	 * <p><b>Stage</b>: the start of the trading advancement trigger. <b>Side</b>: server.
+	 * <b>Scope</b>: every trade.
+	 *
+	 * <p>Pinned by {@code deeds_reach_gear}.
+	 */
+	public static void traded(ServerPlayer player, LivingEntity villager, ItemStack bought) {
+		delivered(GameHook.TRADE);
+		TraitDispatch.deed(player, On.TRADE, villager, bought.copy(), bought.getCount());
+	}
+
+	/**
 	 * {@link GameHook#SERVER_TICK}: a server tick ended.
 	 *
 	 * <p><b>Stage</b>: after the levels ticked. <b>Side</b>: server, on its thread.
@@ -317,6 +432,7 @@ public final class GameHooks {
 			HolderWatch.tick(player);
 		}
 		HolderWatch.forgetGone();
+		Later.onServerTick();
 		AttributeBoost.onServerTick();
 		HighlightBlocks.onServerTick();
 		TraitToggleSync.onServerTick(server);
@@ -336,6 +452,7 @@ public final class GameHooks {
 		HighlightBlocks.onServerStopping();
 		AttributeBoost.onServerStopping();
 		HolderWatch.onServerStopping();
+		Later.onServerStopping();
 	}
 
 	/**

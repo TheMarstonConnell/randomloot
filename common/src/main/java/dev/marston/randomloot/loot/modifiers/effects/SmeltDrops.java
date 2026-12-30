@@ -1,28 +1,39 @@
 package dev.marston.randomloot.loot.modifiers.effects;
 
+import dev.marston.randomloot.loot.modifiers.TraitEvent;
+import dev.marston.randomloot.loot.modifiers.TraitAction;
+import org.jetbrains.annotations.Nullable;
 import dev.marston.randomloot.loot.modifiers.BlockBreakModifier;
-import dev.marston.randomloot.loot.modifiers.TraitEffect;
-import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SingleRecipeInput;
-import net.minecraft.world.level.block.state.BlockState;
 
-public class SmeltDrops extends TraitEffect implements BlockBreakModifier {
+public class SmeltDrops extends TraitAction {
+	@Nullable
+	private final ItemMatch items;
+
+	/** @param items the drops it works on, or null for all of them */
+	public SmeltDrops(Trigger trigger, @Nullable ItemMatch items) {
+		super(trigger);
+		this.items = items;
+	}
+
 	@Override
-	public void startBreak(ItemStack itemstack, BlockState broken, BlockPos pos, LivingEntity player) {
-		ServerLevel level = (ServerLevel) player.level();
+	protected boolean act(TraitEvent event, LivingEntity subject) {
+		ServerLevel level = event.serverLevel();
 
-		acted();
-		BlockBreakModifier.forDropsAfter(50, level, pos, i -> {
+		BlockBreakModifier.forDropsAfter(50, level, PullDrops.dropsAt(event, subject), i -> {
 			if (i.getAge() > 10) {
 				return;
 			}
 
 			ItemStack stack = i.getItem();
+			if (this.items != null && !this.items.matches(stack)) {
+				return;
+			}
 			ItemStack result = smelted(level, stack);
 			if (!result.isEmpty()) {
 				// The recipe result is for ONE input item, but a drop is often a
@@ -48,6 +59,7 @@ public class SmeltDrops extends TraitEffect implements BlockBreakModifier {
 				}
 			}
 		});
+		return true;
 	}
 
 	/** What one of {@code stack} smelts into, or empty. */

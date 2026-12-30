@@ -146,6 +146,7 @@ public final class TraitDeclaration {
 		this.foundIn = fields.has("found_in") ? Habitat.read(fields.child(fields.require("found_in"), "found_in")) : null;
 		this.weight = fields.whole("weight", DEFAULT_WEIGHT, 0);
 		fields.steps = this.maxLevel - this.minLevel;
+		fields.onArmor = this.fits.stream().anyMatch(ToolType::isArmor);
 		this.effects = readEffects(fields);
 		this.mentions = Set.copyOf(fields.mentioned);
 		fields.finish();

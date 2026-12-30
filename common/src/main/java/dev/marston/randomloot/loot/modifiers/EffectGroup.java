@@ -16,10 +16,10 @@ final class EffectGroup extends TraitAction {
 
 	private final List<EffectDeclaration> declarations;
 	private final List<TraitAction> actions = new ArrayList<>();
-	private final int @Nullable [] weights;
+	private final LevelValue @Nullable [] weights;
 
 	/** @param weights how likely each action is to be the one that happens, or null for all of them to */
-	EffectGroup(Trigger trigger, List<EffectDeclaration> declarations, int @Nullable [] weights) {
+	EffectGroup(Trigger trigger, List<EffectDeclaration> declarations, LevelValue @Nullable [] weights) {
 		super(trigger);
 		this.declarations = declarations;
 		this.weights = weights;
@@ -47,7 +47,11 @@ final class EffectGroup extends TraitAction {
 	@Override
 	protected boolean act(TraitEvent event, LivingEntity subject) {
 		if (this.weights != null) {
-			int index = pick(this.weights, event.level().getRandom());
+			int[] weights = new int[this.weights.length];
+			for (int i = 0; i < weights.length; i++) {
+				weights[i] = whole(this.weights[i]);
+			}
+			int index = pick(weights, event.level().getRandom());
 			if (index < 0) {
 				return false;
 			}

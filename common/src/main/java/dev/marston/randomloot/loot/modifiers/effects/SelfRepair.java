@@ -17,16 +17,17 @@ import java.util.List;
 public class SelfRepair extends TraitAction {
 	private final LevelValue points;
 	private final boolean whispers;
+	/** The share of repairs that whisper. */
+	private final LevelValue whisperChance;
 
 	/** @param whispers whether the holder is sometimes muttered at while the gear mends */
-	public SelfRepair(Trigger trigger, LevelValue points, boolean whispers) {
+	public SelfRepair(Trigger trigger, LevelValue points, boolean whispers, LevelValue whisperChance) {
 		super(trigger);
 		this.points = points;
 		this.whispers = whispers;
+		this.whisperChance = whisperChance;
 	}
 
-	/** The share of repairs that whisper. */
-	private static final float WHISPER_CHANCE = 0.2f;
 	/** Shared by every Living item, so wearing several doesn't multiply the whispers. */
 	private static final WhisperLimiter WHISPERS = new WhisperLimiter();
 
@@ -50,7 +51,7 @@ public class SelfRepair extends TraitAction {
 		gear.setDamageValue(gear.getDamageValue() - Math.round(at(this.points)));
 
 		RandomSource random = event.level().getRandom();
-		if (this.whispers && random.nextFloat() < WHISPER_CHANCE && event.holder() instanceof Player player
+		if (this.whispers && random.nextFloat() < at(this.whisperChance) && event.holder() instanceof Player player
 				&& WHISPERS.tryWhisper(player.getUUID(), Util.getMillis(), Config.LIVING_WHISPERS_PER_MINUTE.get())) {
 			player.sendSystemMessage(Component.literal(Util.getRandom(WHISPER_LINES, random))
 					.withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
