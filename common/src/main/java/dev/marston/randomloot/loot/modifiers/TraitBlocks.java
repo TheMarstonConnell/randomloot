@@ -323,7 +323,7 @@ public final class TraitBlocks {
 
 		line("## Only if: conditions");
 		line("");
-		line("Add any of these to an effect. All of them have to hold. `stat_boost` takes none, `unbreaking` only `when`, and `attribute` only `when` and `requirements`.");
+		line("Add any of these to an effect. All of them have to hold. `unbreaking` takes only `when`, `stat_boost` only `when` and only in a trait for tools, and `attribute` only `when` and `requirements`.");
 		line("");
 		line("| Field | What it does | Example |");
 		line("|---|---|---|");

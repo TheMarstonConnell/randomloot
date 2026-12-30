@@ -15,7 +15,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Consumer;
@@ -145,14 +144,14 @@ public final class TraitEffectTypes {
 		LevelValue charge = f.count("charge", 1, 1);
 		return setup.andThen(fx -> {
 			// Some effects keep something of their own under the usual names.
-			boolean taken = fx.stored.stream().anyMatch(field -> Set.of(ModifierConstants.POINTS, ModifierConstants.CHARGED).contains(field.key()));
+			boolean taken = fx.trait.declaration.storedLevels.key().equals(ModifierConstants.POINTS) || fx.stored.stream()
+					.anyMatch(field -> Set.of(ModifierConstants.POINTS, ModifierConstants.CHARGED).contains(field.key()));
 			LevelValue seconds = fx.keptWhole("charge", taken ? "charge" : ModifierConstants.POINTS, charge);
 			Stored<Long> last = fx.stored(taken ? "chargedAt" : ModifierConstants.CHARGED, 0L);
 			ToDoubleFunction<Level> full = level -> ChargeTracker.getCharge(level, last.get(), fx.whole(seconds));
 			Function<Level, Component> own = fx.lore;
-			fx.lore = level -> TraitText.join(Stream.of(Optional.ofNullable(own.apply(level)),
-					level == null || fx.unknown(seconds) ? Optional.<Component>empty() : Optional.of(Modifier.makeComp(
-							String.format("%.0f%% Charged", full.applyAsDouble(level) * 100), ChatFormatting.GREEN))).flatMap(Optional::stream));
+			fx.lore = level -> TraitText.join(Stream.of(own.apply(level), level == null || fx.unknown(seconds) ? null
+					: Modifier.makeComp(String.format("%.0f%% Charged", full.applyAsDouble(level) * 100), ChatFormatting.GREEN)));
 			fx.ready = event -> full.applyAsDouble(event.level()) >= 1;
 			fx.ran = event -> last.set(event.level().getGameTime());
 		});

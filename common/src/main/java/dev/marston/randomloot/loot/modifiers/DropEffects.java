@@ -14,7 +14,6 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiFunction;
-import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
@@ -89,17 +88,6 @@ final class DropEffects {
 		}).toList();
 	}
 
-	/** Runs {@code action} on the items around the broken block, or the subject, once they have had {@code delayMs} to appear. */
-	private static boolean onItems(TraitEvent event, LivingEntity subject, long delayMs, Predicate<ItemStack> items,
-			Consumer<ItemEntity> action) {
-		BlockPos pos = event.blockPos() != null && subject == event.holder() ? event.blockPos() : subject.blockPosition();
-		AABB box = new AABB(Vec3.atCenterOf(pos.east().south().below()), Vec3.atCenterOf(pos.west().north().above()));
-		ServerLevel level = event.serverLevel();
-		CompletableFuture.delayedExecutor(delayMs, TimeUnit.MILLISECONDS).execute(() -> level.getServer().execute(
-				() -> level.getEntities(EntityTypes.ITEM, box, entity -> items.test(entity.getItem())).forEach(action)));
-		return true;
-	}
-
 	static void register() {
 		choosing("multiply_drops", WITH_DROPS, null, (f, trigger) -> {
 			LevelValue times = f.notNegative("times", f.level("times"));
@@ -170,8 +158,16 @@ final class DropEffects {
 		});
 		action("pull_drops", On.BLOCK_BREAK, null, 0, (f, trigger) -> {
 			Predicate<ItemStack> items = items(f, "items", true);
-			return fx -> fx.act = (event, subject) -> onItems(event, subject, 100, items,
-					item -> item.setPos(event.holder().position()));
+			return fx -> fx.act = (event, subject) -> {
+				BlockPos pos = event.blockPos() != null && subject == event.holder() ? event.blockPos() : subject.blockPosition();
+				AABB box = new AABB(Vec3.atCenterOf(pos.east().south().below()), Vec3.atCenterOf(pos.west().north().above()));
+				ServerLevel level = event.serverLevel();
+				// The drops need a moment to appear.
+				CompletableFuture.delayedExecutor(100, TimeUnit.MILLISECONDS).execute(() -> level.getServer().execute(
+						() -> level.getEntities(EntityTypes.ITEM, box, entity -> items.test(entity.getItem()))
+								.forEach(item -> item.setPos(event.holder().position()))));
+				return true;
+			};
 		});
 	}
 }

@@ -50,19 +50,6 @@ final class HitEffects {
 				.map(Map.Entry::getKey).orElse(null);
 	}
 
-
-	/** What {@code change} makes of the damage. Nothing changes /kill, the void or another type of damage than asked for. */
-	private static TraitEffect.Change<Float> unless(@Nullable TagKey<DamageType> type, TraitEffect.Change<Float> change) {
-		return (event, damage) -> event.source() != null && (event.source().is(DamageTypeTags.BYPASSES_INVULNERABILITY)
-				|| type != null && !event.source().is(type)) ? damage : change.of(event, damage);
-	}
-
-	@Nullable
-	private static TagKey<DamageType> damageType(JsonFields f, Trigger trigger) {
-		only(f, "damage_type", trigger.on().equals(Set.of(On.HURT)), "hurt");
-		return f.decode("damage_type", TagKey.hashedCodec(Registries.DAMAGE_TYPE), null);
-	}
-
 	static void register() {
 		action("bonus_damage", (f, trigger) -> {
 			requireOther(f, trigger);
@@ -79,9 +66,14 @@ final class HitEffects {
 			LevelValue multiply = f.notNegative("multiply", f.optionalLevel("multiply", 1));
 			LevelValue add = f.optionalLevel("add", 0);
 			LevelValue max = f.notNegative("max", f.optionalLevel("max", Float.MAX_VALUE));
-			TagKey<DamageType> type = damageType(f, trigger);
+			only(f, "damage_type", trigger.on().equals(Set.of(On.HURT)), "hurt");
+			TagKey<DamageType> type = f.decode("damage_type", TagKey.hashedCodec(Registries.DAMAGE_TYPE), null);
 			Holder<SoundEvent> sound = f.decode("sound", SOUND, null);
-			return fx -> fx.damage = unless(type, (event, damage) -> {
+			return fx -> fx.damage = (event, damage) -> {
+				if (event.source() != null && (event.source().is(DamageTypeTags.BYPASSES_INVULNERABILITY)
+						|| type != null && !event.source().is(type))) {
+					return damage;
+				}
 				LivingEntity holder = event.holder();
 				if (sound != null) {
 					holder.level().playSound(null, holder.getX(), holder.getY(), holder.getZ(), sound, holder.getSoundSource(),
@@ -89,7 +81,7 @@ final class HitEffects {
 				}
 				return (float) Math.clamp((double) Math.min(damage, Float.MAX_VALUE) * (1.0f - fx.at(reduce)) * fx.at(multiply)
 						+ fx.at(add), 0.0, Math.max(0.0f, fx.at(max)));
-			});
+			};
 		});
 		bonus("combo", (f, trigger) -> {
 			needsPace(f, trigger);

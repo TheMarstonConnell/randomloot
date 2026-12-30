@@ -162,7 +162,9 @@ final class LiveValue implements LevelValue {
 	public float at(Moment moment) {
 		int step = moment.trait().step();
 		double from = Math.clamp(this.source.applyAsDouble(moment), -LIMIT, LIMIT);
-		from = Math.clamp(Math.pow(from, this.power.at(step)), -LIMIT, LIMIT);
+		double raised = Math.pow(from, this.power.at(step));
+		// A negative number has no square root.
+		from = Double.isNaN(raised) ? 0 : Math.clamp(raised, -LIMIT, LIMIT);
 		double value = Math.min(Math.max(from * this.times.at(step) + this.plus.at(step), this.min.at(step)), this.max.at(step));
 		return Double.isNaN(value) ? 0 : (float) Math.clamp(value, -LIMIT, LIMIT);
 	}

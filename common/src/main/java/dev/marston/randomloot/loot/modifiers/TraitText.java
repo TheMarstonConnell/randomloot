@@ -88,11 +88,11 @@ final class TraitText {
 	/** What all of the effects have to say on a tooltip, or null. */
 	@Nullable
 	static Component details(List<TraitEffect> effects, @Nullable Level level) {
-		return join(effects.stream().map(effect -> effect.writeDetailsToLore(level)).filter(Objects::nonNull));
+		return join(effects.stream().map(effect -> effect.writeDetailsToLore(level)));
 	}
 
 	@Nullable
 	static Component join(Stream<Component> details) {
-		return details.reduce((lines, line) -> Component.empty().append(lines).append(", ").append(line)).orElse(null);
+		return details.filter(Objects::nonNull).reduce((lines, line) -> Component.empty().append(lines).append(", ").append(line)).orElse(null);
 	}
 }

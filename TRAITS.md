@@ -276,11 +276,11 @@ This one strikes everyone near the wearer with lightning when they are hurt at n
 | `radius` ↑ | How far a nearby target reaches, in blocks. An effect with a `radius` of its own uses the same number for both, unless you call this one `target_radius`. |
 | `nearby_type` | Entity ids or `#tags`: only nearby entities of these kinds. |
 | `cost` ↑ | Durability the gear pays each time the effect does something. Default 0. |
-| `charge` ↑ | Whole seconds the gear needs to charge up before the effect can happen again. Unlike a `cooldown`, it is saved on this one piece of gear, which shows how full it is. One effect of a trait can have it, and a group counts as one. |
+| `charge` ↑ | Whole seconds the gear needs to charge up before the effect can happen again. Unlike a `cooldown`, it is saved on this one piece of gear, which shows how full it is, unless the number follows the game. One effect of a trait can have it, and a group counts as one. |
 
 ### Conditions
 
-Every effect takes these, except `stat_boost`. `unbreaking` takes only `when`, and `attribute` only `when` and `requirements`. All of them have to hold.
+Every effect takes these, with a few exceptions: `unbreaking` takes only `when`, `stat_boost` only a `when` that the player's own game can check, such as `crouching` or `owner`, and only in a trait for tools, and `attribute` only `when` and `requirements`. All of them have to hold.
 
 | Field | What it is |
 |---|---|

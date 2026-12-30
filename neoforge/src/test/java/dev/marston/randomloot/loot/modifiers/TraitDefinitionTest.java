@@ -137,6 +137,24 @@ class TraitDefinitionTest {
 				trait -> trait.displayName() + "|" + trait.displayDescription() + "|" + trait.color() + "|" + trait.toNBT()));
 	}
 
+	/** These two keep their level where a charge is usually kept. */
+	@Test
+	void aChargeLeavesTheLevelsOfOldTraitsAlone() throws IOException {
+		for (String tag : List.of("flaming", "necrotic")) {
+			file("hot", "randomloot/randomloot/trait/" + tag + ".json", """
+					{ "name": "Hot", "description": "x", "fits": ["#any"], "levels": { "max": 3 },
+					  "effects": [{ "type": "ignite", "on": "hit", "seconds": 1, "charge": 5 }] }""");
+		}
+		load("hot");
+		for (String tag : List.of("flaming", "necrotic")) {
+			CompoundTag stored = new CompoundTag();
+			stored.putInt("points", 2);
+			CompoundTag saved = ModifierRegistry.loadModifier(tag, stored).toNBT();
+			assertEquals(2, saved.getIntOr("points", 0), tag);
+			assertEquals(5, saved.getIntOr("charge", 0), tag);
+		}
+	}
+
 	@Test
 	void aPackAddsATrait() throws IOException {
 		file("ice", "ice/randomloot/trait/frostbite.json", FROSTBITE);

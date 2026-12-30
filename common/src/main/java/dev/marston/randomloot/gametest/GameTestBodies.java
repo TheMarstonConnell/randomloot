@@ -3854,8 +3854,9 @@ public final class GameTestBodies {
 				BlockPos pos = new BlockPos(x, 1, 1);
 				helper.setBlock(pos, Blocks.AIR);
 				TraitDispatch.blockBroken(pick, Blocks.STONE.defaultBlockState(), helper.absolutePos(pos), player);
-				Later.onServerTick();
 			}
+			// Both were broken in one tick, with one charge.
+			Later.onServerTick();
 			helper.assertBlockPresent(Blocks.GLASS, new BlockPos(0, 1, 1));
 			helper.assertBlockPresent(Blocks.AIR, new BlockPos(1, 1, 1));
 

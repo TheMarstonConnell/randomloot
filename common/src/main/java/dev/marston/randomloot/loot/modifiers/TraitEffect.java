@@ -1,5 +1,6 @@
 package dev.marston.randomloot.loot.modifiers;
 
+import dev.marston.randomloot.loot.GearTags;
 import dev.marston.randomloot.loot.LootItem;
 import dev.marston.randomloot.loot.LootUtils;
 import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
@@ -237,11 +238,17 @@ public final class TraitEffect {
 			return change.getAsBoolean();
 		}
 		Later.run(() -> {
-			if (change.getAsBoolean()) {
-				TraitEffect outer = this;
-				while (outer.group != null) {
-					outer = outer.group;
-				}
+			TraitEffect outer = this;
+			while (outer.group != null) {
+				outer = outer.group;
+			}
+			// Another block broken in the same tick may have used the charge since.
+			outer.trait.load(GearTags.read(event.gear(), Modifier.MODTAG).getCompoundOrEmpty(outer.trait.tagName()));
+			boolean ready = true;
+			for (TraitEffect effect = this; effect != null; effect = effect.group) {
+				ready &= effect.paid == event || effect.ready.test(event);
+			}
+			if (ready && change.getAsBoolean()) {
 				// The event has been saved without this.
 				TraitDispatch.saving(event, outer, () -> {
 					for (TraitEffect effect = this; effect != null; effect = effect.group) {

@@ -62,7 +62,9 @@ public final class TraitFuzz {
 	private static final List<String> SOUNDS = List.of("minecraft:block.anvil.land", "minecraft:entity.cow.ambient");
 	private static final List<String> STATES = List.of("always", "crouching", "standing", "sprinting", "airborne",
 			"full_health", "on_fire", "in_water", "underwater", "in_rain", "day", "night", "clear", "raining",
-			"thundering", "owner", "first_of_set");
+			"thundering");
+	/** These are about the holder's gear, so a target has none. */
+	private static final List<String> GEAR_STATES = List.of("owner", "first_of_set");
 	private static final List<String> TRAITS = List.of("veiny", "randomloot:critical", "fuzz:t1", "fuzz:nobody");
 	private static final List<String> ITEMS = List.of("minecraft:coal", "minecraft:leather", "#minecraft:logs");
 	private static final List<String> SOURCES = List.of("health", "max_health", "missing_health", "health_share", "hunger",
@@ -159,7 +161,12 @@ public final class TraitFuzz {
 		action("extend_effects", e -> e.level("multiplier", 0, 4).maybe(() -> e.level("max", 0, 60))
 				.maybe(() -> e.pick("kind", "beneficial", "harmful", "neutral")));
 
-		TYPES.put("stat_boost", new Type(Set.of(), Kind.CONSTANT, Set.of(), e -> e.level("share", 0, 1)));
+		TYPES.put("stat_boost", new Type(Set.of(), Kind.CONSTANT, Set.of(), e -> {
+			e.level("share", 0, 1);
+			if (e.forTools) {
+				e.maybe(() -> e.pick("when", "crouching", "standing", "owner"));
+			}
+		}));
 		TYPES.put("unbreaking", new Type(EnumSet.of(On.HOLD), Kind.CONSTANT, Set.of(), e -> {
 			e.level("chance", 0, 1);
 			e.rarely(() -> e.json.add("when", e.when(1)));
@@ -205,7 +212,8 @@ public final class TraitFuzz {
 		JsonObject trait = new JsonObject();
 		trait.addProperty("name", "Fuzz");
 		JsonArray fits = new JsonArray();
-		fits.add("#any");
+		boolean forTools = random.nextInt(4) == 0;
+		fits.add(forTools ? "#hand_held" : "#any");
 		trait.add("fits", fits);
 
 		int levels = random.nextInt(4);
@@ -230,6 +238,7 @@ public final class TraitFuzz {
 			}
 			kept.addAll(type.keeps());
 			Effect effect = new Effect(random, kept, counted);
+			effect.forTools = forTools;
 			effect.json.addProperty("type", name);
 			effect.fill(type, inert);
 			for (String number : effect.numbers) {
@@ -252,6 +261,7 @@ public final class TraitFuzz {
 		/** What the trait stores already, and the counters it has, shared by its effects. */
 		private final Set<String> kept;
 		private final Set<String> counted;
+		private boolean forTools;
 		private boolean inGroup;
 		private boolean inert;
 		private boolean lasting;
@@ -359,12 +369,17 @@ public final class TraitFuzz {
 			}
 		}
 
+		private String holderState() {
+			List<String> states = this.random.nextInt(6) == 0 ? GEAR_STATES : STATES;
+			return states.get(this.random.nextInt(states.size()));
+		}
+
 		/** Something {@code when} takes, up to {@code depth} levels deep. */
 		private JsonElement when(int depth) {
 			JsonObject made = new JsonObject();
 			switch (this.random.nextInt(depth == 0 ? 7 : 10)) {
 			case 0, 1 -> {
-				return new JsonPrimitive(STATES.get(this.random.nextInt(STATES.size())));
+				return new JsonPrimitive(holderState());
 			}
 			case 2 -> made.addProperty("chance", between(0, 1));
 			case 3 -> {
@@ -372,11 +387,10 @@ public final class TraitFuzz {
 				made.addProperty(List.of("at_least", "at_most", "above", "below").get(this.random.nextInt(4)), between(0, 20));
 			}
 			case 4 -> {
-				// All but the last two, which are about the holder's gear, can be about the target.
 				if (WITH_TARGET.containsAll(this.on) && this.random.nextBoolean()) {
-					made.addProperty("target", STATES.get(this.random.nextInt(STATES.size() - 2)));
+					made.addProperty("target", STATES.get(this.random.nextInt(STATES.size())));
 				} else if (this.random.nextInt(4) == 0) {
-					made.addProperty("holder", STATES.get(this.random.nextInt(STATES.size())));
+					made.addProperty("holder", holderState());
 				} else {
 					made.addProperty("has_trait", TRAITS.get(this.random.nextInt(TRAITS.size())));
 				}
@@ -458,6 +472,11 @@ public final class TraitFuzz {
 			default -> maybe(() -> level("reach", 0, 4));
 			}
 			maybe(() -> pick("center", "block", "feet", "below")).maybe(() -> blocks("blocks")).maybe(() -> blocks("except")).maybe(() -> level("max", 1, 12));
+			rarely(() -> {
+				if (this.kept.add("power")) {
+					this.json.addProperty("keep_size", true);
+				}
+			});
 		}
 
 		private void group(boolean one) {
@@ -515,6 +534,7 @@ public final class TraitFuzz {
 			if (!this.on.isEmpty() && this.random.nextInt(4) == 0) {
 				JsonObject live = new JsonObject();
 				source(live);
+				maybe(() -> live.addProperty("power", between(0, 2)));
 				live.addProperty("times", between(-1, 2));
 				live.addProperty("min", min);
 				live.addProperty("max", max);

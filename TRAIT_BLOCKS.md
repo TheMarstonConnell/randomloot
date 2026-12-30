@@ -156,7 +156,7 @@ Some effects are choosy. `bonus_damage` and `execute` never happen to you, so on
 
 ## Only if: conditions
 
-Add any of these to an effect. All of them have to hold. `stat_boost` takes none, `unbreaking` only `when`, and `attribute` only `when` and `requirements`.
+Add any of these to an effect. All of them have to hold. `unbreaking` takes only `when`, `stat_boost` only `when` and only in a trait for tools, and `attribute` only `when` and `requirements`.
 
 | Field | What it does | Example |
 |---|---|---|
