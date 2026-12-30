@@ -420,7 +420,7 @@ These work with any `on`, except where it says so. One with a usual event needs 
 `launch`, `teleport` and `summon` take a `direction`:
 
 - `look` is where the one it happens to looks.
-- `away` is from the holder to the target, so it needs a `target` other than the holder. `launch` only takes the sideways part, and `lift` adds the rest.
+- `away` is from the holder to the target, so the holder cannot be the one it happens to. `launch` only takes the sideways part, and `lift` adds the rest.
 - `up` and `down` are what they say.
 
 A negative `strength` pulls instead. A `summon` with a direction starts just in front of the holder, who counts as the one who threw it. This throws a snowball at whoever hits you:
@@ -436,7 +436,9 @@ A negative `strength` pulls instead. A `summon` with a direction starts just in 
 }
 ```
 
-`teleport` with `into_blocks` does not look for ground. It stops all movement, and going `down` it only sinks in partly unless there is room under the floor.
+A `minecraft:fireball` always needs a direction.
+
+`teleport` `down` can take `into_blocks`. It then does not look for ground: it stops all movement and sinks in partly, or all the way through a floor with room under it.
 
 #### Changing blocks
 

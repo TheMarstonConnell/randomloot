@@ -463,7 +463,7 @@ Only a few are tied to something: `change_damage` to `hit` and `hurt`, the three
 { "type": "launch", "on": "hit", "strength": 1.5, "lift": 0.5 }
 ```
 
-**`teleport`**: Teleports the way you look, or in another `direction`. `into_blocks` also goes into the ground. See it in [Pummeling](common/src/main/resources/data/randomloot/randomloot/trait/pummeling.json), [Void-Touched](common/src/main/resources/data/randomloot/randomloot/trait/void_touched.json).
+**`teleport`**: Teleports the way you look, or in another `direction`. With `down`, `into_blocks` sinks into the ground. See it in [Pummeling](common/src/main/resources/data/randomloot/randomloot/trait/pummeling.json), [Void-Touched](common/src/main/resources/data/randomloot/randomloot/trait/void_touched.json).
 
 ```json
 { "type": "teleport", "on": "use", "distance": 8, "cost": 10 }

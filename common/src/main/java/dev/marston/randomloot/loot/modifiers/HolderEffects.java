@@ -79,10 +79,19 @@ final class HolderEffects {
 	private enum Direction {
 		/** Where whom it happens to looks. */
 		LOOK,
-		/** From the holder to whom it happens to. Nowhere, for the holder. */
+		/** From the holder to whom it happens to. */
 		AWAY,
 		UP,
 		DOWN;
+
+		@Nullable
+		static Direction read(JsonFields f, Trigger trigger, @Nullable Direction fallback) {
+			Direction direction = f.choice("direction", Direction.class, fallback);
+			if (direction == AWAY && trigger.target() == Target.HOLDER) {
+				throw new JsonParseException(f.at("direction") + " cannot be away for the holder; use another one, or another target");
+			}
+			return direction;
+		}
 
 		Vec3 from(LivingEntity holder, LivingEntity subject) {
 			return switch (this) {
@@ -183,13 +192,16 @@ final class HolderEffects {
 			};
 		});
 		action("launch", (f, trigger) -> {
-			Direction direction = f.choice("direction", Direction.class, Direction.AWAY);
+			Direction direction = Direction.read(f, trigger, Direction.AWAY);
 			LevelValue strength = f.level("strength");
 			LevelValue lift = f.level("lift", direction == Direction.AWAY ? 0.3f : 0);
 			return fx -> fx.act = (event, subject) -> {
 				Vec3 way = direction.from(event.holder(), subject).scale(fx.at(strength));
-				subject.setDeltaMovement(subject.getDeltaMovement().add(way.x,
-						fx.at(lift) + (direction == Direction.AWAY ? 0 : way.y), way.z));
+				Vec3 push = new Vec3(way.x, fx.at(lift) + (direction == Direction.AWAY ? 0 : way.y), way.z);
+				if (push.lengthSqr() == 0) {
+					return false;
+				}
+				subject.setDeltaMovement(subject.getDeltaMovement().add(push));
 				// Players move themselves, so they have to be told.
 				subject.syncVelocity = true;
 				return true;
@@ -206,18 +218,17 @@ final class HolderEffects {
 			};
 		});
 		action("teleport", On.USE, Target.HOLDER, 10, (f, trigger) -> {
-			Direction direction = f.choice("direction", Direction.class, Direction.LOOK);
+			Direction direction = Direction.read(f, trigger, Direction.LOOK);
 			LevelValue distance = f.reach("distance");
 			boolean intoBlocks = f.flag("into_blocks", false);
+			only(f, "into_blocks", direction == Direction.DOWN, "down");
 			return fx -> fx.act = (event, subject) -> {
-				Vec3 way = direction.from(event.holder(), subject);
-				Vec3 to = subject.position().add(way.scale(fx.at(distance)));
+				float far = fx.at(distance);
+				Vec3 to = subject.position().add(direction.from(event.holder(), subject).scale(far));
 				if (intoBlocks) {
 					// All the way through a floor with nothing under it, else only partly into the ground.
-					if (way.y < 0 && event.level().getBlockState(BlockPos.containing(to.add(0, -0.5, 0))).isSolid()) {
-						to = subject.position().add(way.scale(Math.min(fx.at(distance), 0.9)));
-					}
-					subject.teleportTo(to.x, to.y, to.z);
+					boolean floor = !event.level().getBlockState(BlockPos.containing(to.add(0, -0.5, 0))).isSolid();
+					subject.teleportTo(to.x, floor ? to.y : subject.getY() - Math.min(far, 0.9), to.z);
 					subject.setDeltaMovement(0, 0, 0);
 					subject.syncVelocity = true;
 					return true;
@@ -237,7 +248,10 @@ final class HolderEffects {
 		action("summon", (f, trigger) -> {
 			EntityType<?> entity = f.decode("entity", EntityType.CODEC);
 			// With a direction it is thrown, by the holder.
-			Direction direction = f.choice("direction", Direction.class, null);
+			Direction direction = Direction.read(f, trigger, null);
+			if (entity == EntityTypes.FIREBALL && direction == null) {
+				throw new JsonParseException(f.at("direction") + " is missing, and a fireball needs one");
+			}
 			only(f, "strength", direction != null, "a summon with a direction");
 			LevelValue strength = f.level("strength", 1);
 			only(f, "power", entity == EntityTypes.FIREBALL, "minecraft:fireball");

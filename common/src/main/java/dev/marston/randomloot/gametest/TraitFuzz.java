@@ -94,7 +94,7 @@ public final class TraitFuzz {
 		action("ignite", e -> e.level("seconds", 0, 3));
 		TYPES.put("bonus_damage", new Type(ANY, Kind.ACTION_ON_OTHERS, Set.of(), Effect::shareOrAmount));
 		action("heal", Effect::shareOrAmount);
-		action("launch", e -> e.maybe(() -> e.pick("direction", DIRECTIONS)).level("strength", -1, 2).maybe(() -> e.level("lift", 0, 1)));
+		action("launch", e -> e.direction().level("strength", -1, 2).maybe(() -> e.level("lift", 0, 1)));
 		action("drain_food", e -> e.maybe(() -> e.level("points", 0, 4)));
 		TYPES.put("damage_item", new Type(ANY, Kind.ACTION_ON_HOLDER, Set.of(),
 				e -> e.maybe(() -> e.level("points", 0, 5))));
@@ -105,9 +105,9 @@ public final class TraitFuzz {
 			e.pick("entity", "minecraft:cow", "minecraft:zombie", "minecraft:lightning_bolt",
 				"minecraft:experience_orb", "minecraft:snowball", "minecraft:fireball");
 			if (e.json.get("entity").getAsString().equals("minecraft:fireball")) {
-				e.level("power", 0, 1);
+				e.level("power", 0, 1).direction();
 			}
-			e.maybe(() -> e.pick("direction", DIRECTIONS).level("strength", -1, 2)).rarely(() -> {
+			e.maybe(() -> e.direction().level("strength", -1, 2)).rarely(() -> {
 				if (e.kept.add("DAMAGE")) {
 					e.json.addProperty("keep_cost", true);
 				}
@@ -121,7 +121,12 @@ public final class TraitFuzz {
 		action("explode", Set.of("power"), e -> e.level("power", 0, 1.5f));
 		action("find_loot", Set.of("totalFinds"), e -> e.pick("loot_table", "minecraft:blocks/stone",
 				"minecraft:entities/cow", "fuzz:missing").maybe(() -> e.blocks("blocks")));
-		action("teleport", e -> e.level("distance", 0, 4).maybe(() -> e.pick("direction", DIRECTIONS)).flag("into_blocks"));
+		action("teleport", e -> e.level("distance", 0, 4).maybe(() -> {
+			e.direction();
+			if (e.json.get("direction").getAsString().equals("down")) {
+				e.flag("into_blocks");
+			}
+		}));
 		action("bone_meal", e -> e.maybe(e::shape).paced());
 		action("highlight_blocks", e -> e.maybe(() -> e.level("seconds", 0, 3)).maybe(e::shape).blocks("blocks"));
 		action("pull_items", e -> e.level("radius", 0, 4).maybe(() -> e.level("speed", 0, 1)));
@@ -470,6 +475,11 @@ public final class TraitFuzz {
 			if (this.on.contains(On.HOLD)) {
 				number("interval", 0.5f, 1);
 			}
+		}
+
+		private Effect direction() {
+			List<String> directions = this.json.get("target").getAsString().equals("holder") ? List.of("look", "up", "down") : DIRECTIONS;
+			return pick("direction", directions);
 		}
 
 		private void shape() {

@@ -97,7 +97,7 @@ public final class TraitBlocks {
 
 		section("Moving and shooting");
 		effect("launch", "Throws somebody `away` from you, or in another `direction`: `look`, `up` or `down`.", "'on': 'hit', 'strength': 1.5, 'lift': 0.5");
-		effect("teleport", "Teleports the way you look, or in another `direction`. `into_blocks` also goes into the ground.", "'on': 'use', 'distance': 8, 'cost': 10");
+		effect("teleport", "Teleports the way you look, or in another `direction`. With `down`, `into_blocks` sinks into the ground.", "'on': 'use', 'distance': 8, 'cost': 10");
 
 		section("Stats and durability");
 		effect("attribute", "Changes any attribute while the gear is in use, such as reach, speed, step height or maximum health. With `fluctuates`, the bonus changes every so many seconds.",
