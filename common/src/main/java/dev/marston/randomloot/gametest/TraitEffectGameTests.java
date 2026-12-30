@@ -547,7 +547,10 @@ public final class TraitEffectGameTests {
 				  "effects": [{ "type": "pull_items", "on": "use", "instant": true, "radius": 1, "cost": 7 }, { "type": "give", "what": "health", "on": "use", "amount": 1, "cost": 50 }] }""",
 				"pd/randomloot/trait/near.json", """
 				{ "name": "Near", "description": "x", "fits": ["#any"],
-				  "effects": [{ "type": "pull_items", "on": "use", "radius": 3, "items": "minecraft:coal", "cost": 7 }] }"""), () -> {
+				  "effects": [{ "type": "pull_items", "on": "use", "radius": 3, "items": "minecraft:coal", "cost": 7 }] }""",
+				"pd/randomloot/trait/still.json", """
+				{ "name": "Still", "description": "x", "fits": ["#any"],
+				  "effects": [{ "type": "pull_items", "on": "use", "radius": 3, "speed": 0, "cost": 7 }] }"""), () -> {
 			ItemStack unlucky = newTool(ToolType.PICKAXE, "pd:pull");
 			TraitDispatch.blockBroken(unlucky, Blocks.STONE.defaultBlockState(), helper.absolutePos(new BlockPos(1, 5, 1)), player);
 			ItemStack lucky = newTool(ToolType.PICKAXE, "pd:pull");
@@ -577,6 +580,10 @@ public final class TraitEffectGameTests {
 			coal.setPos(player.position().add(2, 0, 0));
 			rightClick(helper, player, null);
 			helper.assertTrue(near.getDamageValue() == 7 && coal.getDeltaMovement().x < 0, "further away it is, cost " + near.getDamageValue());
+			ItemStack still = newTool(ToolType.PICKAXE, "pd:still");
+			player.setItemInHand(InteractionHand.MAIN_HAND, still);
+			rightClick(helper, player, null);
+			helper.assertTrue(still.getDamageValue() == 0, "without any speed nothing is pulled");
 			player.setItemInHand(InteractionHand.MAIN_HAND, clicked);
 			coal.discard();
 			rightClick(helper, player, null);

@@ -123,15 +123,16 @@ final class DropEffects {
 				ServerLevel level = event.serverLevel();
 				BooleanSupplier pull = () -> {
 					List<ItemEntity> found = level.getEntities(EntityTypes.ITEM, around, entity -> items.test(entity.getItem()));
+					float pace = fx.at(speed);
 					boolean moved = false;
 					for (ItemEntity item : found) {
 						Vec3 way = holder.position().add(0, holder.getBbHeight() / 2.0, 0).subtract(item.position());
 						if (instant) {
 							moved |= !item.position().equals(holder.position());
 							item.setPos(holder.position());
-						} else if (way.length() >= 1.0) { // closer than that, the holder picks it up
+						} else if (pace != 0 && way.length() >= 1.0) { // closer than that, the holder picks it up
 							moved = true;
-							item.setDeltaMovement(item.getDeltaMovement().scale(0.8).add(way.normalize().scale(fx.at(speed))));
+							item.setDeltaMovement(item.getDeltaMovement().scale(0.8).add(way.normalize().scale(pace)));
 						}
 					}
 					return moved;
