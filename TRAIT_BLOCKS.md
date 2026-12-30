@@ -194,6 +194,14 @@ Most numbers can be written in any of these ways:
 | `{ "from": "nearby_monsters", "radius": 10 }` | Counts what is near you. |
 | `{ "from": "trait_level", "trait": "veiny" }` | Reads another trait on the same gear. Without `trait`, it is this one. |
 
+The `operation` says what each level does with `per_level`. They are the ones Minecraft's attributes use. The numbers here are for a `base` of 4 and a `per_level` of 0.5:
+
+| `operation` | What each level does |
+|---|---|
+| `add_value` | Adds the number: 4, 4.5, 5, 5.5. This is what you get without an `operation`. |
+| `add_multiplied_base` | Adds that share of the `base`, so always the same step: 4, 6, 8, 10. |
+| `add_multiplied_total` | Multiplies what the last level had by 1 plus the number, so the steps keep growing: 4, 6, 9, 13.5. |
+
 These are the numbers `from` can follow. The `target_` ones and `damage` need another entity, as with `hit`.
 
 | `from` | What it is |

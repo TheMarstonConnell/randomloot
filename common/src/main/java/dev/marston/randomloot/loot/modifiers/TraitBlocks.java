@@ -18,6 +18,7 @@ import java.util.TreeSet;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation;
 
 /**
  * The building blocks of traits as a page for players, TRAIT_BLOCKS.md: a plain sentence for
@@ -384,6 +385,13 @@ public final class TraitBlocks {
 		number("{ \"from\": \"nearby_monsters\", \"radius\": 10 }", "Counts what is near you.");
 		number("{ \"from\": \"trait_level\", \"trait\": \"veiny\" }", "Reads another trait on the same gear. Without `trait`, it is this one.");
 		line("");
+		line("The `operation` says what each level does with `per_level`. They are the ones Minecraft's attributes use. The numbers here are for a `base` of 4 and a `per_level` of 0.5:");
+		line("");
+		table("`operation`", "What each level does", Operation.values(), Map.of(
+				"add_value", "Adds the number: 4, 4.5, 5, 5.5. This is what you get without an `operation`.",
+				"add_multiplied_base", "Adds that share of the `base`, so always the same step: 4, 6, 8, 10.",
+				"add_multiplied_total", "Multiplies what the last level had by 1 plus the number, so the steps keep growing: 4, 6, 9, 13.5."),
+				value -> loadsWith("hit", "\"amount\": { \"base\": 4, \"per_level\": 0.5, \"operation\": \"" + value + "\" }"));
 		line("These are the numbers `from` can follow. The `target_` ones and `damage` need another entity, as with `hit`.");
 		line("");
 		table("`from`", "What it is", LiveValue.Source.values(), Map.ofEntries(
