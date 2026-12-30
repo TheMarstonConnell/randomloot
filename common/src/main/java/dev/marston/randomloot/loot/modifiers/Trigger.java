@@ -9,7 +9,7 @@ import net.minecraft.util.ExtraCodecs.TagOrElementLocation;
 /**
  * When an effect happens, and to whom.
  *
- * @param target     null for the other side of the event if there is one, else the holder
+ * @param target     who it happens to
  * @param radius     how far the nearby targets reach
  * @param nearbyType what they are narrowed to; empty for all of them
  * @param cost       the durability one event costs, if the effect does something
