@@ -130,7 +130,7 @@ def crimson(s):
     s.stamp("legs", 4, 22, ".bb.", "abba", ".aa.")
     s.stamp("helmet", 5, 8, "b0000b", "b0bb0b", ".0aa0.")
     s.stamp("helmet", 7, 4, "cb", "bb", "bb")
-    s.stamp("chestplate", 4, 6, "b......b", "ab....ba", ".ab..ba.", "..abba..", "...ab...")
+    s.stamp("chestplate", 4, 6, *chevron)
     s.stamp("leggings", 4, 8, "bb....bb", "ab....ba")
     s.stamp("boots", 2, 10, "bb........bb", "ab........ba")
 
@@ -187,8 +187,8 @@ def azure(s):
     for x in (0, 8, 16, 24):
         s.stamp("top", x, 8, *plain)
     s.stamp("top", 8, 9, "..bccb..", ".bhhggb.", ".chggga.", ".bgggea.", ".bggeea.", "..aaaa..")
-    s.stamp("top", 2, 10, ".bb.", "bhgb", "bgea", ".aa.")
-    s.stamp("top", 18, 10, ".bb.", "bhgb", "bgea", ".aa.")
+    for x in (2, 18):
+        s.stamp("top", x, 10, ".bb.", "bhgb", "bgea", ".aa.")
     s.around("top", 16, 21, 24, "bbbb")
     for x in (20, 32):
         s.stamp("top", x, 21, "bcbbbbcb", ".abbbba.")
@@ -288,7 +288,8 @@ def obsidian(s):
     s.stamp("top", 8, 0, "......q.", ".....qr.", "....pq..", "...qp...", "..pr....", "..q.....", ".pq.....", "..q.....")
     s.stamp("top", 0, 9, "..q.....", ".qrp....", "...q....", "...r....", "...p....")
     s.stamp("top", 16, 9, "....pq..", ".....rq.", ".....q..", ".....p..")
-    s.stamp("top", 24, 8, "......q.", ".....pr.", ".p..rq..", ".qrqp...", "..q.....", "..p.....")
+    # The back of the head runs the other way: its x 25 meets the top's x 14.
+    s.stamp("top", 24, 8, ".q......", ".rp.....", "..qr..p.", "...pqrq.", ".....q..", ".....p..")
     s.stamp("top", 20, 21, ".q......", ".rq.....", "..pq....", "...rq...", "...qrq..", "...p.pr.", "...q..q.", "......p.", "...p....")
     s.stamp("top", 28, 24, "..q.", ".qr.", "pq..", ".p..")
     s.stamp("top", 32, 21, "......q.", ".....qr.", ".q..pq..", ".rqqr...", "..p.q...", "....r...", "....p...", "........", "....q...")
