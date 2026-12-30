@@ -127,6 +127,8 @@
   "modifier.randomloot.spawner.description": "While held or worn, spawners around you will glow.",
   "modifier.randomloot.spawner.name": "Tomb Raider",
   "modifier.randomloot.stench.name": "Stench",
+  "modifier.randomloot.stonewall.description": "While crouching, almost nothing can hurt you, not even fire, but you can't move or jump.",
+  "modifier.randomloot.stonewall.name": "Stonewall",
   "modifier.randomloot.thorny.name": "Thorny",
   "modifier.randomloot.torch_place.description": "Right clicking on a block while crouching with the tool in hand will place a torch and use 10 durability points.",
   "modifier.randomloot.torch_place.name": "Spelunking",

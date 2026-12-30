@@ -53,6 +53,7 @@ scorched ..YY..... ...Y.Y.. Hot biomes (temperature >= 1.0) or the Nether
 soulbound YYYY....Y --------
 spawner YYYYYYYYY --------
 stench YYYYYYYYY --------
+stonewall ....YYYY. --------
 thorny ....YYYY. --------
 torch_place YYYY....Y --------
 unbreaking YYYYYYYYY --------

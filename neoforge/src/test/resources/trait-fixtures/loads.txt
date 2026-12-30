@@ -1022,6 +1022,12 @@ stench [trait_level=40] {name:"Stench",trait_level:40} -> {name:"Stench",trait_l
     name=Stench XL | canLevel=false | description=Hostile mobs within 84 blocks are afflicted with Slowness and Weakness. | details=none
 stench [legacy level=40] {level:40,name:"Stench"} -> {name:"Stench",trait_level:40}
     name=Stench XL | canLevel=false | description=Hostile mobs within 84 blocks are afflicted with Slowness and Weakness. | details=none
+stonewall [empty] {} -> {name:"Stonewall"}
+    name=Stonewall | canLevel=false | description=While crouching, almost nothing can hurt you, not even fire, but you can't move or jump. | details=none
+stonewall [renamed] {name:"Renamed"} -> {name:"Renamed"}
+    name=Renamed | canLevel=false | description=While crouching, almost nothing can hurt you, not even fire, but you can't move or jump. | details=none
+stonewall [stray key] {name:"Stonewall",stray:1b} -> {name:"Stonewall"}
+    name=Stonewall | canLevel=false | description=While crouching, almost nothing can hurt you, not even fire, but you can't move or jump. | details=none
 thorny [empty] {} -> {name:"Thorny",trait_level:0}
     name=Thorny | canLevel=true | description=Reflects 15% of damage taken back at the attacker. | details=none
 thorny [renamed] {name:"Renamed",trait_level:0} -> {name:"Renamed",trait_level:0}

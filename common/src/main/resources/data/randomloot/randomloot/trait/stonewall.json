@@ -1,0 +1,47 @@
+{
+  "name": "Stonewall",
+  "color": "dark_gray",
+  "description": "While crouching, almost nothing can hurt you, not even fire, but you can't move or jump.",
+  "fits": [
+    "#armor"
+  ],
+  "wiki_groups": [
+    "wearers"
+  ],
+  "effects": [
+    {
+      "type": "run_all",
+      "on": "hold",
+      "when": "crouching",
+      "effects": [
+        {
+          "type": "apply_effect",
+          "target": "holder",
+          "effect": "minecraft:resistance",
+          "seconds": 0.5,
+          "amplifier": 3
+        },
+        {
+          "type": "apply_effect",
+          "target": "holder",
+          "effect": "minecraft:fire_resistance",
+          "seconds": 0.5
+        },
+        {
+          "type": "apply_effect",
+          "target": "holder",
+          "effect": "minecraft:slowness",
+          "seconds": 0.5,
+          "amplifier": 6
+        }
+      ]
+    },
+    {
+      "type": "attribute",
+      "attribute": "minecraft:jump_strength",
+      "amount": -1,
+      "operation": "add_multiplied_total",
+      "when": "crouching"
+    }
+  ]
+}

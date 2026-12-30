@@ -126,6 +126,7 @@ Each trait requires a specific item to add or remove. See [MODIFIERS.md](MODIFIE
 | Soulbound | `minecraft:nether_star` | 1 |
 | Tomb Raider | `minecraft:mossy_cobblestone` | 12 |
 | Stench | `minecraft:sulfur` | 4 |
+| Stonewall | `minecraft:armor_stand` | 1 |
 | Thorny | `minecraft:cactus` | 4 |
 | Spelunking | `minecraft:torch` | 64 |
 | Unbreaking | `minecraft:obsidian` | 8 |

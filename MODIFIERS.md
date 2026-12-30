@@ -254,6 +254,10 @@ These effects are exclusive to armor and trigger while worn.
 **id:** `magnetized` | **crafting:** `minecraft:lodestone` ![lodestone](https://raw.githubusercontent.com/anish-shanbhag/minecraft-api/master/public/images/items/lodestone.png)
 
 **Description:** While worn, nearby items are pulled toward you.
+### Stonewall
+**id:** `stonewall` | **crafting:** `minecraft:armor_stand` ![armor_stand](https://raw.githubusercontent.com/anish-shanbhag/minecraft-api/master/public/images/items/armor_stand.png)
+
+**Description:** While crouching, almost nothing can hurt you, not even fire, but you can't move or jump.
 ### Thorny
 **id:** `thorny` | **crafting:** `minecraft:cactus` ×4 ![cactus](https://raw.githubusercontent.com/anish-shanbhag/minecraft-api/master/public/images/items/cactus.png)
 

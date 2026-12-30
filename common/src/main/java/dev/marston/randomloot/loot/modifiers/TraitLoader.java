@@ -58,7 +58,7 @@ public final class TraitLoader extends SimplePreparableReloadListener<Map<String
 			"flaming", "fragile", "frozen", "haileys_wrath", "hasty", "hunter", "learning", "living", "lumbering",
 			"magnetized", "melting", "munchies", "naturalist", "necrotic", "nemesis", "overgrown", "poison",
 			"prospector", "pummeling", "rainy", "regeneration", "resistance", "scorched", "soulbound", "spawner",
-			"stench", "thorny", "torch_place", "unbreaking", "veiny", "void_touched", "wither");
+			"stench", "stonewall", "thorny", "torch_place", "unbreaking", "veiny", "void_touched", "wither");
 
 	private final DynamicOps<JsonElement> ops;
 

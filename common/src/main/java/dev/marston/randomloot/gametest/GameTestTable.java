@@ -126,6 +126,7 @@ public final class GameTestTable {
 			row("prospector_finds", BuiltInTraitGameTests::prospectorFinds),
 			row("numbers_follow_the_game", TraitEventGameTests::numbersFollowTheGame),
 			row("counters_stay_on_gear", TraitEventGameTests::countersStayOnGear),
+			row("stonewall_braces_while_crouching", BuiltInTraitGameTests::stonewallBracesWhileCrouching),
 			row("attributes_last_while_held", TraitEffectGameTests::attributesLastWhileHeld),
 			row("groups_share_a_chance", TraitEventGameTests::groupsShareAChance),
 			row("break_blocks_in_shapes", TraitEffectGameTests::breakBlocksInShapes),

@@ -704,4 +704,24 @@ public final class BuiltInTraitGameTests {
 
 		helper.succeed();
 	}
+
+	/** Crouching in Stonewall armor takes a fifth of the damage, no fire, and no steps or jumps. */
+	public static void stonewallBracesWhileCrouching(GameTestHelper helper) {
+		ServerPlayer player = mockVulnerablePlayer(helper);
+		ItemStack chest = newArmor(ToolType.CHESTPLATE, "stonewall");
+		TraitDispatch.tick(chest, player);
+		helper.assertTrue(player.getActiveEffects().isEmpty() && player.getAttributeValue(Attributes.JUMP_STRENGTH) > 0,
+				"standing changes nothing: " + player.getActiveEffects());
+
+		player.setPose(Pose.CROUCHING);
+		TraitDispatch.tick(chest, player);
+		helper.assertTrue(player.getAttributeValue(Attributes.MOVEMENT_SPEED) == 0, "speed: " + player.getAttributeValue(Attributes.MOVEMENT_SPEED));
+		helper.assertTrue(player.getAttributeValue(Attributes.JUMP_STRENGTH) == 0, "jump: " + player.getAttributeValue(Attributes.JUMP_STRENGTH));
+		float health = player.getHealth();
+		freshHit(helper, player, helper.getLevel().damageSources().lava(), 10);
+		helper.assertTrue(player.getHealth() == health, "lava did " + (health - player.getHealth()));
+		freshHit(helper, player, helper.getLevel().damageSources().magic(), 10);
+		helper.assertTrue(Math.abs(health - player.getHealth() - 2) < 0.01, "10 damage did " + (health - player.getHealth()));
+		helper.succeed();
+	}
 }
