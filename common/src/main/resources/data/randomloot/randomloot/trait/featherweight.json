@@ -1,7 +1,7 @@
 {
   "name": "Featherweight",
   "color": "white",
-  "description": "Reduces fall damage by {share:percent}%.",
+  "description": "Reduces fall damage by {reduce:percent}%.",
   "fits": [
     "boots"
   ],
@@ -15,12 +15,13 @@
   ],
   "effects": [
     {
-      "type": "reduce_damage",
-      "share": {
+      "type": "change_damage",
+      "on": "hurt",
+      "damage_type": "#minecraft:is_fall",
+      "reduce": {
         "base": 0.25,
         "per_level": 0.25
-      },
-      "damage_type": "#minecraft:is_fall"
+      }
     }
   ]
 }

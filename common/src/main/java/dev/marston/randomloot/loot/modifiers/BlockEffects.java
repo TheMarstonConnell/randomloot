@@ -17,7 +17,6 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import net.minecraft.advancements.triggers.CriteriaTriggers;
@@ -91,60 +90,6 @@ final class BlockEffects {
 		return !state.is(into) && !state.hasBlockEntity() && state.getDestroySpeed(level, pos) >= 0
 				&& into.withPropertiesOf(state).canSurvive(level, pos)
 				&& event.holder() instanceof Player player && player.mayBuild() && level.mayInteract(player, pos);
-	}
-
-	/**
-	 * @param keep   whether the gear keeps the size it was made with
-	 * @param first  whether the block it starts from counts towards {@code max} even if something else breaks it
-	 * @param tool   whether the gear has to be right for the blocks
-	 * @param blocks the ones it may break, or null for any
-	 */
-	private static Consumer<TraitEffect> breaking(Shape shape, boolean keep, boolean first, boolean tool, LevelValue size,
-			LevelValue depth, @Nullable Predicate<BlockState> blocks, Predicate<BlockState> except, LevelValue max) {
-		return fx -> {
-			LevelValue kept = keep ? fx.kept("reach", ModifierConstants.POWER, size) : size;
-			fx.act = (event, subject) -> {
-				if (!(event.holder() instanceof ServerPlayer player) || !player.mayBuild()) {
-					return false;
-				}
-				ServerLevel level = event.serverLevel();
-				ItemStack gear = event.gear();
-				BlockPos origin = event.blockAt(subject);
-				BlockState start = event.stateAt(subject);
-				boolean connected = shape == Shape.VEIN || shape == Shape.TREE;
-				Predicate<BlockState> wanted = state -> !state.isAir() && !except.test(state)
-						&& (!tool || gear.isCorrectToolForDrops(state))
-						&& (blocks != null ? blocks.test(state) : !connected || state.is(start.getBlock()));
-				// The block that was broken may be gone from the world already, so its state is asked instead.
-				if (connected && !wanted.test(start)) {
-					return false;
-				}
-				Predicate<BlockPos> breakable = pos -> level.isLoaded(pos) && wanted.test(level.getBlockState(pos))
-						&& level.getBlockState(pos).getDestroySpeed(level, pos) >= 0 && level.mayInteract(player, pos);
-				List<BlockPos> positions = new ArrayList<>();
-				if (!isBreaking(event, subject) && breakable.test(origin)) {
-					positions.add(origin);
-				}
-				int reach = Math.clamp(fx.whole(kept), 0, shape == Shape.AREA ? MAX_AREA : JsonFields.MAX_REACH);
-				int left = Math.min(fx.whole(max), MAX_BLOCKS) - (first ? 1 : positions.size());
-				if (connected) {
-					addConnected(positions, origin, reach, left, shape == Shape.TREE, breakable);
-				} else {
-					// A line of 5 is the first block and 5 more.
-					int layers = shape == Shape.LINE ? reach + 1 : Math.clamp(fx.whole(depth), 0, JsonFields.MAX_REACH);
-					area(origin, player, shape == Shape.LINE ? 0 : reach, layers).stream().filter(breakable).limit(left)
-							.forEach(positions::add);
-				}
-				boolean broke = false;
-				for (BlockPos pos : positions) {
-					if (!gear.isEmpty() && LootUtils.breakBlockAsPlayer(gear, pos, player, level, level.getBlockState(pos))) {
-						broke = true;
-						TraitDispatch.spendDurability(gear, 1, player, EquipmentSlot.MAINHAND);
-					}
-				}
-				return broke;
-			};
-		};
 	}
 
 	/** The layers of blocks around and behind {@code center} as the miner looks at it, without itself. */
@@ -295,18 +240,54 @@ final class BlockEffects {
 					shape == Shape.AREA ? MAX_AREA : JsonFields.MAX_REACH);
 			LevelValue depth = shape == Shape.AREA ? f.notNegative("depth", f.reach("depth", 1)) : LevelValue.constant(1);
 			Predicate<BlockState> blocks = shape == Shape.TREE ? blocks(f, "blocks", LOGS) : blocks(f, "blocks");
-			return breaking(shape, false, false, blocks == null, size, depth, blocks, blocks(f, "except", List.of()),
-					f.atMost("max", f.count("max", 64, 1), MAX_BLOCKS));
+			Predicate<BlockState> except = blocks(f, "except", List.of());
+			LevelValue max = f.atMost("max", f.count("max", 64, 1), MAX_BLOCKS);
+			boolean keep = f.flag("keep_size", false);
+			return fx -> {
+				LevelValue kept = keep ? fx.kept(name, ModifierConstants.POWER, size) : size;
+				fx.act = (event, subject) -> {
+					if (!(event.holder() instanceof ServerPlayer player) || !player.mayBuild()) {
+						return false;
+					}
+					ServerLevel level = event.serverLevel();
+					ItemStack gear = event.gear();
+					BlockPos origin = event.blockAt(subject);
+					BlockState start = event.stateAt(subject);
+					boolean connected = shape == Shape.VEIN || shape == Shape.TREE;
+					Predicate<BlockState> wanted = state -> !state.isAir() && !except.test(state)
+							&& (blocks != null || gear.isCorrectToolForDrops(state))
+							&& (blocks != null ? blocks.test(state) : !connected || state.is(start.getBlock()));
+					// The block that was broken may be gone from the world already, so its state is asked instead.
+					if (connected && !wanted.test(start)) {
+						return false;
+					}
+					Predicate<BlockPos> breakable = pos -> level.isLoaded(pos) && wanted.test(level.getBlockState(pos))
+							&& level.getBlockState(pos).getDestroySpeed(level, pos) >= 0 && level.mayInteract(player, pos);
+					List<BlockPos> positions = new ArrayList<>();
+					if (!isBreaking(event, subject) && breakable.test(origin)) {
+						positions.add(origin);
+					}
+					int reach = Math.clamp(fx.whole(kept), 0, shape == Shape.AREA ? MAX_AREA : JsonFields.MAX_REACH);
+					int left = Math.min(fx.whole(max), MAX_BLOCKS) - positions.size();
+					if (connected) {
+						addConnected(positions, origin, reach, left, shape == Shape.TREE, breakable);
+					} else {
+						// A line of 5 is the first block and 5 more.
+						int layers = shape == Shape.LINE ? reach + 1 : Math.clamp(fx.whole(depth), 0, JsonFields.MAX_REACH);
+						area(origin, player, shape == Shape.LINE ? 0 : reach, layers).stream().filter(breakable).limit(left)
+								.forEach(positions::add);
+					}
+					boolean broke = false;
+					for (BlockPos pos : positions) {
+						if (!gear.isEmpty() && LootUtils.breakBlockAsPlayer(gear, pos, player, level, level.getBlockState(pos))) {
+							broke = true;
+							TraitDispatch.spendDurability(gear, 1, player, EquipmentSlot.MAINHAND);
+						}
+					}
+					return broke;
+				};
+			};
 		});
-		// The three below are shapes of the one above, with the names and defaults their traits have always had.
-		LevelValue one = LevelValue.constant(1);
-		LevelValue all = LevelValue.constant(MAX_BLOCKS);
-		action("fell_tree", On.BLOCK_BREAK, null, 0, (f, trigger) -> breaking(Shape.TREE, false, true, false,
-				LevelValue.constant(JsonFields.MAX_REACH), one, blocks(f, "blocks", LOGS), none, f.atMost("max", f.count("max", 64, 1), MAX_BLOCKS)));
-		crouching("mine_area", On.BLOCK_BREAK, 0, (f, trigger) -> breaking(Shape.AREA, false, false, true,
-				f.atMost("radius", f.count("radius", 1, 1), MAX_AREA), one, blocks(f, "blocks"), none, all));
-		crouching("mine_vein", On.BLOCK_BREAK, 0, (f, trigger) -> breaking(Shape.VEIN, true, false, true,
-				f.notNegative("reach", f.reach("reach", 5)), one, null, none, all));
 		action("change_blocks", (f, trigger) -> {
 			Predicate<BlockState> blocks = f.has("blocks") ? blocks(f, "blocks") : state -> !state.isAir();
 			Predicate<BlockState> except = blocks(f, "except", List.of());

@@ -10,20 +10,18 @@ import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.needsPace;
 import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.only;
 import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.requireOther;
 import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.shareOrAmount;
-import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.speed;
 
 import com.google.common.collect.Maps;
 import com.google.gson.JsonParseException;
 import dev.marston.randomloot.advancements.ModCriteria;
-import dev.marston.randomloot.loot.LootItem;
 import dev.marston.randomloot.loot.LootUtils;
-import dev.marston.randomloot.loot.ToolType;
 import dev.marston.randomloot.loot.modifiers.Conditions.When;
 import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
 import dev.marston.randomloot.loot.modifiers.Trigger.Target;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -38,22 +36,12 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /** Effects that hurt, and those a hit is usually about. */
 final class HitEffects {
 	private HitEffects() {
-	}
-
-	private static boolean isOwner(ItemStack gear, LivingEntity entity) {
-		return LootUtils.getOwnerUUID(gear).equals(entity.getStringUUID());
-	}
-
-	private static float wornShare(ItemStack gear) {
-		return gear.getMaxDamage() <= 0 ? 0.0f : gear.getDamageValue() / (float) gear.getMaxDamage();
 	}
 
 	@Nullable
@@ -84,18 +72,13 @@ final class HitEffects {
 					weaponDamage(event) * fx.at(share) + fx.at(amount));
 		});
 		choosing("change_damage", Set.of(On.HIT, On.HURT), null, (f, trigger) -> {
-			if (!f.has("multiply") && !f.has("add") && !f.has("max")) {
-				throw new JsonParseException(f.at("multiply") + ", " + f.at("add") + " or " + f.at("max") + " is missing");
+			if (Stream.of("reduce", "multiply", "add", "max").noneMatch(f::has)) {
+				throw new JsonParseException(f.at("multiply") + ", reduce, add or max is missing");
 			}
+			LevelValue reduce = f.has("reduce") ? f.chance("reduce") : LevelValue.constant(0);
 			LevelValue multiply = f.notNegative("multiply", f.optionalLevel("multiply", 1));
 			LevelValue add = f.optionalLevel("add", 0);
 			LevelValue max = f.notNegative("max", f.optionalLevel("max", Float.MAX_VALUE));
-			TagKey<DamageType> type = damageType(f, trigger);
-			return fx -> fx.damage = unless(type, (event, damage) -> (float) Math.clamp(
-					(double) Math.min(damage, Float.MAX_VALUE) * fx.at(multiply) + fx.at(add), 0.0, Math.max(0.0f, fx.at(max))));
-		});
-		choosing("reduce_damage", Set.of(On.HIT, On.HURT), Set.of(On.HURT), (f, trigger) -> {
-			LevelValue share = f.level("share");
 			TagKey<DamageType> type = damageType(f, trigger);
 			Holder<SoundEvent> sound = f.decode("sound", SOUND, null);
 			return fx -> fx.damage = unless(type, (event, damage) -> {
@@ -104,20 +87,9 @@ final class HitEffects {
 					holder.level().playSound(null, holder.getX(), holder.getY(), holder.getZ(), sound, holder.getSoundSource(),
 							1.0f, 1.0f);
 				}
-				return damage * (1.0f - fx.at(share));
+				return (float) Math.clamp((double) Math.min(damage, Float.MAX_VALUE) * (1.0f - fx.at(reduce)) * fx.at(multiply)
+						+ fx.at(add), 0.0, Math.max(0.0f, fx.at(max)));
 			});
-		});
-		action("reflect_damage", On.HURT, Target.TARGET, 0, (f, trigger) -> {
-			requireOther(f, trigger);
-			LevelValue share = f.level("share");
-			return fx -> fx.act = (event, subject) -> {
-				float amount = event.amount() * fx.at(share);
-				if (event.on() == On.HIT || event.on() == On.CRITICAL_HIT) {
-					return dealBonusDamage(event, subject, amount);
-				}
-				subject.hurt(event.holder().damageSources().thorns(event.holder()), amount);
-				return true;
-			};
 		});
 		bonus("combo", (f, trigger) -> {
 			needsPace(f, trigger);
@@ -139,17 +111,6 @@ final class HitEffects {
 				};
 			};
 		});
-		bonus("crowd_bonus", (f, trigger) -> {
-			LevelValue perMob = f.level("per_mob");
-			LevelValue max = f.level("max", 0.5f);
-			LevelValue radius = f.notNegative("radius", f.reach("radius", 10));
-			return fx -> fx.act = (event, subject) -> {
-				double size = 2 * fx.at(radius);
-				int nearby = event.level().getEntitiesOfClass(LivingEntity.class, AABB.ofSize(subject.position(), size, size, size),
-						entity -> entity.getType().equals(subject.getType()) && entity != subject && entity.isAlive()).size();
-				return dealBonusDamage(event, subject, weaponDamage(event) * Math.min(nearby * fx.at(perMob), fx.at(max)));
-			};
-		});
 		bonus("execute", (f, trigger) -> fx -> fx.act = (event, subject) -> {
 			dealBonusDamage(event, subject, Float.MAX_VALUE);
 			ModCriteria.traitUsed(event.holder(), fx.trait);
@@ -158,11 +119,6 @@ final class HitEffects {
 			event.level().playSound(null, subject.getX(), subject.getY(), subject.getZ(), SoundEvents.PLAYER_ATTACK_CRIT,
 					SoundSource.PLAYERS, 1.0f, 0.5f);
 			return true;
-		});
-		bonus("low_health_bonus", (f, trigger) -> {
-			LevelValue scale = f.level("scale");
-			return fx -> fx.act = (event, subject) -> dealBonusDamage(event, subject, weaponDamage(event) * fx.at(scale)
-					* (event.holder().getMaxHealth() / Math.max(event.holder().getHealth(), 1.0f) - 1));
 		});
 		action("most_killed_bonus", Set.of(On.HIT, On.KILL), Target.TARGET, 0, When.ALWAYS, (f, trigger) -> {
 			if (!trigger.on().contains(On.KILL)) {
@@ -194,31 +150,6 @@ final class HitEffects {
 					}
 					return type.equals(mostKilled(kills.get())) && dealBonusDamage(event, subject, weaponDamage(event) * fx.at(share));
 				};
-			};
-		});
-		bonus("owner_bonus", (f, trigger) -> {
-			LevelValue damage = f.level("damage", 0);
-			LevelValue speed = speed(f);
-			return fx -> {
-				fx.heldSpeed = true;
-				fx.speed = (gear, holder) -> isOwner(gear, holder) ? 1.0f + fx.at(speed) : 1.0f;
-				fx.act = (event, subject) -> {
-					ToolType type = LootUtils.getToolType(event.gear());
-					boolean weapon = !(event.gear().getItem() instanceof LootItem) || type == ToolType.SWORD || type == ToolType.AXE;
-					return weapon && isOwner(event.gear(), event.holder())
-							&& dealBonusDamage(event, subject, weaponDamage(event) * fx.at(damage));
-				};
-			};
-		});
-		bonus("wear_bonus", (f, trigger) -> {
-			LevelValue damage = f.level("damage", 0);
-			LevelValue speed = speed(f);
-			return fx -> {
-				fx.heldSpeed = speed.isLive();
-				fx.speed = (gear, holder) -> 1.0f + wornShare(gear) * fx.at(speed);
-				// Through 1 + x and back, which rounds the bonus to the float it has always been.
-				fx.act = (event, subject) -> dealBonusDamage(event, subject,
-						weaponDamage(event) * (1.0f + wornShare(event.gear()) * fx.at(damage) - 1.0f));
 			};
 		});
 		action("slam", On.HIT, null, 0, (f, trigger) -> fx -> fx.act = (event, subject) -> {

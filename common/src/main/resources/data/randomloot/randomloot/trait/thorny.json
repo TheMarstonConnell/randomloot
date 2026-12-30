@@ -1,7 +1,7 @@
 {
   "name": "Thorny",
   "color": "dark_green",
-  "description": "Reflects {share:percent}% of damage taken back at the attacker.",
+  "description": "Reflects {amount_times:percent}% of damage taken back at the attacker.",
   "fits": [
     "#armor"
   ],
@@ -14,10 +14,15 @@
   ],
   "effects": [
     {
-      "type": "reflect_damage",
-      "share": {
-        "base": 0.15,
-        "per_level": 0.15
+      "type": "bonus_damage",
+      "on": "hurt",
+      "target": "target",
+      "amount": {
+        "from": "damage",
+        "times": {
+          "base": 0.15,
+          "per_level": 0.15
+        }
       }
     }
   ]

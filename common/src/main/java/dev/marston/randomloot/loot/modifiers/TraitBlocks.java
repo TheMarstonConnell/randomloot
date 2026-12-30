@@ -46,23 +46,14 @@ public final class TraitBlocks {
 
 	private TraitBlocks() {
 		section("Damage");
-		effect("bonus_damage", "Deals extra damage: a share of the weapon's damage, a fixed amount, or both.",
-				"'on': 'hit', 'share': 0.25");
-		effect("change_damage", "Changes the hit itself. Use it to multiply, add to, limit or cancel damage. `hit` is what you deal, `hurt` is what you take.",
-				"'on': 'hurt', 'multiply': 0.5, 'chance': 0.2");
+		effect("bonus_damage", "Deals extra damage: a share of the weapon's damage, a fixed amount, or both. This one grows as the gear wears down.",
+				"'on': 'hit', 'share': { 'from': 'durability_used', 'times': 0.5 }");
+		effect("change_damage", "Changes the hit itself. Use it to reduce, multiply, add to, limit or cancel damage. `hit` is what you deal, `hurt` is what you take.",
+				"'on': 'hurt', 'reduce': 0.5, 'chance': 0.2");
 		effect("combo", "More damage for attacks in quick succession.", "'share': 0.1, 'seconds': 2");
-		effect("crowd_bonus", "More damage for each nearby mob of the same kind.", "'per_mob': 0.05, 'max': 0.5");
-		effect("low_health_bonus", "More damage the lower your health is.", "'scale': 0.5");
 		effect("most_killed_bonus", "More damage to the kind of mob the weapon has killed most.", "'share': 0.2");
-		effect("owner_bonus", "More damage and mining speed for the gear's first owner.", "'damage': 0.2, 'speed': 0.2");
-		effect("wear_bonus", "More damage and mining speed as the gear wears down.", "'damage': 0.5, 'speed': 0.5");
 		effect("execute", "Kills the target. Say below what health with `when`.",
 				"'on': 'hit', 'when': { 'from': 'target_health_share', 'at_most': 0.1 }");
-
-		section("Protection");
-		effect("reduce_damage", "Takes a share off the damage you take, and can be limited to one kind of damage. With `hit`, off what you deal.",
-				"'share': 0.2, 'damage_type': '#minecraft:is_fire'");
-		effect("reflect_damage", "Sends a share of the damage back at the attacker.", "'share': 0.25");
 
 		section("Health, food and potion effects");
 		effect("heal", "Restores health.", "'on': 'kill', 'target': 'holder', 'amount': 2");
@@ -71,7 +62,6 @@ public final class TraitBlocks {
 		effect("remove_effect", "Takes a potion effect away.", "'on': 'eat', 'effect': 'minecraft:poison'");
 		effect("extend_effects", "Potion effects last longer: slowly while you hold the gear, or at once on any other event.", "'multiplier': 1.5");
 		effect("drain_food", "Uses up hunger.", "'on': 'use', 'points': 2");
-		effect("well_fed", "Mine faster and hit harder while your hunger bar is at least half full. Below that you mine slower, unless `slow_when_hungry` is `false`. `hunger` moves the line.", "'share': 0.2");
 
 		section("Doing things to a target");
 		effect("ignite", "Sets on fire.", "'on': 'hit', 'seconds': 4");
@@ -82,19 +72,15 @@ public final class TraitBlocks {
 
 		section("Breaking blocks");
 		effect("break_blocks", "Breaks more blocks at once in a [shape](#shapes-for-break_blocks).",
-				"'on': 'block_break', 'shape': 'area', 'radius': 1");
-		effect("mine_vein", "Breaks connected blocks of the same kind, while you crouch.", "'reach': 5");
-		effect("mine_area", "Breaks a flat square, while you crouch. `blocks` limits it to some blocks.", "'radius': 1");
-		effect("fell_tree", "Breaks the connected logs, or any other `blocks`.", "'max': 64");
+				"'on': 'block_break', 'when': 'crouching', 'shape': 'vein', 'reach': 5");
 
 		section("Drops and experience");
 		effect("multiply_drops", "Drops more, less or nothing. Works with `block_break` and `kill`. Careful: blocks that players placed count too.",
 				"'on': 'kill', 'times': 2");
-		effect("replace_drops", "Drops another item instead. Works with `block_break` and `kill`.",
+		effect("replace_drops", "Drops another item instead, or with `\"smelted\": true` what it smelts into. Works with `block_break` and `kill`.",
 				"'on': 'kill', 'items': 'minecraft:rotten_flesh', 'with': 'minecraft:leather'");
 		effect("add_drops", "Drops something extra. Works with `block_break` and `kill`.",
 				"'on': 'kill', 'chance': 0.05, 'item': 'minecraft:emerald'");
-		effect("smelt_drops", "Smelts what drops, or only some `items`.", "'items': '#minecraft:logs'");
 		effect("pull_drops", "Brings what drops to you, or only some `items`.", "");
 		effect("find_loot", "Drops loot from any loot table.",
 				"'on': 'block_break', 'chance': 0.01, 'loot_table': 'minecraft:chests/simple_dungeon'");
@@ -118,7 +104,7 @@ public final class TraitBlocks {
 		section("Stats and durability");
 		effect("attribute", "Changes any attribute while the gear is in use, such as reach, speed, step height or maximum health. With `fluctuates`, the bonus changes every so many seconds.",
 				"'attribute': 'minecraft:max_health', 'amount': 4");
-		effect("stat_boost", "Raises a tool's mining speed or armor's defense, always.", "'share': 0.2");
+		effect("stat_boost", "Raises a tool's mining speed or armor's defense. A trait only for tools can add a `when`, such as `owner`.", "'share': 0.2");
 		effect("unbreaking", "A chance to lose no durability. Add a `when` to limit it.", "'chance': 0.3");
 		effect("self_repair", "Repairs the gear.", "'on': 'hold', 'interval': 60, 'points': 1");
 		effect("damage_item", "Costs the gear durability.", "'on': 'hit', 'points': 2");
@@ -333,7 +319,7 @@ public final class TraitBlocks {
 				"nearby_entities", "Every other living thing near you."),
 				value -> loads("{ \"type\": \"ignite\", \"on\": \"hit\", \"seconds\": 4, \"target\": \"" + value + "\""
 						+ (value.startsWith("nearby") ? ", \"radius\": 5" : "") + " }"));
-		line("Some effects are choosy. `bonus_damage` and `execute` never happen to you, so on an event such as `jump` give them a nearby target. The other damage bonuses are the same. `count` and `damage_item` are always about you and your gear.");
+		line("Some effects are choosy. `bonus_damage` and `execute` never happen to you, so on an event such as `jump` give them a nearby target. `combo` and `most_killed_bonus` are the same. `count` and `damage_item` are always about you and your gear.");
 		line("");
 
 		line("## Only if: conditions");
@@ -360,6 +346,7 @@ public final class TraitBlocks {
 				Map.entry("sprinting", "You sprint."),
 				Map.entry("airborne", "You are in the air."),
 				Map.entry("full_health", "Your health is full."),
+				Map.entry("owner", "You are the first owner of the gear."),
 				Map.entry("on_fire", "You are on fire."),
 				Map.entry("in_water", "You are in water."),
 				Map.entry("underwater", "Your head is under water."),
@@ -382,7 +369,7 @@ public final class TraitBlocks {
 		questions.put("all_of", new String[] { "{ \"all_of\": [\"crouching\", \"in_rain\"] }", "All of the list hold." });
 		questions.put("has_trait", new String[] { "{ \"has_trait\": \"veiny\" }", "The same gear also has that trait." });
 		questions.put("chance", new String[] { "{ \"chance\": 0.5 }", "A roll succeeds." });
-		questions.put("target", new String[] { "{ \"target\": \"full_health\" }", "The target is in that state, any of the ones above but `first_of_set`. For a hit, `full_health` is from before it landed." });
+		questions.put("target", new String[] { "{ \"target\": \"full_health\" }", "The target is in that state, any of the ones above but `owner` and `first_of_set`. For a hit, `full_health` is from before it landed." });
 		questions.put("holder", new String[] { "{ \"holder\": \"full_health\" }", "You are in that state. The same as writing just the state." });
 		questions.put("target_type", new String[] { "{ \"target_type\": \"minecraft:zombie\" }", "The mob is of that kind." });
 		questions.put("block_type", new String[] { "{ \"block_type\": \"minecraft:stone\" }", "The block is of that kind." });
@@ -451,6 +438,7 @@ public final class TraitBlocks {
 				Map.entry("nearby_monsters", "How many monsters are near you. Add a `radius`."),
 				Map.entry("nearby_players", "How many other players are near you. Add a `radius`."),
 				Map.entry("nearby_entities", "How many living things are near you. Add a `radius`."),
+				Map.entry("target_crowd", "How many more of the target's kind are near it. Add a `radius`."),
 				Map.entry("counter", "A number that `count` remembers. Name it with `counter`.")),
 				value -> {
 					if (value.equals("counter")) {
@@ -466,7 +454,7 @@ public final class TraitBlocks {
 		line("");
 		line("Almost every effect works on any event: add an `on`. An example without one does its usual thing. The ones that say \"while you crouch\" only need that on their usual event, until you add a `when`. Most effects also take a `cost`: the durability the gear pays each time.");
 		line("");
-		line("Only a few are tied to something: `change_damage` and `reduce_damage` to `hit` and `hurt`, the three `_drops` effects that say so to `block_break` and `kill`, and `attribute`, `stat_boost` and `unbreaking` to the gear being in use.");
+		line("Only a few are tied to something: `change_damage` to `hit` and `hurt`, the three `_drops` effects that say so to `block_break` and `kill`, and `attribute`, `stat_boost` and `unbreaking` to the gear being in use.");
 		line("");
 		line("\"See it in\" links to traits of the mod that use the block. Their files are good ones to copy from.");
 		line("");

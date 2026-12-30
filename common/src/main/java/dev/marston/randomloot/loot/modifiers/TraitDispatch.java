@@ -317,7 +317,8 @@ public final class TraitDispatch {
 	public static float statMultiplier(ItemStack gear) {
 		float multiplier = 1.0f;
 		for (TraitEffect effect : effects(gear, each -> each.speed != null && !each.heldSpeed)) {
-			multiplier *= effect.speed.of(gear, null);
+			effect.during(TraitEvent.gear(gear));
+			multiplier *= 1.0f + effect.at(effect.speed);
 		}
 		return multiplier;
 	}
@@ -329,8 +330,9 @@ public final class TraitDispatch {
 		// instead of deserializing the whole trait list.
 		if (ModifierRegistry.hasHeldSpeed(tool)) {
 			for (TraitEffect effect : effects(tool, each -> each.heldSpeed)) {
-				effect.during(TraitEvent.hold(tool, holder));
-				multiplier *= effect.speed.of(tool, holder);
+				if (effect.allows(TraitEvent.hold(tool, holder))) {
+					multiplier *= 1.0f + effect.at(effect.speed);
+				}
 			}
 		}
 		return multiplier;

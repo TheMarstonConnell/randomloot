@@ -150,6 +150,7 @@ public final class GameTestTable {
 			row("unbreakable_tool_keeps_durability", GameTestBodies::unbreakableToolKeepsDurability),
 			row("loot_injection_rolls_once_per_chest", GameTestBodies::lootInjectionRollsOncePerChest),
 			row("early_bird_reads_pre_hit_health", GameTestBodies::earlyBirdReadsPreHitHealth),
+			row("bonus_damage_follows_the_game", GameTestBodies::bonusDamageFollowsTheGame),
 			row("stat_boost_traits_boost_melee", GameTestBodies::statBoostTraitsBoostMelee),
 			row("right_click_traits_yield_to_usable_offhand", GameTestBodies::rightClickTraitsYieldToUsableOffhand),
 			row("armor_xp_per_hit", GameTestBodies::armorXpPerHit),

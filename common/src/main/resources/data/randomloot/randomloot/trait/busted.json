@@ -10,8 +10,10 @@
   ],
   "effects": [
     {
-      "type": "wear_bonus",
-      "speed": 1
+      "type": "stat_boost",
+      "share": {
+        "from": "durability_used"
+      }
     }
   ]
 }

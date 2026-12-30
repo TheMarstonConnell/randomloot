@@ -14,8 +14,13 @@
   ],
   "effects": [
     {
-      "type": "mine_vein",
-      "reach": 5
+      "type": "break_blocks",
+      "on": "block_break",
+      "when": "crouching",
+      "shape": "vein",
+      "reach": 5,
+      "max": 4096,
+      "keep_size": true
     }
   ]
 }

@@ -10,8 +10,15 @@
   ],
   "effects": [
     {
-      "type": "low_health_bonus",
-      "scale": 0.05
+      "type": "bonus_damage",
+      "on": "hit",
+      "share": {
+        "from": "health_share",
+        "power": -1,
+        "times": 0.05,
+        "plus": -0.05,
+        "max": 0.95
+      }
     }
   ]
 }

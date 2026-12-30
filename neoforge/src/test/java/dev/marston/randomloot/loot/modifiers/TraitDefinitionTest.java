@@ -261,15 +261,18 @@ class TraitDefinitionTest {
 		assertProblem("effects[0].when.target", FROSTBITE.replace("\"on\": \"hit\"",
 				"\"on\": \"jump\", \"target\": \"holder\", \"when\": { \"target\": \"on_fire\" }"));
 		assertProblem("first_of_set", FROSTBITE.replace("\"on\": \"hit\"", "\"on\": \"hit\", \"when\": { \"target\": \"first_of_set\" }"));
-		// It would be ignored.
+		// The client works out its own mining speed.
 		assertProblem("effects[0].when", """
 				{ "name": "Quick", "description": "x", "fits": ["pickaxe"],
+				  "effects": [{ "type": "stat_boost", "share": 1, "when": { "from": "hunger", "below": 5 } }] }""");
+		assertProblem("effects[0].when", """
+				{ "name": "Hard", "description": "x", "fits": ["helmet"],
 				  "effects": [{ "type": "stat_boost", "share": 1, "when": "crouching" }] }""");
 		assertProblem("at level 3 of 3", FROSTBITE.replace("[0.25, 0.5]", "{ \"base\": 0.5, \"per_level\": 0.3 }"));
 		assertProblem("effects[0].on", FROSTBITE.replace("\"on\": \"hit\"", "\"on\": \"hold\", \"target\": \"target\""));
 		assertProblem("effects[1].blocks: there is no block", """
 				{ "name": "Dig", "description": "x", "fits": ["pickaxe"],
-				  "effects": [{ "type": "smelt_drops" }, { "type": "fell_tree", "blocks": "minecraft:stoen" }] }""");
+				  "effects": [{ "type": "pull_drops" }, { "type": "break_blocks", "shape": "tree", "blocks": "minecraft:stoen" }] }""");
 		assertProblem("effects[0].target", """
 				{ "name": "Ouch", "description": "x", "fits": ["sword"],
 				  "effects": [{ "type": "bonus_damage", "on": "hit", "target": "holder", "amount": 1 }] }""");

@@ -10,10 +10,14 @@
   ],
   "effects": [
     {
-      "type": "crowd_bonus",
-      "per_mob": 0.05,
-      "max": 0.5,
-      "radius": 10
+      "type": "bonus_damage",
+      "on": "hit",
+      "share": {
+        "from": "target_crowd",
+        "radius": 10,
+        "times": 0.05,
+        "max": 0.5
+      }
     }
   ]
 }

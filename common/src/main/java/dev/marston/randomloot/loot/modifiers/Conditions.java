@@ -1,5 +1,6 @@
 package dev.marston.randomloot.loot.modifiers;
 
+import dev.marston.randomloot.loot.LootUtils;
 import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -47,6 +48,8 @@ final class Conditions {
 		CLEAR(holder -> !holder.level().isRaining()),
 		RAINING(holder -> holder.level().isRaining()),
 		THUNDERING(holder -> holder.level().isThundering()),
+		/** Whoever got the gear first. */
+		OWNER(null),
 		/** The first piece in use with this trait, so that a bonus for a whole set comes once. */
 		FIRST_OF_SET(null);
 
@@ -59,7 +62,14 @@ final class Conditions {
 
 		@Override
 		public boolean holds(Moment moment) {
-			return this.state == null ? TraitSets.isFirst(moment) : this.state.test(moment.event().holder());
+			LivingEntity holder = moment.event().holder();
+			return this == FIRST_OF_SET ? TraitSets.isFirst(moment)
+					: this == OWNER ? LootUtils.getOwnerUUID(moment.event().gear()).equals(holder.getStringUUID()) : this.state.test(holder);
+		}
+
+		/** Whether it is about the holder's gear, and so about nobody else. */
+		boolean isAboutGear() {
+			return this.state == null;
 		}
 
 		/** Whether it holds for the other entity of the event. */
@@ -130,6 +140,10 @@ final class Conditions {
 		read.cooldown = f.notNegative("cooldown", f.optionalLevel("cooldown", 0));
 		read.every = f.has("every") ? f.count("every", 1, 1) : read.every;
 		return read;
+	}
+
+	boolean knownToClient() {
+		return this.when.stream().allMatch(Check::knownToClient);
 	}
 
 	/** Whether the effect may happen. On a client, as far as it knows. */

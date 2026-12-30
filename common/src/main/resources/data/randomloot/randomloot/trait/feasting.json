@@ -11,8 +11,35 @@
   ],
   "effects": [
     {
-      "type": "well_fed",
+      "type": "bonus_damage",
+      "on": "hit",
+      "when": {
+        "from": "hunger",
+        "at_least": 10
+      },
       "share": 0.1
+    },
+    {
+      "type": "apply_effect",
+      "on": "hold",
+      "when": {
+        "from": "hunger",
+        "at_least": 10
+      },
+      "effect": "minecraft:haste",
+      "seconds": 0.1,
+      "ambient": true
+    },
+    {
+      "type": "apply_effect",
+      "on": "hold",
+      "when": {
+        "from": "hunger",
+        "below": 10
+      },
+      "effect": "minecraft:mining_fatigue",
+      "seconds": 0.1,
+      "ambient": true
     }
   ]
 }

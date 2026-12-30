@@ -173,22 +173,5 @@ final class DropEffects {
 			return fx -> fx.act = (event, subject) -> onItems(event, subject, 100, items,
 					item -> item.setPos(event.holder().position()));
 		});
-		action("smelt_drops", On.BLOCK_BREAK, null, 0, (f, trigger) -> {
-			Predicate<ItemStack> items = items(f, "items", true);
-			return fx -> fx.act = (event, subject) -> onItems(event, subject, 50, items, item -> {
-				ItemStack result = smelted(event.serverLevel(), item.getItem());
-				// Only what has just dropped.
-				if (item.getAge() > 10 || result.isEmpty()) {
-					return;
-				}
-				item.discard();
-				for (int left = result.getCount() * item.getItem().getCount(); left > 0; left -= result.getMaxStackSize()) {
-					ItemEntity smelted = new ItemEntity(event.level(), item.getX(), item.getY(), item.getZ(),
-							result.copyWithCount(Math.min(left, result.getMaxStackSize())));
-					event.level().addFreshEntity(smelted);
-					smelted.setDeltaMovement(item.getDeltaMovement());
-				}
-			});
-		});
 	}
 }

@@ -1,14 +1,12 @@
 package dev.marston.randomloot.gametest;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
-import com.google.gson.JsonElement;
-import dev.marston.randomloot.loot.modifiers.Trigger.Target;
 import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
-import net.minecraft.util.RandomSource;
-
+import dev.marston.randomloot.loot.modifiers.Trigger.Target;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashSet;
@@ -19,6 +17,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Consumer;
+import net.minecraft.util.RandomSource;
 
 /**
  * Makes up trait definitions: one to four random effects, each with random fields, events,
@@ -63,14 +62,14 @@ public final class TraitFuzz {
 	private static final List<String> SOUNDS = List.of("minecraft:block.anvil.land", "minecraft:entity.cow.ambient");
 	private static final List<String> STATES = List.of("always", "crouching", "standing", "sprinting", "airborne",
 			"full_health", "on_fire", "in_water", "underwater", "in_rain", "day", "night", "clear", "raining",
-			"thundering", "first_of_set");
+			"thundering", "owner", "first_of_set");
 	private static final List<String> TRAITS = List.of("veiny", "randomloot:critical", "fuzz:t1", "fuzz:nobody");
 	private static final List<String> ITEMS = List.of("minecraft:coal", "minecraft:leather", "#minecraft:logs");
 	private static final List<String> SOURCES = List.of("health", "max_health", "missing_health", "health_share", "hunger",
 			"armor", "experience_level", "height", "light", "fall_distance", "durability", "durability_used", "trait_level",
 			"random", "trait_pieces", "trait_levels", "amount", "gear_level");
 	private static final List<String> TARGET_SOURCES = List.of("target_health", "target_max_health",
-			"target_missing_health", "target_health_share", "target_armor", "target_distance");
+			"target_missing_health", "target_health_share", "target_armor", "target_distance", "target_crowd");
 	private static final List<String> NEARBY = List.of("nearby_monsters", "nearby_players", "nearby_entities");
 	private static final List<String> NEVER = List.of("[\"crouching\", \"standing\"]", "{ \"not\": \"always\" }",
 			"{ \"from\": \"health\", \"below\": -1 }", "{ \"has_trait\": \"fuzz:nobody\" }",
@@ -153,19 +152,9 @@ public final class TraitFuzz {
 			})));
 
 		others("combo", Set.of("charged", "points"), e -> e.level("share", 0, 2).maybe(() -> e.level("seconds", 1, 3)).paced());
-		others("crowd_bonus", Set.of(), e -> e.level("per_mob", 0, 1).maybe(() -> e.level("max", 0, 2))
-				.maybe(() -> e.level("radius", 0, 5)));
-		others("low_health_bonus", Set.of(), e -> e.level("scale", 0, 2));
 		TYPES.put("most_killed_bonus", new Type(WITH_TARGET, Kind.ACTION_ON_TARGET, Set.of("killCounts"),
 				e -> e.level("share", 0, 2)));
-		others("owner_bonus", Set.of(), Effect::damageAndSpeed);
-		others("wear_bonus", Set.of(), Effect::damageAndSpeed);
-		others("reflect_damage", Set.of(), e -> e.level("share", 0, 3));
-		action("fell_tree", e -> e.maybe(() -> e.blocks("blocks")).level("max", 1, 16));
-		action("mine_area", e -> e.level("radius", 1, 2).maybe(() -> e.blocks("blocks")));
-		action("mine_vein", Set.of("power"), e -> e.maybe(() -> e.level("reach", 0, 4)));
 		action("pull_drops", e -> e.maybe(() -> e.pick("items", ITEMS)));
-		action("smelt_drops", e -> e.maybe(() -> e.pick("items", ITEMS)));
 		action("light_fire", Set.of("DAMAGE"), e -> e.maybe(() -> e.pick("block", "minecraft:soul_fire", "minecraft:fire")));
 		action("place_block", Set.of("DAMAGE"), e -> e.pick("block", "minecraft:torch", "minecraft:dirt")
 				.maybe(() -> e.pick("wall_block", "minecraft:wall_torch")));
@@ -174,13 +163,6 @@ public final class TraitFuzz {
 				.maybe(() -> e.level("max", 1, 12)));
 		action("extend_effects", e -> e.level("multiplier", 0, 4).maybe(() -> e.level("max", 0, 60))
 				.maybe(() -> e.pick("kind", "beneficial", "harmful", "neutral")));
-		action("well_fed", e -> e.level("share", 0, 1).maybe(() -> e.level("hunger", 0, 20)).flag("slow_when_hungry"));
-		TYPES.put("reduce_damage", new Type(EnumSet.of(On.HIT, On.HURT), Kind.CHOICE, Set.of(), e -> {
-			e.level("share", 0, 1).maybe(() -> e.pick("sound", SOUNDS));
-			if (e.on.equals(EnumSet.of(On.HURT))) {
-				e.maybe(() -> e.pick("damage_type", "#minecraft:is_fire"));
-			}
-		}));
 
 		TYPES.put("stat_boost", new Type(Set.of(), Kind.CONSTANT, Set.of(), e -> e.level("share", 0, 1)));
 		TYPES.put("unbreaking", new Type(EnumSet.of(On.HOLD), Kind.CONSTANT, Set.of(), e -> {
@@ -395,9 +377,9 @@ public final class TraitFuzz {
 				made.addProperty(List.of("at_least", "at_most", "above", "below").get(this.random.nextInt(4)), between(0, 20));
 			}
 			case 4 -> {
-				// All but the last, first_of_set, can be about the target.
+				// All but the last two, which are about the holder's gear, can be about the target.
 				if (WITH_TARGET.containsAll(this.on) && this.random.nextBoolean()) {
-					made.addProperty("target", STATES.get(this.random.nextInt(STATES.size() - 1)));
+					made.addProperty("target", STATES.get(this.random.nextInt(STATES.size() - 2)));
 				} else if (this.random.nextInt(4) == 0) {
 					made.addProperty("holder", STATES.get(this.random.nextInt(STATES.size())));
 				} else {
@@ -445,7 +427,7 @@ public final class TraitFuzz {
 				if (this.random.nextBoolean()) {
 					into.addProperty("trait", TRAITS.get(this.random.nextInt(TRAITS.size())));
 				}
-			} else if (NEARBY.contains(source)) {
+			} else if (NEARBY.contains(source) || source.equals("target_crowd")) {
 				into.addProperty("radius", 1 + this.random.nextInt(8));
 			}
 		}
@@ -616,7 +598,7 @@ public final class TraitFuzz {
 		}
 
 		private void damageChange() {
-			level("multiply", 0, 3).maybe(() -> level("add", -3, 3)).maybe(() -> level("max", 0, 9));
+			level("multiply", 0, 3).maybe(() -> level("reduce", 0, 1)).maybe(() -> pick("sound", SOUNDS)).maybe(() -> level("add", -3, 3)).maybe(() -> level("max", 0, 9));
 			if (this.on.equals(EnumSet.of(On.HURT))) {
 				maybe(() -> pick("damage_type", "#minecraft:is_fire"));
 			}
@@ -629,13 +611,6 @@ public final class TraitFuzz {
 			}
 			if (!share || this.random.nextBoolean()) {
 				level("amount", 0, 6);
-			}
-		}
-
-		private void damageAndSpeed() {
-			maybe(() -> level("damage", 0, 1));
-			if (!this.inGroup) {
-				maybe(() -> level("speed", 0, 1));
 			}
 		}
 	}

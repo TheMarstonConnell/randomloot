@@ -10,7 +10,10 @@
   ],
   "effects": [
     {
-      "type": "mine_area",
+      "type": "break_blocks",
+      "on": "block_break",
+      "when": "crouching",
+      "shape": "area",
       "radius": 1
     }
   ]

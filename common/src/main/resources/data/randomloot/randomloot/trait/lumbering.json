@@ -10,9 +10,11 @@
   ],
   "effects": [
     {
-      "type": "fell_tree",
-      "blocks": "#minecraft:logs",
-      "max": 64
+      "type": "break_blocks",
+      "on": "block_break",
+      "shape": "tree",
+      "reach": 64,
+      "max": 63
     }
   ]
 }

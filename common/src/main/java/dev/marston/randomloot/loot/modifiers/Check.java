@@ -95,8 +95,8 @@ interface Check {
 		case "target" -> {
 			TraitEffectTypes.needsTarget(f, "target", on);
 			Conditions.When state = f.choice("target", Conditions.When.class, null);
-			if (state == Conditions.When.FIRST_OF_SET) {
-				throw new JsonParseException(f.at("target") + " cannot be first_of_set, which is about the holder's gear");
+			if (state.isAboutGear()) {
+				throw new JsonParseException(f.at("target") + " cannot be owner or first_of_set, which are about the holder's gear");
 			}
 			return m -> state.holdsForTarget(m.event());
 		}

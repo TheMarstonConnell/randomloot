@@ -225,14 +225,6 @@ public final class TraitEffectTypes {
 		return String.join(", ", events.stream().map(event -> event.name().toLowerCase(Locale.ROOT)).sorted().toList());
 	}
 
-	/** The {@code speed} of a bonus, which holds all the time and so has no place in a group. */
-	static LevelValue speed(JsonFields f) {
-		if (f.group != null && f.has("speed")) {
-			throw new JsonParseException(f.at("speed") + " does not work in a group");
-		}
-		return f.level("speed", 0);
-	}
-
 	/** What an action happens on: what its group does, or else what it says. */
 	private static Set<On> events(JsonFields f, @Nullable Set<On> fallback) {
 		if (f.group != null) {

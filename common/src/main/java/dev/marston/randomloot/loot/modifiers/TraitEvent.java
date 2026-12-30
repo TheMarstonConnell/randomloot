@@ -154,6 +154,11 @@ public record TraitEvent(On on, ItemStack gear, Level level, LivingEntity holder
 				null, pos, 0);
 	}
 
+	/** Only for what is about the gear alone: there is no holder. */
+	static TraitEvent gear(ItemStack gear) {
+		return new TraitEvent(On.HOLD, gear, null, null, null, null, null, null, null, 0);
+	}
+
 	public static TraitEvent hold(ItemStack gear, LivingEntity holder) {
 		return new TraitEvent(On.HOLD, gear, holder.level(), holder, null, holder.position(), null, null, null, 0);
 	}

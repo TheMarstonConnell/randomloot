@@ -1,70 +1,61 @@
 package dev.marston.randomloot.gametest;
 
-import net.minecraft.world.level.border.WorldBorder;
-import net.minecraft.advancements.triggers.CriteriaTriggers;
-import net.minecraft.world.entity.animal.cow.Cow;
-import net.minecraft.world.entity.projectile.FishingHook;
-import net.minecraft.world.entity.ExperienceOrb;
-import dev.marston.randomloot.loot.modifiers.Later;
-import net.minecraft.world.entity.Mob;
-import java.util.function.Supplier;
-import java.util.HashMap;
-import java.util.HashSet;
-import net.minecraft.world.entity.Entity;
-import java.util.stream.Collectors;
-import java.util.function.Function;
-import java.util.Map;
-import java.util.LinkedHashSet;
-import java.util.LinkedHashMap;
 import com.google.gson.JsonObject;
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
-import java.util.stream.Stream;
-
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestion;
-
-import org.apache.commons.io.FileUtils;
-import dev.marston.randomloot.loot.modifiers.TraitBlocks;
-import dev.marston.randomloot.loot.modifiers.TraitLoader;
 import dev.marston.randomloot.Config;
 import dev.marston.randomloot.GenWiki;
 import dev.marston.randomloot.RandomLoot;
 import dev.marston.randomloot.advancements.TraitObtainedTrigger;
 import dev.marston.randomloot.component.ModDataComponents;
 import dev.marston.randomloot.items.ModItems;
-import dev.marston.randomloot.loot.LootArmorItem;
-import dev.marston.randomloot.loot.LootItem;
-import dev.marston.randomloot.loot.ToolType;
 import dev.marston.randomloot.loot.GearRoll;
 import dev.marston.randomloot.loot.GearStats;
 import dev.marston.randomloot.loot.GearTags;
+import dev.marston.randomloot.loot.LootArmorItem;
 import dev.marston.randomloot.loot.LootGearItem;
+import dev.marston.randomloot.loot.LootItem;
 import dev.marston.randomloot.loot.LootUtils;
 import dev.marston.randomloot.loot.NameGenerator;
+import dev.marston.randomloot.loot.ToolType;
 import dev.marston.randomloot.loot.TraitEligibility;
 import dev.marston.randomloot.loot.TraitGrant;
 import dev.marston.randomloot.loot.modifiers.ArmorDispatcher;
 import dev.marston.randomloot.loot.modifiers.HolderWatch;
-import dev.marston.randomloot.loot.modifiers.effects.AttributeBoost;
+import dev.marston.randomloot.loot.modifiers.Later;
 import dev.marston.randomloot.loot.modifiers.Modifier;
 import dev.marston.randomloot.loot.modifiers.ModifierConstants;
 import dev.marston.randomloot.loot.modifiers.ModifierRegistry;
+import dev.marston.randomloot.loot.modifiers.TraitBlocks;
+import dev.marston.randomloot.loot.modifiers.TraitDispatch;
+import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
+import dev.marston.randomloot.loot.modifiers.TraitLoader;
+import dev.marston.randomloot.loot.modifiers.effects.AttributeBoost;
 import dev.marston.randomloot.network.ServerTraitToggles;
 import dev.marston.randomloot.network.TraitToggleSync;
 import dev.marston.randomloot.platform.GameHook;
 import dev.marston.randomloot.platform.GameHooks;
 import dev.marston.randomloot.recipes.TraitAdditionRecipe;
 import dev.marston.randomloot.recipes.TraitRecipeExample;
-import dev.marston.randomloot.loot.modifiers.TraitDispatch;
-import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
 import io.netty.buffer.Unpooled;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -86,7 +77,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.ServerAdvancementManager;
-import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.PackLocationInfo;
@@ -95,56 +85,64 @@ import net.minecraft.server.packs.PathPackResources;
 import net.minecraft.server.packs.repository.PackSource;
 import net.minecraft.server.packs.resources.MultiPackResourceManager;
 import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.entity.EntityTypes;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Pose;
-import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.monster.Shulker;
-import net.minecraft.world.entity.projectile.hurtingprojectile.LargeFireball;
-import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.item.CreativeModeTab;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.Items;
+import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.stats.Stats;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.item.component.BlocksAttacks;
-import net.minecraft.world.item.component.ItemAttributeModifiers;
-import net.minecraft.world.item.component.ItemContainerContents;
-import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.cow.Cow;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Shulker;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.projectile.FishingHook;
+import net.minecraft.world.entity.projectile.hurtingprojectile.LargeFireball;
 import net.minecraft.world.inventory.AnvilMenu;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.SmithingMenu;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.BlocksAttacks;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
+import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.SmithingRecipeInput;
-import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.equipment.Equippable;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DispenserBlock;
+import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.entity.DispenserBlockEntity;
+import net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity;
+import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.RotatedPillarBlock;
-import net.minecraft.world.level.block.DispenserBlock;
-import net.minecraft.world.level.block.entity.DispenserBlockEntity;
-import net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import org.apache.commons.io.FileUtils;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -2579,11 +2577,11 @@ public final class GameTestBodies {
 	public static void cooldownStartsWhenSomethingHappens(GameTestHelper helper) {
 		withPack(helper, writePack("cool/randomloot/trait/ward.json", """
 				{ "name": "Ward", "description": "x", "fits": ["#armor"],
-				  "effects": [{ "type": "reduce_damage", "share": 0.5, "damage_type": "#minecraft:is_fire",
+				  "effects": [{ "type": "change_damage", "on": "hurt", "reduce": 0.5, "damage_type": "#minecraft:is_fire",
 				                "cooldown": 60 }] }
 				""", "cool/randomloot/trait/fell.json", """
 				{ "name": "Fell", "description": "x", "fits": ["axe"],
-				  "effects": [{ "type": "fell_tree", "max": 8, "when": "always", "cooldown": 60 }] }
+				  "effects": [{ "type": "break_blocks", "on": "block_break", "shape": "tree", "max": 8, "cooldown": 60 }] }
 				""", "cool/randomloot/trait/strike.json", """
 				{ "name": "Strike", "description": "x", "fits": ["sword"],
 				  "effects": [{ "type": "bonus_damage", "on": "hit", "when": { "target": "full_health" }, "share": 0.5,
@@ -3302,7 +3300,7 @@ public final class GameTestBodies {
 				                "into": "minecraft:obsidian" }] }""",
 				"do/randomloot/trait/tap.json", """
 				{ "name": "Tap", "description": "x", "fits": ["#any"],
-				  "effects": [{ "type": "mine_vein", "on": "use_on_block", "reach": 5 }] }""",
+				  "effects": [{ "type": "break_blocks", "on": "use_on_block", "shape": "vein", "reach": 5 }] }""",
 				"do/randomloot/trait/wisp.json", """
 				{ "name": "Wisp", "description": "x", "fits": ["#any"],
 				  "effects": [{ "type": "light_fire", "on": "hit", "target": "target", "block": "minecraft:soul_fire" }] }"""), () -> {
@@ -3372,7 +3370,7 @@ public final class GameTestBodies {
 	public static void effectsRespectProtection(GameTestHelper helper) {
 		withPack(helper, writePack("do/randomloot/trait/wide.json", """
 				{ "name": "Wide", "description": "x", "fits": ["#any"],
-				  "effects": [{ "type": "mine_area", "on": "block_break", "radius": 2, "when": "always" }] }""",
+				  "effects": [{ "type": "break_blocks", "on": "block_break", "shape": "area", "radius": 2 }] }""",
 				"do/randomloot/trait/frost.json", """
 				{ "name": "Frost", "description": "x", "fits": ["#any"],
 				  "effects": [{ "type": "freeze_water", "on": "jump", "radius": 2 }] }""",
@@ -3510,7 +3508,7 @@ public final class GameTestBodies {
 				  "effects": [{ "type": "change_damage", "on": "hurt", "max": 2, "cooldown": 100 }] }
 				""", "dmg/randomloot/trait/immune.json", """
 				{ "name": "Immune", "description": "x", "fits": ["#armor"],
-				  "effects": [{ "type": "reduce_damage", "share": 1 }] }
+				  "effects": [{ "type": "change_damage", "on": "hurt", "reduce": 1 }] }
 				"""), () -> {
 			enablePvp(helper);
 			ItemStack heavy = newTool(ToolType.SWORD, "dmg:heavy");
@@ -3626,7 +3624,7 @@ public final class GameTestBodies {
 				                "block_type": "minecraft:stone", "when": ["crouching", "always"], "cost": 3 }] }
 				""", "if/randomloot/trait/vein.json", """
 				{ "name": "Vein", "description": "x", "fits": ["pickaxe"],
-				  "effects": [{ "type": "mine_vein", "when": "standing" }] }
+				  "effects": [{ "type": "break_blocks", "on": "block_break", "shape": "vein", "when": "standing" }] }
 				"""), () -> {
 			ItemStack swift = newTool(ToolType.PICKAXE, "if:swift");
 			ServerPlayer player = survivalPlayerHolding(helper, swift);
@@ -3797,44 +3795,46 @@ public final class GameTestBodies {
 		helper.succeed();
 	}
 
+	/** Berserk, Crowd Pleaser, Fierce and Soulbound are plain bonus damage with a number or condition from the game. */
+	public static void bonusDamageFollowsTheGame(GameTestHelper helper) {
+		ServerPlayer player = survivalPlayerHolding(helper, newTool(ToolType.SWORD));
+		LivingEntity target = helper.spawn(EntityTypes.IRON_GOLEM, new BlockPos(1, 2, 1));
+		helper.spawn(EntityTypes.IRON_GOLEM, new BlockPos(2, 2, 1));
+		helper.spawn(EntityTypes.COW, new BlockPos(1, 2, 2));
+		player.setHealth(5);
+		assertBonus(helper, player, target, "bezerk", 0.05f * 3);
+		assertBonus(helper, player, target, "crowd_pleaser", 0.05f);
+		assertBonus(helper, player, target, "fierce", 0.5f * 0.5f);
+		assertBonus(helper, player, target, "soulbound", 0.15f);
+		player.setHealth(20);
+		assertBonus(helper, player, target, "bezerk", 0);
+		helper.succeed();
+	}
+
+	private static void assertBonus(GameTestHelper helper, ServerPlayer player, LivingEntity target, String trait, float share) {
+		ItemStack sword = newTool(ToolType.SWORD, trait);
+		LootUtils.setOwnerUUID(sword, player.getStringUUID());
+		sword.setDamageValue(sword.getMaxDamage() / 2);
+		player.setItemInHand(InteractionHand.MAIN_HAND, sword);
+		float expected = LootItem.getAttackDamage(sword, ToolType.SWORD) * share;
+		target.setHealth(target.getMaxHealth());
+		TraitDispatch.hit(sword, target, player);
+		float lost = target.getMaxHealth() - target.getHealth();
+		helper.assertTrue(Math.abs(lost - expected) < 0.05f, trait + " should add " + expected + " damage, added " + lost);
+	}
+
 	/**
-	 * Melting smelts the whole dropped stack. A smelting recipe's result is for one
-	 * input item, so replacing the drop with it turned copper ore's 2-5 raw copper (or
-	 * any Fortune stack) into a single ingot.
+	 * Melting smelts every dropped item. A smelting recipe's result is for one input item,
+	 * so using it as it is would turn copper ore's 2-5 raw copper into a single ingot.
 	 */
 	public static void meltingKeepsStackCount(GameTestHelper helper) {
-		BlockPos relative = new BlockPos(1, 1, 1);
-		helper.setBlock(new BlockPos(1, 0, 1), Blocks.STONE);
-		BlockPos absolute = helper.absolutePos(relative);
 		ItemStack pick = newTool(ToolType.PICKAXE, "melting");
 		ServerPlayer player = survivalPlayerHolding(helper, pick);
-
-		ItemEntity raw = new ItemEntity(helper.getLevel(), absolute.getX() + 0.5, absolute.getY() + 0.5,
-				absolute.getZ() + 0.5, new ItemStack(Items.RAW_COPPER, 5));
-		raw.setDeltaMovement(Vec3.ZERO);
-		// Melting waits 50 ms of wall-clock time and then skips drops older than 10
-		// ticks. The gametest server ticks flat out, so that can be hundreds of ticks
-		// and the pass came down to how long the rest of the batch took. An ageless
-		// item takes the tick rate out of it.
-		raw.setUnlimitedLifetime();
-		helper.getLevel().addFreshEntity(raw);
-
-		TraitDispatch.blockBroken(pick, Blocks.COPPER_ORE.defaultBlockState(), absolute, player);
-
-		// Melting runs a moment after the break so the drops exist; poll for it.
-		helper.succeedWhen(() -> {
-			int ingots = 0;
-			int stillRaw = 0;
-			for (ItemEntity item : helper.getEntities(EntityTypes.ITEM, relative, 2.0)) {
-				if (item.getItem().is(Items.COPPER_INGOT)) {
-					ingots += item.getItem().getCount();
-				} else if (item.getItem().is(Items.RAW_COPPER)) {
-					stillRaw += item.getItem().getCount();
-				}
-			}
-			helper.assertTrue(stillRaw == 0, "the raw copper should have been smelted");
-			helper.assertTrue(ingots == 5, "5 raw copper should smelt into 5 ingots, got " + ingots);
-		});
+		List<ItemStack> drops = TraitDispatch.blockDrops(Blocks.COPPER_ORE.defaultBlockState(),
+				helper.absolutePos(new BlockPos(1, 1, 1)), player, pick, List.of(new ItemStack(Items.RAW_COPPER, 5)));
+		helper.assertTrue(drops.size() == 1 && drops.getFirst().is(Items.COPPER_INGOT) && drops.getFirst().getCount() == 5,
+				"5 raw copper should smelt into 5 ingots, got " + drops);
+		helper.succeed();
 	}
 
 	/**

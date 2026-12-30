@@ -1,7 +1,7 @@
 {
   "name": "Soulbound",
   "color": "dark_purple",
-  "description": "Grants {damage:percent}% bonus damage and mining speed when wielded by the original owner.",
+  "description": "Grants {share:percent}% bonus damage and mining speed when wielded by the original owner.",
   "fits": [
     "#hand_held"
   ],
@@ -10,9 +10,15 @@
   ],
   "effects": [
     {
-      "type": "owner_bonus",
-      "damage": 0.15,
-      "speed": 0.15
+      "type": "bonus_damage",
+      "on": "hit",
+      "when": "owner",
+      "share": 0.15
+    },
+    {
+      "type": "stat_boost",
+      "when": "owner",
+      "share": 0.15
     }
   ]
 }

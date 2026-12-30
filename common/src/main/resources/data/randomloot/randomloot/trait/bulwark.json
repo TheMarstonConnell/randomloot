@@ -14,12 +14,13 @@
   ],
   "effects": [
     {
-      "type": "reduce_damage",
-      "share": 0.5,
+      "type": "change_damage",
+      "on": "hurt",
       "chance": {
         "base": 0.1,
         "per_level": 0.1
       },
+      "reduce": 0.5,
       "sound": "minecraft:item.shield.block"
     }
   ]

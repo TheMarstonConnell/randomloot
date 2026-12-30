@@ -11,9 +11,19 @@
   ],
   "effects": [
     {
-      "type": "wear_bonus",
-      "damage": 0.5,
-      "speed": 0.25
+      "type": "bonus_damage",
+      "on": "hit",
+      "share": {
+        "from": "durability_used",
+        "times": 0.5
+      }
+    },
+    {
+      "type": "stat_boost",
+      "share": {
+        "from": "durability_used",
+        "times": 0.25
+      }
     }
   ]
 }

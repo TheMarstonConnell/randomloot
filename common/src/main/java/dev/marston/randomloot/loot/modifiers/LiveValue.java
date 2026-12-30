@@ -1,11 +1,12 @@
 package dev.marston.randomloot.loot.modifiers;
 
 import dev.marston.randomloot.loot.LootUtils;
-import com.google.gson.JsonParseException;
+import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 import java.util.function.ToDoubleFunction;
 import java.util.function.ToIntBiFunction;
 import net.minecraft.world.entity.LivingEntity;
@@ -13,7 +14,6 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
-import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
 
 /**
  * A number in a trait definition that follows something in the game:
@@ -62,6 +62,8 @@ final class LiveValue implements LevelValue {
 		NEARBY_MONSTERS(null),
 		NEARBY_PLAYERS(null),
 		NEARBY_ENTITIES(null),
+		/** How many more of the target's kind are around it. */
+		TARGET_CROWD(null, Trigger.WITH_TARGET),
 		COUNTER(null),
 		TRAIT_PIECES(null),
 		TRAIT_LEVELS(null);
@@ -83,14 +85,19 @@ final class LiveValue implements LevelValue {
 	/** Far beyond anything useful, and small enough that arithmetic on it stays sane. */
 	private static final double LIMIT = 1_000_000;
 
+	/** What needs no holder. */
+	static final Set<Source> ABOUT_GEAR = Set.of(Source.DURABILITY, Source.DURABILITY_USED, Source.GEAR_LEVEL, Source.TRAIT_LEVEL);
+
 	private final ToDoubleFunction<Moment> source;
+	private final LevelValue power;
 	private final LevelValue times;
 	private final LevelValue plus;
 	private final LevelValue min;
 	private final LevelValue max;
 
-	private LiveValue(ToDoubleFunction<Moment> source, LevelValue times, LevelValue plus, LevelValue min, LevelValue max) {
+	private LiveValue(ToDoubleFunction<Moment> source, LevelValue power, LevelValue times, LevelValue plus, LevelValue min, LevelValue max) {
 		this.source = source;
+		this.power = power;
 		this.times = times;
 		this.plus = plus;
 		this.min = min;
@@ -99,7 +106,7 @@ final class LiveValue implements LevelValue {
 
 	/** Reads {@code from} with everything that scales it. */
 	static LiveValue read(JsonFields f) {
-		return new LiveValue(source(f), f.still("times", 1), f.still("plus", 0),
+		return new LiveValue(source(f), f.still("power", 1), f.still("times", 1), f.still("plus", 0),
 				f.has("min") ? f.still("min", 0) : LevelValue.constant((float) -LIMIT),
 				f.has("max") ? f.still("max", 0) : LevelValue.constant((float) LIMIT));
 	}
@@ -112,6 +119,11 @@ final class LiveValue implements LevelValue {
 		case NEARBY_MONSTERS -> nearby(f, source, Monster.class);
 		case NEARBY_PLAYERS -> nearby(f, source, Player.class);
 		case NEARBY_ENTITIES -> nearby(f, source, LivingEntity.class);
+		case TARGET_CROWD -> {
+			LevelValue radius = radius(f);
+			yield m -> m.event().other() == null ? 0 : count(m.event().other(), LivingEntity.class, Math.round(radius.at(m)),
+					entity -> entity.getType() == m.event().other().getType());
+		}
 		case COUNTER -> {
 			String name = f.counter("counter");
 			f.countersRead.putIfAbsent(name, f.at("counter"));
@@ -150,6 +162,7 @@ final class LiveValue implements LevelValue {
 	public float at(Moment moment) {
 		int step = moment.trait().step();
 		double from = Math.clamp(this.source.applyAsDouble(moment), -LIMIT, LIMIT);
+		from = Math.clamp(Math.pow(from, this.power.at(step)), -LIMIT, LIMIT);
 		double value = Math.min(Math.max(from * this.times.at(step) + this.plus.at(step), this.min.at(step)), this.max.at(step));
 		return Double.isNaN(value) ? 0 : (float) Math.clamp(value, -LIMIT, LIMIT);
 	}
@@ -188,19 +201,18 @@ final class LiveValue implements LevelValue {
 	private static long lastSweep;
 
 	private static ToDoubleFunction<Moment> nearby(JsonFields f, Source kind, Class<? extends LivingEntity> type) {
-		f.refuseLive("radius");
-		LevelValue reach = f.atMost("radius", f.count("radius", 8, 1), JsonFields.MAX_REACH);
+		LevelValue reach = radius(f);
 		return m -> {
 			int radius = Math.round(reach.at(m));
 			// The counts are the server's.
 			if (m.event().on() != On.HOLD || m.event().level().isClientSide()) {
-				return count(m, type, radius);
+				return count(holder(m), type, radius, entity -> true);
 			}
 			long time = m.event().level().getGameTime();
 			Count key = new Count(holder(m).getUUID(), kind, radius);
 			Counted counted = COUNTS.get(key);
 			if (counted == null || counted.expired(time)) {
-				counted = new Counted(time, count(m, type, radius));
+				counted = new Counted(time, count(holder(m), type, radius, entity -> true));
 				if (time < lastSweep || time >= lastSweep + COUNT_LASTS) {
 					COUNTS.values().removeIf(old -> old.expired(time));
 					lastSweep = time;
@@ -211,10 +223,14 @@ final class LiveValue implements LevelValue {
 		};
 	}
 
-	private static int count(Moment moment, Class<? extends LivingEntity> type, int radius) {
-		LivingEntity holder = holder(moment);
-		return moment.event().level().getEntitiesOfClass(type,
-				AABB.ofSize(holder.position(), 2 * radius, 2 * radius, 2 * radius),
-				entity -> entity != holder && entity.isAlive() && !entity.isSpectator()).size();
+	private static LevelValue radius(JsonFields f) {
+		f.refuseLive("radius");
+		return f.atMost("radius", f.count("radius", 8, 1), JsonFields.MAX_REACH);
+	}
+
+	/** How many are around {@code center}, without itself. */
+	private static int count(LivingEntity center, Class<? extends LivingEntity> type, int radius, Predicate<LivingEntity> wanted) {
+		return center.level().getEntitiesOfClass(type, AABB.ofSize(center.position(), 2 * radius, 2 * radius, 2 * radius),
+				entity -> entity != center && entity.isAlive() && !entity.isSpectator() && wanted.test(entity)).size();
 	}
 }

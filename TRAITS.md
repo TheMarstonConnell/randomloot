@@ -140,6 +140,7 @@ A field marked ↑ can also follow something in the game while it is played. Thi
 | Field | What it is |
 |---|---|
 | `from` | What to follow, from the table below. |
+| `power` ↑ | What to raise it to first. Default 1; `-1` is one divided by it. |
 | `times` ↑ | What to multiply it by. Default 1. |
 | `plus` ↑ | What to add after that. Default 0. |
 | `min` ↑, `max` ↑ | The least and the most it can become. |
@@ -159,6 +160,7 @@ These four take only the forms of the section above, not another `from`.
 | `trait_pieces` | How many pieces the holder has in use, held and worn, with this trait, or with the one named by `trait`. |
 | `trait_levels` | The levels of that trait on all those pieces, added up. |
 | `random` | A new number from 0 to 1 each time. |
+| `target_crowd` | How many more of the target's kind are within `radius` (8, at most 64) of it. |
 | `nearby_monsters`, `nearby_players`, `nearby_entities` | How many are within `radius` (8, at most 64) of the holder, who does not count. |
 | `counter` | One of the trait's [counters](#counters), named by `counter`. |
 | `damage` | With `hit`, `critical_hit`, `hurt` and `shield_block`: the damage dealt, about to be taken, or blocked. |
@@ -168,7 +170,7 @@ These four take only the forms of the section above, not another `from`.
 
 A number stops at 0 where a negative one makes no sense, a chance stays from 0 to 1, and a radius or distance stops at 64 blocks, or 16 where the effect looks at every block in it. `stat_boost` can follow the game on tools only, and then changes the mining speed of whoever holds it; use `attribute` for armor. The `interval` of a `count` on `hold` and the bounds in the table above cannot.
 
-Some settings stay on gear as they were when it was made, such as Veiny's `reach`. That is only so for a plain number: one that grows or follows the game always comes from the file.
+Some settings stay on gear as they were when it was made, such as `break_blocks` with `keep_size`, which Veiny uses. That is only so for a plain number: one that grows or follows the game always comes from the file.
 
 ### Placeholders
 
@@ -283,10 +285,10 @@ Every effect takes these, except `stat_boost`. `unbreaking` takes only `when`, a
 | Field | What it is |
 |---|---|
 | `chance` ↑ | From 0 to 1. Default 1. |
-| `cooldown` ↑ | Seconds before the effect can happen again for the same player, on any of their gear. It starts when the effect does something (for `pull_drops` and `smelt_drops`, every time, so add a `block_type`), and a restart or `/reload` clears it. |
+| `cooldown` ↑ | Seconds before the effect can happen again for the same player, on any of their gear. It starts when the effect does something (for `pull_drops`, every time, so add a `block_type`), and a restart or `/reload` clears it. |
 | `interval` ↑ | With `hold`: seconds between runs. |
 | `every` ↑ | Only every so many times that all the other conditions hold: `10` is every 10th hit. Counted on the gear. Not with `hold`. |
-| `when` | A state, a [question](#asking-more-with-when), or a list that must all hold. The states are `always`, `crouching`, `standing` (not crouching), `sprinting`, `airborne`, `full_health`, `on_fire`, `in_water`, `underwater`, `in_rain`, `day`, `night`, `clear`, `raining`, `thundering` and [`first_of_set`](#sets-of-gear). |
+| `when` | A state, a [question](#asking-more-with-when), or a list that must all hold. The states are `always`, `crouching`, `standing` (not crouching), `sprinting`, `airborne`, `full_health`, `owner` (the first to get the gear), `on_fire`, `in_water`, `underwater`, `in_rain`, `day`, `night`, `clear`, `raining`, `thundering` and [`first_of_set`](#sets-of-gear). |
 | `target_type` | With an event that has a `target`: only when the other entity is one of these ids or `#tags`. |
 | `block_type` | Only for these block ids or `#tags`: the block broken or clicked, and for other events the one the holder stands on. |
 | `requirements` | Any vanilla [loot condition](https://minecraft.wiki/w/Predicate). `this` is the holder and `target_entity` is the other entity. |
@@ -316,7 +318,7 @@ Wherever `when` takes a state, it also takes an object with one of these:
 | `{ "biome": "#minecraft:is_ocean" }` | The holder is in one of these biome ids or `#tags`. |
 | `{ "dimension": "minecraft:the_nether" }` | The holder is in one of these dimensions. |
 | `{ "item_type": "minecraft:cod" }` | With `eat`, `pickup`, `fish` and `trade`: the item is one of these ids or `#tags`. Of several caught at once, the first. |
-| `{ "target": "full_health" }` | With an event that has a `target`: the other entity is in one of the states above, except `first_of_set`. After a hit, `full_health` is about before it landed. |
+| `{ "target": "full_health" }` | With an event that has a `target`: the other entity is in one of the states above, except `owner` and `first_of_set`. After a hit, `full_health` is about before it landed. |
 | `{ "holder": "full_health" }` | The holder is. The same as the state by itself. |
 | `{ "target_type": … }`, `{ "block_type": … }`, `{ "requirements": … }` | The condition of that name holds. |
 
@@ -383,20 +385,12 @@ These work with any `on`, except where it says so. One with a usual event needs 
 | `explode` | Explodes at the block, or at the target. | `power` ↑ (4, at most 128) | `block_break` |
 | `throw_fireball` | Throws a fireball where the holder looks, or at the target. | `power` ↑ (1, at most 64), `cost` ↑ (20) | `use` |
 | **Damage to anyone but the holder** | | | |
-| `bonus_damage` | Deals extra damage. | `share` ↑ of the weapon's damage, `amount` ↑, or both | |
+| `bonus_damage` | Deals extra damage. With `hurt` or `shield_block` it is thorns damage. | `share` ↑ of the weapon's damage, `amount` ↑, or both | |
 | `execute` | Kills the target. Say below what health with [`when`](#asking-more-with-when). | | `hit` |
 | `combo` | Bonus damage when it happens in quick succession. | `share` ↑, `seconds` ↑ (2) | `hit` |
-| `crowd_bonus` | Bonus damage for each nearby mob of the same kind. | `per_mob` ↑, `max` ↑ (0.5), `radius` ↑ (10) | `hit` |
-| `low_health_bonus` | Bonus damage as the holder's health drops. | `scale` ↑ | `hit` |
 | `most_killed_bonus` | Bonus damage to the kind of mob the weapon has killed most. A kill only counts when the conditions hold. `on` has to include `kill`. | `share` ↑ | `hit`, `kill` |
-| `owner_bonus` | Damage and mining speed for the gear's first owner. `on` and the conditions only affect the damage. | `damage` ↑ (0), `speed` ↑ (0) | `hit` |
-| `wear_bonus` | Grows as durability drops. `on` and the conditions only affect the damage. | `damage` ↑ (0), `speed` ↑ (0) | `hit` |
-| `reflect_damage` | Deals a share of the event's `amount`: of the damage taken, blocked or dealt, or of the blocks fallen. | `share` ↑ | `hurt`, to the attacker |
 | **Blocks** | | | |
-| `break_blocks` | Breaks more blocks in a [shape](#shapes-of-blocks). | `shape`, its size, `blocks`, `except`, `max` ↑ (64) | `block_break` |
-| `mine_vein` | Mines connected blocks of the same kind. | `reach` ↑ (5) | `block_break`, crouching |
-| `mine_area` | Mines a flat square of what the tool is right for. | `radius` ↑ (1, which is 3x3), `blocks` (any) | `block_break`, crouching |
-| `fell_tree` | Breaks connected blocks. | `blocks` (`#minecraft:logs`), `max` ↑ (64) | `block_break` |
+| `break_blocks` | Breaks more blocks in a [shape](#shapes-of-blocks). | `shape`, its size, `blocks`, `except`, `max` ↑ (64), `keep_size` (false: gear keeps the size it was made with) | `block_break` |
 | `change_blocks` | Turns blocks [into another](#changing-blocks). | `into`, `blocks` (any but air), `except`, `radius` ↑ (0), `max` ↑ (64) | |
 | `freeze_water` | Freezes water underfoot, or turns the top of other `blocks` into something. | `radius` ↑, `blocks` (still water), `into` (`frosted_ice`, which melts) | `hold` |
 | `light_fire` | Lights a fire. | `block` (the fire that burns there), `cost` ↑ (2) | `use_on_block`, crouching |
@@ -405,12 +399,10 @@ These work with any `on`, except where it says so. One with a usual event needs 
 | `highlight_blocks` | Makes blocks glow through walls. | `blocks`, `except`, `radius` ↑ (10, at most 16), `seconds` ↑ (5) | `hold` |
 | **Items and experience** | | | |
 | `pull_drops` | Brings the drops to the player. | `items` (any) | `block_break` |
-| `smelt_drops` | Smelts the drops. | `items` (any) | `block_break` |
 | `find_loot` | Drops loot from a table. | `loot_table`, `blocks` (any) | `block_break` |
 | `pull_items` | Pulls in nearby items. | `radius` ↑, `speed` ↑ (0.15) | `hold` |
 | `block_experience` | Gives a player experience every few times it happens. Not with `hold`. | `blocks` ↑ (10), `experience` ↑ (3) | `block_break` |
 | **The holder and their gear** | | | |
-| `well_fed` | Hits harder, and mines faster while held, from `hunger` food upwards. Below that, mines slower. | `share` ↑, `hunger` ↑ (10 of 20), `slow_when_hungry` (true) | `hit`, `hold` |
 | `self_repair` | Repairs the gear. | `points` ↑ (1), `whispers` (false), `whisper_chance` ↑ (0.2) | `hold` |
 | `damage_item` | Costs the gear durability. Always happens to the `holder`. | `points` ↑ (1) | |
 | `count` | Changes a [counter](#counters). Always happens to the `holder`. | `counter`, `add` ↑ (1) or `set` ↑, `max` ↑, `expires_after` ↑ (never), `tooltip` | |
@@ -423,7 +415,7 @@ These work with any `on`, except where it says so. One with a usual event needs 
 - **To the holder:** `block_experience`, `teleport`, `break_blocks`, `bone_meal`, `freeze_water`, `highlight_blocks`, `pull_items`, `extend_effects` and `self_repair` happen to the holder unless you set a `target`, on every event. The holder is still the one who breaks and places blocks.
 - **Weapon damage:** a `share` is of the gear's own damage, or for armor, of whatever the holder has in hand.
 
-- **Limits:** a distance or radius is at most 64 blocks, and the radius of `mine_area`, `break_blocks`, `change_blocks`, `freeze_water`, `bone_meal` and `highlight_blocks` at most 16. One run changes at most 4,096 blocks. A trait that asks for more is refused.
+- **Limits:** a distance or radius is at most 64 blocks, and the radius of `break_blocks`, `change_blocks`, `freeze_water`, `bone_meal` and `highlight_blocks` at most 16. One run changes at most 4,096 blocks. A trait that asks for more is refused.
 - **Protection:** these effects never break, place or change blocks where the player may not, such as in spawn protection or outside the world border, and do nothing for a mob that has the gear. Mining effects do break blocks with contents, such as chests, and the contents drop as usual. Explosions, fireballs and functions follow their own rules.
 
 #### Changing blocks
@@ -489,7 +481,7 @@ The effects inside take no `on` of their own, but do take a `target`, a `cost` a
 | `area` | A square in front of the player. | `radius` ↑ (1, which is 3x3, at most 16) and `depth` ↑ (1) in layers |
 | `line` | Straight ahead, past the first block. | `length` ↑ (5) |
 
-Without `blocks`, `area` and `line` take whatever the tool is right for. `max` ↑ is the most blocks at once, up to 4096. Each block costs a point of durability, and blocks that cannot be broken, such as bedrock, stay. Unless the event is `block_break`, the first block breaks too. Unlike `mine_area` and `mine_vein`, there is no need to crouch unless you say so with `when`.
+Without `blocks`, `area` and `line` take whatever the tool is right for. `max` ↑ is the most blocks at once, up to 4096. Each block costs a point of durability, and blocks that cannot be broken, such as bedrock, stay. Unless the event is `block_break`, the first block breaks too. Add `"when": "crouching"` to let players choose, as Veiny and Excavator do.
 
 ### Changing the hit and the drops
 
@@ -497,7 +489,7 @@ These change the damage or the drops themselves. They need an `on`, take the [co
 
 | Type | `on` | What it does | Its fields |
 |---|---|---|---|
-| `change_damage` | `hit`, `hurt` | Changes the damage of the hit: times `multiply`, plus `add`, and then no more than `max`. | `multiply` ↑ (1), `add` ↑ (0), `max` ↑, and with only `hurt`, `damage_type` (a `#tag`) |
+| `change_damage` | `hit`, `hurt` | Changes the damage of the hit: less the share `reduce`, times `multiply`, plus `add`, and then no more than `max`. | `reduce` ↑ (0), `multiply` ↑ (1), `add` ↑ (0), `max` ↑, `sound`, and with only `hurt`, `damage_type` (a `#tag`) |
 | `multiply_drops` | `block_break`, `kill` | Drops more, less, or with 0 nothing. A part is a chance: `1.5` of one item is one or two. | `times` ↑, `items`, `except` |
 | `replace_drops` | `block_break`, `kill` | Drops another item in place of each one: `with`, or with `"smelted": true` what it smelts into. | `with` or `smelted`, `items`, `except` |
 | `add_drops` | `block_break`, `kill` | Drops something more. | `item` and `count` ↑ (1), or `loot_table` |
@@ -525,10 +517,9 @@ These change the damage or the drops themselves. They need an `on`, take the [co
 
 | Type | What it does | Its fields | When |
 |---|---|---|---|
-| `reduce_damage` | Takes a share off the damage. | `share` ↑, `sound`, and with only `hurt`, `damage_type` (a `#tag`) | `hurt` if left out, or `hit` |
 | `attribute` | Changes an attribute of the holder, such as reach or speed. | `attribute`, `amount` ↑, `operation` (`add_value`), `fluctuates` ↑ | In use, while its `when` holds |
 | `unbreaking` | Has a chance to spend no durability. | `chance` ↑ | In use, while its `when` holds |
-| `stat_boost` | Raises mining speed, or armor's defense. | `share` ↑ | Always |
+| `stat_boost` | Raises mining speed, or armor's defense. | `share` ↑ | Always, or on tools while its `when` holds |
 
 None of them can be in a group.
 

@@ -27,7 +27,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
-import org.jspecify.annotations.Nullable;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * One effect of a trait on one piece of gear. What it does is in the functions below, which
@@ -46,12 +46,6 @@ public final class TraitEffect {
 	@FunctionalInterface
 	interface Change<T> {
 		T of(TraitEvent event, T from);
-	}
-
-	/** What the gear's stats are multiplied by. */
-	@FunctionalInterface
-	interface Speed {
-		float of(ItemStack gear, @Nullable LivingEntity holder);
 	}
 
 	/** The events being answered. An effect that sets off its own event would never stop. */
@@ -84,8 +78,9 @@ public final class TraitEffect {
 	Change<Float> damage;
 	@Nullable
 	Change<List<ItemStack>> drops;
+	/** A share added to the gear's stats. */
 	@Nullable
-	Speed speed;
+	LevelValue speed;
 	/** Whether {@link #speed} depends on the holder, so that only mining can ask for it. */
 	boolean heldSpeed;
 	/** The chance to spare a point of durability. */
@@ -289,9 +284,14 @@ public final class TraitEffect {
 		if (amount <= 0.0f || !(hurtee.level() instanceof ServerLevel level)) {
 			return false;
 		}
-		hurtee.damageCooldownTime = 0;
 		LivingEntity hurter = event.holder();
-		DamageSource source = hurter instanceof Player player ? hurter.damageSources().playerAttack(player)
+		// Hitting back is no attack, and no hit of the holder's has started a damage cooldown.
+		boolean back = event.on() == On.HURT || event.on() == On.SHIELD_BLOCK;
+		if (!back) {
+			hurtee.damageCooldownTime = 0;
+		}
+		DamageSource source = back ? hurter.damageSources().thorns(hurter)
+				: hurter instanceof Player player ? hurter.damageSources().playerAttack(player)
 				: hurter.damageSources().mobAttack(hurter);
 		boolean outer = dealingBonus;
 		dealingBonus = true;

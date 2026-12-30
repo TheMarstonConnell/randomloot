@@ -1,6 +1,5 @@
 package dev.marston.randomloot.loot.modifiers;
 
-import static dev.marston.randomloot.loot.modifiers.TraitEffect.dealBonusDamage;
 import static dev.marston.randomloot.loot.modifiers.TraitEffect.weaponDamage;
 import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.SOUND;
 import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.action;
@@ -41,7 +40,6 @@ import net.minecraft.util.Util;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
@@ -137,29 +135,6 @@ final class HolderEffects {
 					}
 				}
 				return acted;
-			};
-		});
-		// Left out, its target is the enemy of a hit and the holder of the rest.
-		action("well_fed", Set.of(On.HIT, On.HOLD), Target.HOLDER, 0, When.ALWAYS, (f, trigger) -> {
-			LevelValue share = f.level("share");
-			LevelValue hunger = f.level("hunger", 10);
-			boolean slowWhenHungry = f.flag("slow_when_hungry", true);
-			boolean anybody = !f.has("target");
-			return fx -> fx.act = (event, chosen) -> {
-				LivingEntity subject = anybody && event.other() != null ? event.other() : chosen;
-				// Somebody without a stomach is always well fed.
-				boolean fed = !(event.holder() instanceof Player player) || player.getFoodData().getFoodLevel() >= fx.at(hunger);
-				if (subject != event.holder()) {
-					// Being hungry cannot weaken a hit that has landed, so that only slows mining.
-					return fed && dealBonusDamage(event, subject, weaponDamage(event) * fx.at(share));
-				}
-				if (!(subject instanceof Player) || !fed && !slowWhenHungry) {
-					return false;
-				}
-				// Renewed every tick while held; anything else happens once, so it lasts a while.
-				subject.addEffect(new MobEffectInstance(fed ? MobEffects.HASTE : MobEffects.MINING_FATIGUE,
-						event.on() == On.HOLD ? 2 : 100, 0, true, false));
-				return true;
 			};
 		});
 		action("ignite", (f, trigger) -> {
@@ -437,18 +412,26 @@ final class HolderEffects {
 			};
 		}, f -> Conditions.read(f, Set.of(On.HOLD), When.ALWAYS));
 		passive("stat_boost", f -> {
-			if (f.has("when")) {
-				throw new JsonParseException(f.at("when") + " does not work here; attribute takes one");
+			if (f.has("when") && f.onArmor) {
+				throw new JsonParseException(f.at("when") + " only works on tools here; use attribute for armor");
 			}
 			LevelValue share = f.level("share");
 			if (share.isLive() && f.onArmor) {
 				throw new JsonParseException(f.at("share") + " can only follow something in the game on tools; use attribute for armor");
 			}
+			boolean held = f.has("when") || !LiveValue.ABOUT_GEAR.containsAll(f.live);
 			return fx -> {
-				fx.heldSpeed = share.isLive();
-				fx.speed = (gear, holder) -> 1.0f + fx.at(share);
+				fx.heldSpeed = held;
+				fx.speed = share;
 			};
-		}, Conditions::when);
+		}, f -> {
+			Conditions conditions = Conditions.when(f);
+			if (!conditions.knownToClient()) {
+				// The client works out its own mining speed.
+				throw new JsonParseException(f.at("when") + " asks something only the server knows, which cannot change mining speed");
+			}
+			return conditions;
+		});
 		passive("unbreaking", f -> {
 			LevelValue chance = f.chance("chance");
 			return fx -> fx.spared = chance;
