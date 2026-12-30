@@ -32,8 +32,8 @@ ACCENTS = {
     1: {"a": "44444c", "b": "74747f", "c": "a9a9b5"},                                  # iron
     2: {"r": "8a1020", "s": "d42a3a", "t": "ff8a86", "w": "f1e9d8", "x": "cdbfa2", "k": "4a3a2a"},  # ruby, ermine
     3: {"l": "44290f", "m": "6b4424", "n": "8f6038", "g": "c4ffd6"},                    # leather, cut gem
-    4: {"a": "8fa6bd", "b": "d3e2ee"},                                                  # silver
-    5: {"a": "7a2fae", "p": "d3a2fa", "q": "f6e2ff"},                                   # crystal
+    4: {"a": "8a6424", "b": "c4963c", "c": "f0d27c", "e": "2f8aa8", "g": "7fd0e2", "h": "dcfaff"},     # brass, glass
+    5: {"d": "37333f", "k": "3c1460", "p": "c98cf5", "q": "f3dcff"},                      # rock, crystal
     6: {"e": "3f7a69", "f": "56a18a", "g": "7fc9b0", "h": "f0b078"},                    # patina, rivets
     7: {"u": "b4d8e4", "v": "d8eef6", "w": "f8fdff"},                                   # snow
     8: {"p": "45197f", "q": "7a35d4", "r": "b983ff"},                                   # crying obsidian
@@ -131,7 +131,7 @@ def crimson(s):
     s.stamp("helmet", 5, 8, "b0000b", "b0bb0b", ".0aa0.")
     s.stamp("helmet", 7, 4, "cb", "bb", "bb")
     s.stamp("chestplate", 4, 6, "b......b", "ab....ba", ".ab..ba.", "..abba..", "...ab...")
-    s.stamp("leggings", 4, 8, "bb...bb", "ab...ba")
+    s.stamp("leggings", 4, 8, "bb....bb", "ab....ba")
     s.stamp("boots", 2, 10, "bb........bb", "ab........ba")
 
 
@@ -154,7 +154,7 @@ def gold(s):
     s.stamp("chestplate", 6, 7, "0st0", "0rs0", ".00.")
     s.stamp("chestplate", 4, 11, "00000000")
     s.stamp("leggings", 7, 3, "ss")
-    s.stamp("boots", 4, 4, "ww...ww", "xk...kx")
+    s.stamp("boots", 4, 4, "ww....ww", "xk....kx")
 
 
 def emerald(s):
@@ -173,53 +173,58 @@ def emerald(s):
     s.around("legs", 0, 23, 16, "mmnm")
     s.stamp("helmet", 5, 8, "000000", "..00..", "..00..")
     s.stamp("helmet", 7, 5, "gg", "3g")
-    s.stamp("chestplate", 4, 4, "nm", "mnm", ".mnm", "..mnm", "...mnm", "....mnm")
+    s.stamp("chestplate", 4, 4, "nm", "mnm", ".mnm", "..mnm", "...mnm", "....mnm", ".....mnm")
     s.stamp("chestplate", 4, 11, "mmnggnmm")
-    s.stamp("leggings", 4, 8, "mn...nm")
-    s.stamp("boots", 4, 7, "mn...nm")
+    s.stamp("leggings", 4, 8, "mn....nm")
+    s.stamp("boots", 4, 7, "mn....nm")
 
 
 def azure(s):
-    """Tide guard: silver waves round every hem, a nose guard and side fins."""
-    wave = ["b..a", ".ab."]
-    s.around("top", 40, 21, 16, *wave)
-    s.around("top", 16, 27, 24, *wave)
-    s.around("top", 0, 28, 16, *wave)
-    s.around("legs", 0, 22, 16, *wave)
-    s.stamp("top", 11, 8, "ab", "ab", "ab", "ab", "ab", ".b")
-    s.stamp("top", 0, 9, "b......", "abb....", ".aabbb.", "...aaab")
-    s.stamp("top", 17, 9, "......b", "....bba", ".bbbaa.", "baaa...")
-    s.stamp("helmet", 7, 5, "ab", "ab", "ab", "ab", "ab")
-    s.stamp("chestplate", 4, 10, "b..ab..a", ".ab..ab.")
-    s.stamp("chestplate", 2, 5, "ab........ba")
-    s.stamp("leggings", 4, 8, "b....b.", ".b...b.")
-    s.stamp("boots", 4, 7, "b....b.", ".b...b.")
+    """Deep diver: a brass helmet window, a bolted collar and weighted toes."""
+    s.trim("8a6424")
+    plain = ["33443443", "33344333", "23333332", "22333322", "22233222", "12222221"]
+    s.stamp("top", 8, 0, *["33344333"] * 3, "333cb333", "333ba333", *["33344333"] * 3)
+    for x in (0, 8, 16, 24):
+        s.stamp("top", x, 8, *plain)
+    s.stamp("top", 8, 9, "..bccb..", ".bhhggb.", ".chggga.", ".bgggea.", ".bggeea.", "..aaaa..")
+    s.stamp("top", 2, 10, ".bb.", "bhgb", "bgea", ".aa.")
+    s.stamp("top", 18, 10, ".bb.", "bhgb", "bgea", ".aa.")
+    s.around("top", 16, 21, 24, "bbbb")
+    for x in (20, 32):
+        s.stamp("top", x, 21, "bcbbbbcb", ".abbbba.")
+    s.around("top", 16, 28, 24, "0000")
+    s.stamp("top", 23, 27, "bc", "ab", "aa")
+    s.stamp("top", 4, 29, "bccb", "abba")
+    s.stamp("legs", 1, 20, *["ba"] * 7)
+    s.stamp("legs", 23, 28, "bc", "ab")
+    s.stamp("helmet", 5, 5, ".bccb.", "bhhggb", "bhggeb", "bggeea", ".aaaa.")
+    s.stamp("chestplate", 4, 5, "bcb..bcb", "abbbbbba")
+    s.stamp("chestplate", 4, 11, "000bc000")
+    s.stamp("leggings", 7, 3, "bc")
+    s.stamp("leggings", 4, 5, *["b......b"] * 8)
+    s.stamp("boots", 2, 10, "bc........cb", "ab........ba")
 
 
 def amethyst(s):
-    """Geode: crystals grow from the brow, the shoulders and one hip."""
-    s.stamp("top", 8, 10, "00333300", "20022002", "22222222")
-    s.stamp("top", 12, 0, "..pq", ".apq", ".pqa", "..a.", "....", "..a.", ".pqp", "apqp")
-    s.stamp("top", 12, 8, ".pqa", "..p.")
-    s.stamp("top", 16, 8, "qpa.", "pa..", "a...")
-    s.stamp("top", 24, 8, ".aqp", "..a.")
-    s.stamp("top", 44, 16, "p...", "qpa.", "pqa.", "qp..")
-    s.stamp("top", 40, 20, ".aqp", "..pq", "..ap", "...a")
-    s.stamp("top", 44, 20, "pa..", "a...")
-    s.stamp("top", 52, 20, "..ap", "...a")
-    s.stamp("top", 24, 25, "...p", "..aq", ".pqp", "apqa")
-    s.stamp("top", 28, 25, "a...", "pa..", "qpa.", "pqpa")
-    s.stamp("top", 21, 22, "pa", "a.")
-    s.stamp("top", 34, 23, "ap", ".qa", "a..")
-    s.stamp("top", 4, 28, "..p.", ".aqa", ".pqp")
-    s.stamp("top", 0, 28, "...a", ".pa.", "aqp.")
-    s.stamp("legs", 4, 21, "p...", "qa..", "p...")
-    s.stamp("helmet", 5, 7, "033330", "200002", "222222")
-    s.stamp("helmet", 9, 4, "pq", "apqp", "..ap")
-    s.stamp("chestplate", 2, 4, "pq........qp", "ap........pa")
-    s.stamp("chestplate", 9, 9, "..p", ".aq", ".qp", "pqa")
-    s.stamp("leggings", 4, 8, "p....p.", "qa...qa", "p....p.")
-    s.stamp("boots", 3, 9, "p........p", "qa......aq")
+    """Geode: dark rock split open on the chest, with crystals growing up from the hems."""
+    s.trim("37333f")
+    s.stamp("top", 8, 0, "33333333", *["34444443"] * 6, "33333333")
+    s.stamp("top", 0, 8, "44443333", "44433333", "44333332", "43333322", "33333222", "33332222", "33322222")
+    s.stamp("top", 16, 8, "33334444", "33333444", "23333344", "22333334", "22233333", "22223333", "22222333")
+    s.stamp("top", 24, 8, "44433444", "43333334", "33333333", "33333333", "23333332", "22333322", "12222221")
+    s.stamp("top", 8, 8, "33dpqd33", "33dkpd33", "2dddddd2", "d000000d", "2dddddd2", "22222222", "12222221")
+    spikes = [".q..", "kpkp"]
+    s.around("top", 0, 12, 8, *spikes, "dddd")
+    s.around("top", 16, 12, 16, *spikes, "dddd")
+    s.stamp("top", 20, 22, "..dddd..", ".dkpkkd.", ".dpqkpd.", ".dpqpqd.", ".dkqpkd.", "..dkkd..", "...dd...")
+    s.stamp("top", 34, 23, ".dd.", "dpqd", "dkpd", ".dd.")
+    s.around("top", 40, 22, 16, *spikes)
+    s.around("top", 0, 29, 16, *spikes)
+    s.stamp("legs", 4, 22, ".dd.", "dpqd", "dkpd", ".dd.")
+    s.stamp("helmet", 6, 4, "dpqd", "dkpd", ".dd.")
+    s.stamp("chestplate", 5, 5, "..dd..", ".dkpd.", "dpqkpd", "dpqpqd", "dkqpkd", ".dddd.")
+    s.stamp("leggings", 4, 7, "pq....qp", "kp....pk")
+    s.stamp("boots", 2, 10, ".q........q.", "kp........pk")
 
 
 def copper(s):
@@ -247,8 +252,8 @@ def copper(s):
     s.stamp("helmet", 4, 4, ".fe", ".gfe", "..e", "......ef", ".......f")
     s.stamp("chestplate", 2, 4, "h.........eh", ".........eg", "..........e")
     s.stamp("chestplate", 4, 9, "e......h", "fe", "gfe", "fe")
-    s.stamp("leggings", 4, 3, "h.....h", "e", "fe", "", "", "......e", ".....ef", "......e")
-    s.stamp("boots", 3, 8, ".h.....h.", "e", "gf......e.", "f......ef")
+    s.stamp("leggings", 4, 3, "h......h", "e", "fe", "", "", ".......e", "......ef", ".......e")
+    s.stamp("boots", 3, 8, ".h......h", "e", "gf.......e", "f.......ef")
 
 
 def frost(s):
@@ -269,8 +274,8 @@ def frost(s):
     s.stamp("helmet", 4, 3, ".wwwvww.", "wwvwwwvw", "v.uwv.uw", "...u...v")
     s.stamp("chestplate", 2, 3, "..ww....ww..", ".wvw....wwv.", ".u.v....v.u.")
     s.stamp("chestplate", 4, 12, ".v.u..v.", ".u....u.")
-    s.stamp("leggings", 4, 3, "wwvwwvw", "v..u..v")
-    s.stamp("boots", 4, 3, "ww...ww", "wv...vw", "u.....u")
+    s.stamp("leggings", 4, 3, "wwvwwvww", "v..u..vu")
+    s.stamp("boots", 4, 3, "www..www", "wv....vw", "u......u")
 
 
 def obsidian(s):
@@ -293,8 +298,8 @@ def obsidian(s):
     s.stamp("legs", 12, 21, ".q..", ".rq.", "..p.")
     s.stamp("helmet", 7, 4, "q", "rq", ".p")
     s.stamp("chestplate", 4, 5, "q", "rq", ".pq", "..rq", "..q.qr", "..p..q", ".....p")
-    s.stamp("leggings", 4, 4, "q", "r", "q", "p....q", ".....r", ".....q", "q....p")
-    s.stamp("boots", 4, 6, "q....q", "r....r", "p....q")
+    s.stamp("leggings", 4, 4, "q", "r", "q", "p......q", ".......r", ".......q", "q......p")
+    s.stamp("boots", 4, 6, "q......q", "r......r", "p......q")
 
 
 def rose(s):
@@ -318,8 +323,8 @@ def rose(s):
     s.stamp("helmet", 6, 4, *flower)
     s.stamp("chestplate", 7, 5, ".ml", "mlyl", "lymm", ".mm")
     s.stamp("chestplate", 4, 7, "..h", ".hg", ".h", "gm")
-    s.stamp("leggings", 4, 7, "g....g", "hm...hm", ".g....g")
-    s.stamp("boots", 4, 4, "gh...hg", "m.....m")
+    s.stamp("leggings", 4, 7, "g......g", "hm....mh", ".g....g.")
+    s.stamp("boots", 4, 4, "gh....hg", "m......m")
 
 
 def verdant(s):
@@ -340,8 +345,8 @@ def verdant(s):
     s.around("legs", 0, 20, 16, "v....v..", "vv...v..", ".v......", ".o......")
     s.stamp("helmet", 5, 4, "v..v.v", "vv.v.vv", ".o...o")
     s.stamp("chestplate", 4, 4, "v......v", "vv....vv", ".v....v.", ".o...vv.", ".....v..", ".....o..")
-    s.stamp("leggings", 4, 3, "v....v.", "vv...vv", ".v....v", ".......", "o.....o")
-    s.stamp("boots", 4, 5, "v....v", "vv...vv", ".o....o")
+    s.stamp("leggings", 4, 3, "v......v", "vv....vv", ".v....v.", "", "o......o")
+    s.stamp("boots", 4, 5, "v......v", "vv....vv", ".o....o.")
 
 
 def ember(s):
@@ -365,8 +370,8 @@ def abyss(s):
     s.stamp("legs", 0, 21, ".g..", "....", ".g..", "....", ".g..")
     s.stamp("helmet", 7, 5, "gg")
     s.stamp("chestplate", 5, 7, "g....g", "", "g....g", "", "g....g")
-    s.stamp("leggings", 4, 6, "g.....g", "", "g.....g", "", "g.....g")
-    s.stamp("boots", 4, 7, "g.....g", "", "g.....g")
+    s.stamp("leggings", 4, 6, "g......g", "", "g......g", "", "g......g")
+    s.stamp("boots", 4, 6, "g......g", "", "g......g")
 
 
 def violet(s):
@@ -394,8 +399,8 @@ def violet(s):
     s.stamp("chestplate", 6, 6, ".nmm", "nm..", "mm..", "nm..", ".nmm")
     s.stamp("chestplate", 3, 4, "s........p", "........s.")
     s.stamp("chestplate", 4, 11, "s.....p")
-    s.stamp("leggings", 4, 4, "..s..p.", "", "p.....s", "", "s.....", "", "......p")
-    s.stamp("boots", 4, 6, "s......", "......p", "", ".p...s.")
+    s.stamp("leggings", 4, 4, "..s..p.", "", "p......s", "", "s.....", "", ".......p")
+    s.stamp("boots", 4, 6, "s......", ".......p", "", ".p....s.")
 
 
 def garnet(s):
@@ -413,7 +418,7 @@ def garnet(s):
     s.stamp("chestplate", 6, 6, ".kk.", "ktsk", "ksrk", "ksrk", ".kk.")
     s.stamp("chestplate", 2, 4, "ts........ts")
     s.stamp("leggings", 7, 3, "ts")
-    s.stamp("leggings", 4, 8, "ts...ts", "sr...sr")
+    s.stamp("leggings", 4, 8, "ts....ts", "sr....sr")
     s.stamp("boots", 3, 9, "ts......ts", "sr......sr")
 
 
@@ -434,8 +439,8 @@ def bronze(s):
     s.stamp("helmet", 7, 2, "ss", "tr", "sr", "sr")
     s.stamp("chestplate", 7, 6, "ts", "sr")
     s.stamp("chestplate", 4, 11, "00000000", "lmlmlmlm", ".lmlmlm.")
-    s.stamp("leggings", 4, 4, "lmlmlml", "lmlmlml")
-    s.stamp("boots", 4, 7, "ml...lm")
+    s.stamp("leggings", 4, 4, "lmlmlmlm", "lmlmlmlm")
+    s.stamp("boots", 4, 7, "ml....lm")
 
 
 DETAILS = [crimson, gold, emerald, azure, amethyst, copper, frost, obsidian, rose, verdant,
