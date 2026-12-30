@@ -12,6 +12,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
@@ -80,10 +81,13 @@ public class BreakBlocks extends TraitAction {
 			all.addFirst(origin);
 		}
 		ServerLevel level = event.serverLevel();
-		// Below 0 is what cannot be broken, such as bedrock.
-		all.removeIf(pos -> level.getBlockState(pos).isAir() || level.getBlockState(pos).getDestroySpeed(level, pos) < 0
-				|| !level.mayInteract(player, pos));
-		return BlockBreakModifier.breakAlso(event.gear(), all, player, breakable);
+		all.removeIf(pos -> level.getBlockState(pos).isAir() || !mayChange(level, pos, player));
+		return BlockBreakModifier.breakAlso(event.gear(), all.subList(0, Math.min(all.size(), MAX_BLOCKS)), player, breakable);
+	}
+
+	/** Whether the player may do something to the block at {@code pos}, and it is not one like bedrock, whose speed is below 0. */
+	static boolean mayChange(ServerLevel level, BlockPos pos, Player player) {
+		return level.getBlockState(pos).getDestroySpeed(level, pos) >= 0 && level.mayInteract(player, pos);
 	}
 
 	@Override
@@ -102,9 +106,8 @@ public class BreakBlocks extends TraitAction {
 		if (connected && !wanted.test(first)) {
 			return false;
 		}
-		// Below 0 is what cannot be broken, such as bedrock.
 		Predicate<BlockPos> breakable = pos -> level.isLoaded(pos) && wanted.test(level.getBlockState(pos))
-				&& level.getBlockState(pos).getDestroySpeed(level, pos) >= 0 && level.mayInteract(player, pos);
+				&& mayChange(level, pos, player);
 
 		List<BlockPos> positions = new ArrayList<>();
 		if (!isBreaking(event, subject) && breakable.test(origin)) {

@@ -3360,7 +3360,10 @@ public final class GameTestBodies {
 				  "effects": [{ "type": "freeze_water", "on": "jump", "radius": 2 }] }""",
 				"do/randomloot/trait/torch.json", """
 				{ "name": "Torch", "description": "x", "fits": ["#any"],
-				  "effects": [{ "type": "place_block", "on": "use_on_block", "block": "minecraft:dirt", "when": "always" }] }"""), () -> {
+				  "effects": [{ "type": "place_block", "on": "use_on_block", "block": "minecraft:dirt", "when": "always" }] }""",
+				"do/randomloot/trait/moss.json", """
+				{ "name": "Moss", "description": "x", "fits": ["#armor"],
+				  "effects": [{ "type": "change_blocks", "on": "hurt", "into": "minecraft:moss_block" }] }"""), () -> {
 			ServerLevel level = helper.getLevel();
 			BlockPos floor = resetFuzzArena(helper);
 			WorldBorder border = level.getWorldBorder();
@@ -3395,6 +3398,19 @@ public final class GameTestBodies {
 				helper.assertTrue(level.getBlockState(floor.east()).isAir(), "nothing goes outside from a block inside");
 				useOn(player, floor);
 				helper.assertTrue(level.getBlockState(floor.above()).is(Blocks.DIRT), "but it does on top");
+
+				// Protection only knows players, so nobody else changes blocks.
+				ItemStack moss = newArmor(ToolType.CHESTPLATE, "do:moss");
+				BlockPos ground = floor.offset(-2, 0, 2);
+				level.setBlock(ground, Blocks.STONE.defaultBlockState(), 2);
+				LivingEntity mob = fuzzMob(helper, ground.above());
+				mob.setOnGround(true);
+				TraitDispatch.wearerHurt(moss, mob, level.damageSources().generic(), 1);
+				helper.assertTrue(level.getBlockState(ground).is(Blocks.STONE), "a mob should change nothing");
+				player.setPos(Vec3.atBottomCenterOf(ground.above()));
+				player.setOnGround(true);
+				TraitDispatch.wearerHurt(moss, player, level.damageSources().generic(), 1);
+				helper.assertTrue(level.getBlockState(ground).is(Blocks.MOSS_BLOCK), "a player should");
 			} finally {
 				border.setCenter(x, z);
 				border.setSize(size);

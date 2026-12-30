@@ -40,7 +40,7 @@ public class ChangeBlocks extends TraitAction {
 		ServerLevel level = event.serverLevel();
 		return !state.is(into) && !state.hasBlockEntity() && state.getDestroySpeed(level, pos) >= 0
 				&& into.withPropertiesOf(state).canSurvive(level, pos)
-				&& (!(event.holder() instanceof Player player) || player.mayBuild() && level.mayInteract(player, pos));
+				&& event.holder() instanceof Player player && player.mayBuild() && level.mayInteract(player, pos);
 	}
 
 	@Override

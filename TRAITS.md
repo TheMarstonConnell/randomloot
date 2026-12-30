@@ -411,7 +411,7 @@ These work with any `on`, except where it says so. One with a usual event needs 
 - **Weapon damage:** a `share` is of the gear's own damage, or for armor, of whatever the holder has in hand.
 
 - **Limits:** a distance or radius is at most 64 blocks, and the radius of `mine_area`, `break_blocks`, `change_blocks`, `freeze_water`, `bone_meal` and `highlight_blocks` at most 16. One run changes at most 4,096 blocks. A trait that asks for more is refused.
-- **Protection:** these effects never break, place or change blocks where the player may not, such as in spawn protection or outside the world border. Mining effects do break blocks with contents, such as chests, and the contents drop as usual. Explosions, fireballs and functions follow their own rules.
+- **Protection:** these effects never break, place or change blocks where the player may not, such as in spawn protection or outside the world border, and do nothing for a mob that has the gear. Mining effects do break blocks with contents, such as chests, and the contents drop as usual. Explosions, fireballs and functions follow their own rules.
 
 #### Changing blocks
 
