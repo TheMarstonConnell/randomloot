@@ -5,7 +5,9 @@ import java.util.function.Supplier;
 
 import org.jetbrains.annotations.Nullable;
 
+import dev.marston.randomloot.Config;
 import dev.marston.randomloot.RandomLoot;
+import dev.marston.randomloot.loot.GearStats;
 import dev.marston.randomloot.loot.LootUtils;
 import dev.marston.randomloot.loot.ToolType;
 import dev.marston.randomloot.platform.Services;
@@ -181,8 +183,9 @@ public enum ModStat {
 	 * is picked up.
 	 */
 	public static void syncProgress(ServerPlayer player) {
-		CASES_OPENED.set(player, LootUtils.casesOpened(player));
-		NEXT_GOODNESS.set(player, LootUtils.nextGoodness(player));
+		int opened = LootUtils.casesOpened(player);
+		CASES_OPENED.set(player, opened);
+		NEXT_GOODNESS.set(player, GearStats.goodnessForCases(opened, Config.GOODNESS.get()));
 	}
 
 	/** The stat that counts gear of this type pulled from cases. */

@@ -558,11 +558,6 @@ public class LootUtils {
 		return player.getStats().getValue(Stats.ITEM_USED.get(ModItems.CASE.get()));
 	}
 
-	/** The goodness the player's next case rolls at. */
-	public static float nextGoodness(ServerPlayer player) {
-		return GearStats.goodnessForCases(casesOpened(player), Config.GOODNESS.get());
-	}
-
 	/**
 	 * A player opens a case: gear rolled at their progression, with the case criteria
 	 * fired. The caller decides where the item goes (hand slot, inventory, ...).
@@ -578,7 +573,7 @@ public class LootUtils {
 		// before the one in hand. The curve counts that one itself; the criteria wants
 		// it counted, hence the + 1 below.
 		int openedBefore = casesOpened(player);
-		float goodness = nextGoodness(player);
+		float goodness = GearStats.goodnessForCases(openedBefore, Config.GOODNESS.get());
 
 		ItemStack gear = rollAt(player.level(), player.blockPosition(), goodness, player);
 
