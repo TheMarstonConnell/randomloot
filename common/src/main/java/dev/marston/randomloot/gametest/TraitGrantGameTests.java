@@ -153,7 +153,7 @@ public final class TraitGrantGameTests {
 		// Veiny has a single level, so a second one is refused, not silently dropped.
 		assertRefused(helper, veinyPickaxe, veiny, TraitEligibility.Verdict.ALREADY_MAXED);
 
-		try (Config.Substitution off = Config.traitToggle("critical").substitute(false)) {
+		try (Config.Substitution off = Config.DISABLED_TRAITS.substitute(List.of("critical"))) {
 			assertRefused(helper, newTool(ToolType.SWORD), critical, TraitEligibility.Verdict.DISABLED);
 		}
 
@@ -206,7 +206,7 @@ public final class TraitGrantGameTests {
 				"a trait on the wrong kind of gear should still come off");
 
 		ItemStack switchedOff = newTool(ToolType.SWORD, "critical");
-		try (Config.Substitution off = Config.traitToggle("critical").substitute(false)) {
+		try (Config.Substitution off = Config.DISABLED_TRAITS.substitute(List.of("critical"))) {
 			helper.assertTrue(TraitGrant.remove(switchedOff, critical).kind() == TraitGrant.Kind.REMOVED,
 					"a trait switched off in the config should still come off");
 		}
@@ -461,7 +461,7 @@ public final class TraitGrantGameTests {
 		helper.assertTrue(LootUtils.getModifiers(armor).size() == 1 && LootUtils.hasEnabledModifier(armor, "thorny"),
 				"an enabled trait should be one of the gear's traits, got " + LootUtils.getModifiers(armor));
 
-		try (Config.Substitution off = Config.traitToggle("thorny").substitute(false)) {
+		try (Config.Substitution off = Config.DISABLED_TRAITS.substitute(List.of("thorny"))) {
 			helper.assertTrue(LootUtils.getModifiers(armor).isEmpty(),
 					"a disabled trait should be filtered out, got " + LootUtils.getModifiers(armor));
 			helper.assertTrue(!LootUtils.hasEnabledModifier(armor, "thorny"),
@@ -489,13 +489,13 @@ public final class TraitGrantGameTests {
 
 		for (boolean onServer : new boolean[] { true, false }) {
 			ServerTraitToggles sent;
-			try (Config.Substitution server = Config.traitToggle("thorny").substitute(onServer)) {
+			try (Config.Substitution server = Config.DISABLED_TRAITS.substitute(onServer ? List.of() : List.of("thorny"))) {
 				sent = new ServerTraitToggles(Config.disabledTraits());
 			}
 			FriendlyByteBuf wire = new FriendlyByteBuf(Unpooled.buffer());
 			ServerTraitToggles.CODEC.encode(wire, sent);
 
-			try (Config.Substitution client = Config.traitToggle("thorny").substitute(!onServer)) {
+			try (Config.Substitution client = Config.DISABLED_TRAITS.substitute(onServer ? List.of("thorny") : List.of())) {
 				assertShowsThorny(helper, armor, !onServer, "before joining");
 				TraitToggleSync.onReceived(ServerTraitToggles.CODEC.decode(wire));
 				assertShowsThorny(helper, armor, onServer, "connected to a server with the trait " + (onServer ? "on" : "off"));

@@ -5,6 +5,7 @@ import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.JsonOps;
+import dev.marston.randomloot.Config;
 import dev.marston.randomloot.RandomLoot;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.resources.FileToIdConverter;
@@ -24,8 +25,6 @@ import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -46,41 +45,29 @@ public final class TraitLoader extends SimplePreparableReloadListener<Map<String
 	private static final Identifier WEIGHTS = Identifier.fromNamespaceAndPath(RandomLoot.MODID,
 			RandomLoot.MODID + "/trait_weights.json");
 
-	/**
-	 * The mod's own traits. Read from the jar before there is a resource manager to list a
-	 * folder with, so they are listed here; {@code TraitDefinitionTest} holds the list to
-	 * the folder.
-	 */
-	private static final List<String> BUILT_IN = List.of("absorption", "adrenaline", "aquatic", "attracting", "bezerk",
-			"blinding", "bulwark", "busted", "catalyst", "chaotic", "charged", "clunky", "combo", "critical",
-			"crowd_pleaser", "detecting", "dirt_place", "early_bird", "excavator", "executioner", "explode",
-			"feasting", "featherweight", "fierce", "filling", "fire_place", "fire_resistance", "flame_thrower",
-			"flaming", "fragile", "frozen", "haileys_wrath", "hasty", "hunter", "learning", "living", "lumbering",
-			"magnetized", "melting", "midas_touch", "munchies", "naturalist", "necrotic", "nemesis", "overgrown", "poison",
-			"prospector", "pummeling", "rainy", "regeneration", "resistance", "scorched", "soulbound", "spawner",
-			"stench", "stonewall", "thorny", "torch_place", "unbreaking", "veiny", "void_touched", "wither");
-
 	private final DynamicOps<JsonElement> ops;
 
 	public TraitLoader(HolderLookup.Provider registries) {
 		this.ops = RegistryOps.create(JsonOps.INSTANCE, registries);
 	}
 
-	static Map<String, TraitDeclaration> readBuiltIn() {
-		Map<String, TraitDeclaration> declarations = new LinkedHashMap<>();
-		for (String tag : BUILT_IN) {
-			String file = "/data/randomloot/randomloot/trait/" + tag + ".json";
-			try (InputStream in = TraitLoader.class.getResourceAsStream(file)) {
-				if (in == null) {
-					throw new IllegalStateException("the mod's own trait definition " + file + " is missing");
-				}
-				Reader reader = new InputStreamReader(in, StandardCharsets.UTF_8);
-				declarations.put(tag, TraitDeclaration.read(tag, StrictJsonParser.parse(reader), JsonOps.INSTANCE, false));
-			} catch (IOException | JsonParseException e) {
-				throw new IllegalStateException("the mod's own trait definition " + file + " cannot be read", e);
-			}
+	/** The mod's own definition of a trait, straight from its jar, or null if it has none. */
+	@Nullable
+	static TraitDeclaration readOwn(String tag) {
+		// A tag comes off gear, so it can be anything. This lets no folders through.
+		if (!Identifier.isValidNamespace(tag)) {
+			return null;
 		}
-		return declarations;
+		String file = "/data/randomloot/randomloot/trait/" + tag + ".json";
+		try (InputStream in = TraitLoader.class.getResourceAsStream(file)) {
+			if (in == null) {
+				return null;
+			}
+			Reader reader = new InputStreamReader(in, StandardCharsets.UTF_8);
+			return TraitDeclaration.read(tag, StrictJsonParser.parse(reader), JsonOps.INSTANCE, false);
+		} catch (IOException | JsonParseException e) {
+			throw new IllegalStateException("the mod's own trait definition " + file + " cannot be read", e);
+		}
 	}
 
 	@Override
@@ -89,15 +76,15 @@ public final class TraitLoader extends SimplePreparableReloadListener<Map<String
 		Map<String, TraitDeclaration> declarations = new TreeMap<>();
 		Map<Identifier, Resource> files = FILES.listMatchingResources(resources);
 
-		// Every file of a built-in trait holds room for the mod's own version, which has to
-		// stand in if the file is bad. The version that is used takes over that room.
+		// A file for one of the mod's own traits holds room for the mod's version, which has
+		// to stand in if the file is bad. The version that is used takes over that room.
 		Map<String, Integer> reserved = new HashMap<>();
 		int size = 0;
 		for (Identifier file : files.keySet()) {
 			String tag = tagOf(file);
-			TraitDeclaration builtIn = ModifierRegistry.builtIn().get(tag);
-			if (builtIn != null) {
-				int room = TraitSync.sizeOf(tag, weighted(builtIn.source, weights.get(tag)), TraitSync.MAX_BYTES - size);
+			Modifier own = ModifierRegistry.own(tag);
+			if (own != null) {
+				int room = TraitSync.sizeOf(tag, weighted(own.declaration.source, weights.get(tag)), TraitSync.MAX_BYTES - size);
 				reserved.put(tag, room);
 				size += room;
 			}
@@ -111,13 +98,13 @@ public final class TraitLoader extends SimplePreparableReloadListener<Map<String
 				int others = size - reserved.getOrDefault(tag, 0);
 				size = others + TraitSync.sizeOf(tag, declaration.source, TraitSync.MAX_BYTES - others);
 			} catch (IOException | RuntimeException e) {
-				TraitDeclaration builtIn = ModifierRegistry.builtIn().get(tag);
+				Modifier own = ModifierRegistry.own(tag);
 				RandomLoot.LOGGER.error("Trait definition {} in pack {} was skipped{}: {}", file.getKey(),
-						file.getValue().sourcePackId(), builtIn == null ? "" : ", keeping the mod's own", e.getMessage());
-				if (builtIn == null) {
+						file.getValue().sourcePackId(), own == null ? "" : ", keeping the mod's own", e.getMessage());
+				if (own == null) {
 					continue;
 				}
-				declaration = read(tag, builtIn.source, weights.get(tag));
+				declaration = read(tag, own.declaration.source, weights.get(tag));
 			}
 			declarations.put(tag, declaration);
 		}
@@ -125,6 +112,11 @@ public final class TraitLoader extends SimplePreparableReloadListener<Map<String
 		for (String tag : weights.keySet()) {
 			if (!declarations.containsKey(tag)) {
 				RandomLoot.LOGGER.warn("{} sets a weight for {}, which is not a trait", WEIGHTS, tag);
+			}
+		}
+		for (String tag : Config.disabledTraits()) {
+			if (!declarations.containsKey(tag)) {
+				RandomLoot.LOGGER.warn("{} in the config names {}, which is not a trait", Config.DISABLED_TRAITS.key(), tag);
 			}
 		}
 		for (TraitDeclaration declaration : declarations.values()) {
@@ -196,11 +188,11 @@ public final class TraitLoader extends SimplePreparableReloadListener<Map<String
 	}
 
 	/**
-	 * Puts the mod's own traits back in play on a client that joins another server. That one
-	 * may not send any, and must not be shown with those of the last.
+	 * Takes the last server's traits out of play on a client that joins another. That one may
+	 * not send any, and its gear is then shown with the mod's own.
 	 */
 	public static void forgetServer() {
-		ModifierRegistry.replace(ModifierRegistry.builtIn().values());
+		ModifierRegistry.clear();
 	}
 
 	/**

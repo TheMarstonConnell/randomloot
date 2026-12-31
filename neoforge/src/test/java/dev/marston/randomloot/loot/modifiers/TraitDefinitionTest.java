@@ -4,22 +4,16 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
+import dev.marston.randomloot.Config;
 import dev.marston.randomloot.Repo;
 import dev.marston.randomloot.loot.GearRoll;
 import dev.marston.randomloot.loot.ToolType;
+import dev.marston.randomloot.loot.TraitEligibility;
 import dev.marston.randomloot.loot.TraitEligibility.GearContext;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.RegistryAccess;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.chat.Component;
-import net.minecraft.server.packs.PackLocationInfo;
-import net.minecraft.server.packs.PackResources;
-import net.minecraft.server.packs.PackType;
-import net.minecraft.server.packs.PathPackResources;
-import net.minecraft.server.packs.repository.PackSource;
-import net.minecraft.server.packs.resources.MultiPackResourceManager;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.util.RandomSource;
 import dev.marston.randomloot.platform.GameHooks;
@@ -30,12 +24,8 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.TreeSet;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -49,15 +39,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Trait definitions: the mod's own files, and what a datapack can and cannot do with them. */
 class TraitDefinitionTest {
 
-	private static final Path OWN = Repo.file("common/src/main/resources");
-	private static final RegistryAccess REGISTRIES = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+	private static final RegistryAccess REGISTRIES = OwnTraits.REGISTRIES;
 
 	@TempDir
 	Path packs;
 
 	@AfterEach
 	void restore() {
-		ModifierRegistry.replace(ModifierRegistry.builtIn().values());
+		OwnTraits.load();
 	}
 
 	/** Writes one file of a pack. */
@@ -67,20 +56,9 @@ class TraitDefinitionTest {
 		Files.writeString(file, json);
 	}
 
-	private static PackResources pack(String name, Path root) {
-		return new PathPackResources(
-				new PackLocationInfo(name, Component.literal(name), PackSource.WORLD, Optional.empty()), root);
-	}
-
 	/** Loads the mod's own data with the named packs on top, the last one highest. */
 	private void load(String... names) {
-		List<PackResources> stack = new ArrayList<>(List.of(pack("randomloot", OWN)));
-		for (String name : names) {
-			stack.add(pack(name, this.packs.resolve(name)));
-		}
-		try (MultiPackResourceManager resources = new MultiPackResourceManager(PackType.SERVER_DATA, stack)) {
-			new TraitLoader(REGISTRIES).load(resources);
-		}
+		OwnTraits.load(Stream.of(names).map(this.packs::resolve).toArray(Path[]::new));
 	}
 
 	private static final String FROSTBITE = """
@@ -109,26 +87,40 @@ class TraitDefinitionTest {
 			}
 			""";
 
+	/** What a client goes by until its server has sent its traits, if it ever does. */
 	@Test
-	void theBuiltInListMatchesTheFolder() throws IOException {
-		try (Stream<Path> files = Files.list(OWN.resolve("data/randomloot/randomloot/trait"))) {
-			Set<String> inFolder = files.map(file -> file.getFileName().toString().replace(".json", ""))
-					.collect(Collectors.toCollection(TreeSet::new));
-			assertEquals(inFolder, new TreeSet<>(ModifierRegistry.builtIn().keySet()));
+	void withNoTraitsInPlayTheModsOwnAreFoundByName() {
+		load();
+		Map<String, String> loaded = shown();
+		assertFalse(loaded.isEmpty());
+
+		ModifierRegistry.clear();
+		assertEquals(Map.of(), ModifierRegistry.getModifiers());
+		loaded.forEach((tag, shown) -> assertEquals(shown, shown(ModifierRegistry.getModifier(tag)), tag));
+		for (String tag : List.of("no_such_trait", "ice:frostbite", "../trait/critical", "", "Critical")) {
+			assertNull(ModifierRegistry.getModifier(tag), tag);
 		}
 	}
 
 	@Test
-	void loadingTheModsOwnDataChangesNothing() {
-		Map<String, String> before = shown();
-		load();
-		assertEquals(before, shown());
+	void theConfigSwitchesOffAPacksTrait() throws IOException {
+		file("ice", "ice/randomloot/trait/frostbite.json", FROSTBITE);
+		load("ice");
+		Modifier trait = ModifierRegistry.getModifier("ice:frostbite");
+		GearContext sword = GearContext.of(ToolType.SWORD, List.of());
+		assertTrue(TraitEligibility.check(sword, trait).allowed());
+		try (Config.Substitution off = Config.DISABLED_TRAITS.substitute(List.of("ice:frostbite"))) {
+			assertEquals(TraitEligibility.Verdict.DISABLED, TraitEligibility.check(sword, trait).verdict());
+		}
 	}
 
 	/** What every trait in play looks like, by tag. */
 	private static Map<String, String> shown() {
-		return ModifierRegistry.getModifiers().values().stream().collect(Collectors.toMap(Modifier::tagName,
-				trait -> trait.displayName() + "|" + trait.displayDescription() + "|" + trait.color() + "|" + trait.toNBT()));
+		return ModifierRegistry.getModifiers().values().stream().collect(Collectors.toMap(Modifier::tagName, TraitDefinitionTest::shown));
+	}
+
+	private static String shown(Modifier trait) {
+		return trait.displayName() + "|" + trait.displayDescription() + "|" + trait.color() + "|" + trait.toNBT();
 	}
 
 	/** These two keep their level where a charge is usually kept. */
@@ -152,9 +144,11 @@ class TraitDefinitionTest {
 	@Test
 	void aPackAddsATrait() throws IOException {
 		file("ice", "ice/randomloot/trait/frostbite.json", FROSTBITE);
+		load();
+		int own = ModifierRegistry.getModifiers().size();
 		load("ice");
 
-		assertEquals(ModifierRegistry.builtIn().size() + 1, ModifierRegistry.getModifiers().size());
+		assertEquals(own + 1, ModifierRegistry.getModifiers().size());
 		Modifier trait = ModifierRegistry.getModifier("ice:frostbite");
 		assertNotNull(trait);
 		assertEquals("25% chance to freeze for 2 seconds (II).", trait.description());
@@ -393,6 +387,7 @@ class TraitDefinitionTest {
 		assertNotNull(ModifierRegistry.getModifier("ice:frostbite"), "leaving, or a world of one's own, changes nothing");
 		GameHooks.clientConnection(true);
 		assertNull(ModifierRegistry.getModifier("ice:frostbite"));
+		assertNotNull(ModifierRegistry.getModifier("critical"), "a server that sends no traits still has the mod's own on its gear");
 	}
 
 	@Test
@@ -406,7 +401,7 @@ class TraitDefinitionTest {
 	void traitsThatUseRightClicksExcludeEachOther() {
 		String heal = """
 				{ "name": "Heal", "description": "x", "fits": ["sword"], "effects": [{ "type": "give", "what": "health", "amount": 1, "on": "%s" }] }""";
-		TraitDeclaration fireball = ModifierRegistry.builtIn().get("flame_thrower");
+		TraitDeclaration fireball = ModifierRegistry.getModifier("flame_thrower").declaration;
 		assertTrue(read(heal.formatted("use_on_block")).excludes(fireball));
 		assertFalse(read(heal.formatted("hit")).excludes(fireball));
 	}

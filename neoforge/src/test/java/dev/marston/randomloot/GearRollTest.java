@@ -22,8 +22,10 @@ import dev.marston.randomloot.loot.TraitEligibility.GearContext;
 import dev.marston.randomloot.loot.TraitGrant;
 import dev.marston.randomloot.loot.modifiers.Modifier;
 import dev.marston.randomloot.loot.modifiers.ModifierRegistry;
+import dev.marston.randomloot.loot.modifiers.OwnTraits;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.RandomSource;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -33,6 +35,11 @@ import org.junit.jupiter.api.Test;
  * a seed. Each test draws its rolls from one source, the way a level's random is used.
  */
 class GearRollTest {
+
+	@BeforeAll
+	static void traits() {
+		OwnTraits.load();
+	}
 
 	private static final long WORLD = 4242L;
 	private static final GearRoll.Place PLAINS = new GearRoll.Place("minecraft:plains", 0.8f, "minecraft:overworld");

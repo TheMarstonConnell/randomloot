@@ -510,10 +510,10 @@ public final class TraitBlocks {
 	/** The mod's own traits that use each effect type, as links to their files. */
 	private static Map<String, List<String>> uses(Function<Modifier, String> name) {
 		Map<String, List<String>> uses = new TreeMap<>();
-		new TreeMap<>(ModifierRegistry.builtIn()).forEach((tag, declaration) -> {
+		ModifierRegistry.getModifiers().forEach((tag, trait) -> {
 			Set<String> types = new TreeSet<>();
-			collectTypes(declaration.source.getAsJsonObject().getAsJsonArray("effects"), types);
-			String link = "[" + name.apply(declaration.create()) + "](" + TRAIT_FOLDER + tag + ".json)";
+			collectTypes(trait.declaration.source.getAsJsonObject().getAsJsonArray("effects"), types);
+			String link = "[" + name.apply(trait) + "](" + TRAIT_FOLDER + tag + ".json)";
 			types.forEach(type -> uses.computeIfAbsent(type, key -> new ArrayList<>()).add(link));
 		});
 		return uses;

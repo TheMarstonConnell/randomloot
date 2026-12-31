@@ -49,7 +49,7 @@ class TraitFuzzTest {
 
 	@AfterEach
 	void restore() {
-		ModifierRegistry.replace(ModifierRegistry.builtIn().values());
+		OwnTraits.load();
 	}
 
 	@Test
@@ -295,7 +295,8 @@ class TraitFuzzTest {
 	@Test
 	void ownTraitsAndExamplesSpellThingsOut() {
 		Map<String, JsonObject> definitions = new TreeMap<>();
-		ModifierRegistry.builtIn().forEach((tag, trait) -> definitions.put(tag, trait.source.deepCopy().getAsJsonObject()));
+		OwnTraits.load();
+		ModifierRegistry.getModifiers().forEach((tag, trait) -> definitions.put(tag, trait.declaration.source.deepCopy().getAsJsonObject()));
 		TraitBlocks.examples().forEach((name, json) -> definitions.put(name, JsonParser.parseString(json).getAsJsonObject()));
 
 		List<String> hidden = new ArrayList<>();

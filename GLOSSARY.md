@@ -97,7 +97,7 @@ A number the game keeps for each player about their use of the mod, such as case
 _Avoid_: stat on its own where gear's own numbers (speed, damage, defense) could be meant, counter, metric
 
 **Config setting**:
-One value a player or pack maker can change in the config file, such as the chance of finding a case or whether a trait is switched on. Each is declared once, and the file, its row in the config guide and the value the game reads all come from that declaration.
+One value a player or pack maker can change in the config file, such as the chance of finding a case or which traits are switched off. Each is declared once, and the file, its row in the config guide and the value the game reads all come from that declaration.
 _Avoid_: option, config value, property
 
 **Toggle sync**:

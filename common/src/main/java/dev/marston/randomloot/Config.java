@@ -1,14 +1,11 @@
 package dev.marston.randomloot;
 
-import dev.marston.randomloot.loot.modifiers.Modifier;
 import dev.marston.randomloot.loot.modifiers.ModifierRegistry;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
@@ -29,7 +26,7 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class Config
 {
-    /** Every setting in declaration order, trait toggles included. Stays above the first declaration. */
+    /** Every setting in declaration order. Stays above the first declaration. */
     private static final List<Setting<?>> DECLARED = new ArrayList<>();
 
     /**
@@ -39,8 +36,6 @@ public final class Config
      */
     public enum Group {
         LOOT_CHANCES("Loot Chances"),
-        /** One toggle per registered trait, declared from {@link ModifierRegistry} rather than by hand. */
-        TRAIT_TOGGLES("Modifiers Enabled"),
         MODIFIER_SETTINGS("Modifier Settings"),
         /** The file has always called this section "Misc"; existing files depend on that name. */
         PROGRESSION("Misc");
@@ -68,6 +63,10 @@ public final class Config
             "loot table id substrings that cases and templates can be injected into. An empty list disables injection entirely.")
             .describedAs("Loot table id substrings that cases/templates can be injected into. Empty list disables injection");
 
+    /** Read it through {@link #traitEnabled} or {@link #disabledTraits}. */
+    public static final Setting<List<? extends String>> DISABLED_TRAITS = strings(Group.MODIFIER_SETTINGS,
+            "disabledTraits", List.of(),
+            "traits to switch off, by id, for example [\"critical\", \"mypack:frostbite\"]. MODIFIERS.md lists the ids of the mod's own; a trait from a datapack goes by its full id.");
     public static final Setting<Integer> LIVING_WHISPERS_PER_MINUTE = whole(Group.MODIFIER_SETTINGS,
             "livingWhispersPerMinute", 1, 0, 1200,
             "max whispers (\"pssst...\", \"hi...\", ...) per minute from the Living trait, shared across every Living item a player holds or wears. 0 disables them.");
@@ -80,9 +79,6 @@ public final class Config
             "goodness of dispenser-opened cases, as a fraction of the highest goodness of any online player.");
     public static final Setting<Double> LEVEL_UP_TRAIT_CHANCE = decimal(Group.PROGRESSION, "levelUpTraitChance", 0.2, 0.0, 1.0,
             "chance that each gear level-up also rolls a new trait (or levels up one it already has). 0 disables it, 1 rolls on every level-up.");
-
-    /** The per-trait toggles by trait tag name, in the registry's own iteration order (the order the file lists them). */
-    private static final Map<String, Setting<Boolean>> TRAIT_TOGGLES = declareTraitToggles();
 
     /**
      * On a client connected to a server, the tag names of the traits that server switches
@@ -97,15 +93,6 @@ public final class Config
     private Config() {
     }
 
-    private static Map<String, Setting<Boolean>> declareTraitToggles() {
-        Map<String, Setting<Boolean>> toggles = new LinkedHashMap<>();
-        for (Modifier mod : ModifierRegistry.getModifiers().values()) {
-            toggles.put(mod.tagName(), flag(Group.TRAIT_TOGGLES, mod.tagName() + "_enabled", true,
-                    "should the " + mod.name() + " trait be enabled"));
-        }
-        return toggles;
-    }
-
     private static ModConfigSpec buildSpec() {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
         for (Group group : Group.values()) {
@@ -118,7 +105,7 @@ public final class Config
         return builder.build();
     }
 
-    /** A group's settings in declaration order, which is the order the file lists them in (and CONFIG.md, which only re-sorts the trait toggles). */
+    /** A group's settings in declaration order, which is the order the file lists them in (and CONFIG.md). */
     public static List<Setting<?>> settings(Group group) {
         return DECLARED.stream().filter(setting -> setting.group() == group).toList();
     }
@@ -132,14 +119,17 @@ public final class Config
         if (serverDisabled != null) {
             return !serverDisabled.contains(tagName);
         }
-        Setting<Boolean> toggle = TRAIT_TOGGLES.get(tagName);
-        return toggle == null || toggle.get();
+        for (String disabled : DISABLED_TRAITS.get()) {
+            if (ModifierRegistry.tagOf(disabled).equals(tagName)) {
+                return false;
+            }
+        }
+        return true;
     }
 
-    /** The traits this side's own config switches off, whatever a server says. */
+    /** The tag names of the traits this side's own config switches off, whatever a server says. */
     public static List<String> disabledTraits() {
-        return TRAIT_TOGGLES.entrySet().stream().filter(toggle -> !toggle.getValue().get())
-                .map(Map.Entry::getKey).toList();
+        return DISABLED_TRAITS.get().stream().map(ModifierRegistry::tagOf).distinct().toList();
     }
 
     /** Makes {@link #traitEnabled} answer for a server that switches off these traits. The settings and the config file keep their own values. */
@@ -150,15 +140,6 @@ public final class Config
     /** Makes {@link #traitEnabled} answer from this side's own config again. */
     public static void dropServerToggles() {
         disabledByServer = null;
-    }
-
-    /** The on/off setting of a registered trait, e.g. to {@linkplain Setting#substitute substitute} it in a test. */
-    public static Setting<Boolean> traitToggle(String tagName) {
-        Setting<Boolean> toggle = TRAIT_TOGGLES.get(tagName);
-        if (toggle == null) {
-            throw new IllegalArgumentException("no trait is registered as '" + tagName + "'");
-        }
-        return toggle;
     }
 
     /** Takes every setting's value from the loaded file; each loader calls this from its config loaded and reloaded events. */
@@ -187,11 +168,6 @@ public final class Config
         return new Setting<>(group, key, defaultValue, null, null, comment,
                 builder -> builder.defineListAllowEmpty(key, defaultValue,
                         () -> defaultValue.isEmpty() ? "" : defaultValue.get(0), o -> o instanceof String));
-    }
-
-    private static Setting<Boolean> flag(Group group, String key, boolean defaultValue, String comment) {
-        return new Setting<>(group, key, defaultValue, null, null, comment,
-                builder -> builder.define(key, defaultValue));
     }
 
     /**
@@ -287,7 +263,7 @@ public final class Config
             return defaultValue;
         }
 
-        /** The lowest allowed value, or null for a setting with no range (a list, a toggle). */
+        /** The lowest allowed value, or null for a setting with no range (a list). */
         public T min() {
             return min;
         }

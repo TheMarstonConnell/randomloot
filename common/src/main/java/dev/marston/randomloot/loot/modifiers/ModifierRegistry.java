@@ -1,16 +1,16 @@
 package dev.marston.randomloot.loot.modifiers;
 
+import dev.marston.randomloot.Config;
 import dev.marston.randomloot.RandomLoot;
 import dev.marston.randomloot.loot.LootUtils;
 import dev.marston.randomloot.loot.modifiers.TraitDeclaration.Group;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
@@ -18,10 +18,10 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Trait registry: the traits in play, by tag, and the one place a trait instance is made.
  *
- * <p>Traits are defined in {@code data/<namespace>/randomloot/trait/*.json}. The mod's own
- * definitions are read from its jar when this class loads, so there are traits before any
- * world is: the config declares its toggles from them. {@link TraitLoader} then replaces
- * the set with what the datapacks say, on every (re)load.
+ * <p>Traits are defined in {@code data/<namespace>/randomloot/trait/*.json}, and
+ * {@link TraitLoader} puts what the datapacks say in play on every (re)load. Until then,
+ * and on a client whose server has sent no traits, none are in play: {@link #getModifiers}
+ * is empty, and a trait asked for by name is the mod's own, read from its jar.
  *
  * <p>The registry keeps one instance of each trait for itself - what
  * {@link #getModifiers} holds - for anything that only asks about a trait: the gate, the
@@ -34,30 +34,36 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class ModifierRegistry {
 
-	/** One loaded set of traits. Swapped whole, so a reader never sees half of a reload. */
-	private record Loaded(Map<String, Modifier> traits, List<String> heldSpeed) {
-	}
-
-	private static final Map<String, TraitDeclaration> BUILT_IN = TraitLoader.readBuiltIn();
-	private static volatile Loaded loaded = load(BUILT_IN.values());
+	/** The mod's own traits, whatever the datapacks did with them, as far as anyone has asked for them. */
+	private static final Map<String, Modifier> OWN = new ConcurrentHashMap<>();
+	/** The traits in play, or null when there are none yet. Swapped whole, so a reader never sees half of a reload. */
+	@Nullable
+	private static volatile Map<String, Modifier> loaded;
 
 	private ModifierRegistry() {
 	}
 
 	/** Every trait in play, sorted by tag. */
 	public static Map<String, Modifier> getModifiers() {
-		return loaded.traits();
+		Map<String, Modifier> traits = loaded;
+		return traits == null ? Map.of() : traits;
 	}
 
 	/** The registry's own instance of a trait, or null for a name nobody defined. Takes a tag or a full id. */
 	@Nullable
 	public static Modifier getModifier(String name) {
-		return loaded.traits().get(tagOf(name));
+		Map<String, Modifier> traits = loaded;
+		String tag = tagOf(name);
+		return traits == null ? own(tag) : traits.get(tag);
 	}
 
-	/** The mod's own definitions by tag, whatever the datapacks did with them. */
-	static Map<String, TraitDeclaration> builtIn() {
-		return BUILT_IN;
+	/** The mod's own trait of this tag, whatever the datapacks did with it, or null if it has none. */
+	@Nullable
+	static Modifier own(String tag) {
+		return OWN.computeIfAbsent(tag, name -> {
+			TraitDeclaration declaration = TraitLoader.readOwn(name);
+			return declaration == null ? null : declaration.create();
+		});
 	}
 
 	/** What gear stores a trait under: {@code randomloot:critical} is {@code critical}. */
@@ -79,8 +85,9 @@ public final class ModifierRegistry {
 
 	/** Whether the gear has a trait switched on whose mining speed depends on the holder. Reads no more than the gear's trait keys. */
 	static boolean hasHeldSpeed(ItemStack gear) {
-		for (String tag : loaded.heldSpeed()) {
-			if (LootUtils.hasEnabledModifier(gear, tag)) {
+		for (String tag : LootUtils.rawTraitNames(gear)) {
+			Modifier trait = getModifier(tag);
+			if (trait != null && trait.declaration.heldSpeed && Config.traitEnabled(tag)) {
 				return true;
 			}
 		}
@@ -89,26 +96,20 @@ public final class ModifierRegistry {
 
 	/** Puts a new set of traits in play. */
 	static void replace(Collection<TraitDeclaration> declarations) {
+		Map<String, Modifier> traits = new TreeMap<>();
 		for (TraitDeclaration declaration : declarations) {
-			TraitDeclaration builtIn = BUILT_IN.get(declaration.tag);
-			if (builtIn != null) {
-				declaration.compareTo(builtIn);
+			Modifier own = own(declaration.tag);
+			if (own != null) {
+				declaration.compareTo(own.declaration);
 			}
+			traits.put(declaration.tag, declaration.create());
 		}
-		loaded = load(declarations);
+		loaded = Collections.unmodifiableMap(traits);
 	}
 
-	private static Loaded load(Collection<TraitDeclaration> declarations) {
-		Map<String, Modifier> traits = new TreeMap<>();
-		List<String> heldSpeed = new ArrayList<>();
-		for (TraitDeclaration declaration : declarations) {
-			Modifier trait = declaration.create();
-			traits.put(declaration.tag, trait);
-			if (trait.effects().stream().anyMatch(effect -> effect.heldSpeed)) {
-				heldSpeed.add(declaration.tag);
-			}
-		}
-		return new Loaded(Collections.unmodifiableMap(traits), List.copyOf(heldSpeed));
+	/** Takes every trait out of play. */
+	static void clear() {
+		loaded = null;
 	}
 
 	/** A new instance of the named trait holding what {@code tag} stores, or null for a name nobody defined. */

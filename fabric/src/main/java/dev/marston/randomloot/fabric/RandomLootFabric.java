@@ -1,6 +1,7 @@
 package dev.marston.randomloot.fabric;
 
 import dev.marston.randomloot.Config;
+import dev.marston.randomloot.OldTraitToggles;
 import dev.marston.randomloot.RandomLoot;
 import dev.marston.randomloot.items.ModItems;
 import dev.marston.randomloot.loot.modifiers.TraitLoader;
@@ -25,6 +26,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.recipe.v1.sync.RecipeSynchronization;
 import net.fabricmc.fabric.api.resource.v1.DataResourceLoader;
 import net.fabricmc.fabric.api.util.TriState;
+import net.fabricmc.loader.api.FabricLoader;
 
 /**
  * The Fabric mod entrypoint and, in {@link #registerHooks}, most of the Fabric shim for
@@ -59,7 +61,9 @@ public class RandomLootFabric implements ModInitializer {
         // on its defaults whatever the file says. FCAP 26.4 renamed COMMON to LOCAL (as FML did
         // in 26.3); the explicit file name keeps it randomloot-common.toml, matching NeoForge.
         registerHooks();
-        ConfigRegistry.INSTANCE.register(RandomLoot.MODID, ModConfig.Type.LOCAL, Config.SPEC, "randomloot-common.toml");
+        FabricLoader loader = FabricLoader.getInstance();
+        OldTraitToggles.carryOver(loader.getConfigDir(), loader.getGameDir().resolve("defaultconfigs"));
+        ConfigRegistry.INSTANCE.register(RandomLoot.MODID, ModConfig.Type.LOCAL, Config.SPEC, OldTraitToggles.FILE);
 
         // Shared gametests from the common table; does nothing outside a gametest run or dev environment.
         RandomLootFabricGameTests.registerShared();
