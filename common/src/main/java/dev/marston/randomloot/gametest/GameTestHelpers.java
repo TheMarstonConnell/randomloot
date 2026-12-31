@@ -1,5 +1,6 @@
 package dev.marston.randomloot.gametest;
 
+import dev.marston.randomloot.stats.ModStat;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.marston.randomloot.RandomLoot;
 import dev.marston.randomloot.items.ModItems;
@@ -453,5 +454,10 @@ public final class GameTestHelpers {
 				return;
 			}
 		}
+	}
+
+	static void assertStat(GameTestHelper helper, ServerPlayer player, ModStat stat, int expected) {
+		helper.assertTrue(stat.get(player) == expected,
+				"the stat " + stat.id() + " should be " + expected + ", got " + stat.get(player));
 	}
 }

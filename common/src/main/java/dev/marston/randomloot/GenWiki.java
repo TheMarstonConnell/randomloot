@@ -13,6 +13,7 @@ import dev.marston.randomloot.loot.modifiers.ModifierRegistry;
 import dev.marston.randomloot.loot.modifiers.TraitBlocks;
 import dev.marston.randomloot.loot.modifiers.TraitDeclaration.Group;
 import dev.marston.randomloot.recipes.TraitAdditionRecipe;
+import dev.marston.randomloot.stats.ModStat;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.crafting.RecipeHolder;
 
@@ -24,9 +25,9 @@ import java.util.stream.Collectors;
 
 /**
  * Wiki generation: the repo's player docs (MODIFIERS.md, CONFIG.md, PROGRESSION.md,
- * NAMES.md, LOOT.md, BIOMES.md, TRAIT_BLOCKS.md) and the trait entries of lang/en_us.json, rendered from
- * what the game itself holds - the trait registry, the config settings, {@link GearStats}
- * and the recipes a server has loaded.
+ * NAMES.md, LOOT.md, BIOMES.md, STATS.md, TRAIT_BLOCKS.md) and the trait and stat entries of
+ * lang/en_us.json, rendered from what the game itself holds - the trait registry, the config
+ * settings, {@link GearStats}, the tracked stats and the recipes a server has loaded.
  *
  * <p>It runs as the {@code wiki_generates} row of the gametest table, on a server whose
  * datapacks have loaded, so it sees recipes the way the game does instead of parsing the
@@ -262,6 +263,31 @@ public final class GenWiki {
         write("| Sword | " + LootUtils.textureCount(ToolType.SWORD) + " | Combat |", f);
         write("", f);
         write("Armor comes in " + LootUtils.ARMOR_SET_COUNT + " sets, each covering all four pieces.", f);
+        write("", f);
+    }
+
+    private static void writeStats(StringBuilder f) {
+        section("# Statistics", "Random Loot keeps these numbers for every player. They are on the game's own Statistics"
+                + " screen (pause menu > Statistics > General), listed together under \"Random Loot\".", f);
+        write("Each one is also a scoreboard criterion, `minecraft.custom:randomloot.<id>`. For example, this shows everyone's"
+                + " opened cases in the sidebar:", f);
+        write("", f);
+        write("```", f);
+        write("/scoreboard objectives add cases minecraft.custom:randomloot." + ModStat.CASES_OPENED.id(), f);
+        write("/scoreboard objectives setdisplay sidebar cases", f);
+        write("```", f);
+        write("", f);
+        write("A scoreboard starts at 0 when it is created and counts from there. It holds whole numbers, so goodness reads"
+                + " 100 times and damage 10 times what the Statistics screen shows.", f);
+        write("", f);
+        write("| Stat | id | What it tracks |", f);
+        write("|------|----|----------------|", f);
+        for (ModStat stat : ModStat.values()) {
+            write("| " + stat.displayName() + " | `" + stat.id() + "` | " + stat.description() + " |", f);
+        }
+        write("", f);
+        write("Cases opened and next case goodness count every case you have ever opened. The rest start counting from the"
+                + " version of the mod that added them.", f);
         write("", f);
     }
 
@@ -504,6 +530,10 @@ public final class GenWiki {
         entries.put("tooltip.randomloot.type.leggings", "Leggings");
         entries.put("tooltip.randomloot.type.boots", "Boots");
 
+        for (ModStat stat : ModStat.values()) {
+            entries.put(stat.translationKey(), stat.displayName());
+        }
+
         for (Modifier mod : ModifierRegistry.getModifiers().values()) {
             if (!mod.hasDynamicName()) {
                 entries.put("modifier.randomloot." + mod.tagName() + ".name", mod.name());
@@ -558,7 +588,7 @@ public final class GenWiki {
     }
 
     /**
-     * The seven docs as text, by file name, in the order they are written. Touches no file.
+     * The eight docs as text, by file name, in the order they are written. Touches no file.
      *
      * @throws IllegalStateException when a trait in MODIFIERS.md has no loaded recipe;
      *                               the message names every such trait
@@ -573,6 +603,7 @@ public final class GenWiki {
         docs.put("NAMES.md", page(GenWiki::writeNames));
         docs.put("LOOT.md", page(wiki::writeLoot));
         docs.put("BIOMES.md", page(GenWiki::writeBiomes));
+        docs.put("STATS.md", page(GenWiki::writeStats));
         docs.put("TRAIT_BLOCKS.md", TraitBlocks.render(GenWiki::docName));
 
         if (!wiki.withoutRecipe.isEmpty()) {

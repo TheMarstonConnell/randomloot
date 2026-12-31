@@ -1,5 +1,6 @@
 package dev.marston.randomloot.loot.modifiers;
 
+import dev.marston.randomloot.stats.ModStat;
 import static dev.marston.randomloot.loot.modifiers.TraitEffect.dealBonusDamage;
 import static dev.marston.randomloot.loot.modifiers.TraitEffect.weaponDamage;
 import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.SOUND;
@@ -46,8 +47,15 @@ final class HitEffects {
 			}
 			LevelValue share = shareOrAmount(f);
 			LevelValue amount = f.notNegative("amount", f.optionalLevel("amount", 0));
-			return fx -> fx.act = (event, subject) -> dealBonusDamage(event, subject,
-					weaponDamage(event) * fx.at(share) + fx.at(amount));
+			return fx -> fx.act = (event, subject) -> {
+				// The swing itself, or an earlier trait, may have killed it already.
+				boolean wasAlive = !subject.isDeadOrDying();
+				boolean dealt = dealBonusDamage(event, subject, weaponDamage(event) * fx.at(share) + fx.at(amount));
+				if (wasAlive && subject.isDeadOrDying() && fx.trait.tagName().equals("executioner")) {
+					ModStat.EXECUTIONS.award(event.holder());
+				}
+				return dealt;
+			};
 		});
 		choosing("change_damage", Set.of(On.HIT, On.HURT), null, (f, trigger) -> {
 			ToDoubleBiFunction<TraitEffect, Float> change = change(f);

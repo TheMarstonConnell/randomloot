@@ -1,5 +1,6 @@
 package dev.marston.randomloot.loot.modifiers;
 
+import dev.marston.randomloot.stats.ModStat;
 import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.BLOCK;
 import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.action;
 import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.crouching;
@@ -78,15 +79,22 @@ final class BlockEffects {
 				return false;
 			}
 			if (event.click() != null && subject == player) {
-				return place.apply(event.click()) == InteractionResult.SUCCESS;
+				return placed(player, place.apply(event.click()));
 			}
 			BlockPos pos = event.blockAt(subject);
 			return fx.toBlock(event, subject, () -> event.level().mayInteract(player, pos)
-					&& place.apply(new UseOnContext(event.level(), player, InteractionHand.MAIN_HAND, event.gear(),
+					&& placed(player, place.apply(new UseOnContext(event.level(), player, InteractionHand.MAIN_HAND, event.gear(),
 							new BlockHitResult(Vec3.atBottomCenterOf(pos.above()), Direction.UP, pos, false)) {
-					}) == InteractionResult.SUCCESS);
+					})));
 		};
 	}
+	private static boolean placed(Player player, InteractionResult result) {
+		if (result == InteractionResult.SUCCESS) {
+			ModStat.BLOCKS_PLACED.award(player);
+		}
+		return result == InteractionResult.SUCCESS;
+	}
+
 
 	/** What a block item would do, sounds and all. */
 	private static InteractionResult placeBlock(UseOnContext click, Block block, @Nullable Block wallBlock) {
@@ -173,6 +181,7 @@ final class BlockEffects {
 									&& level.mayInteract(player, pos)).get()) {
 						if (!gear.isEmpty() && LootUtils.breakBlockAsPlayer(gear, pos, player, level, level.getBlockState(pos))) {
 							broke = true;
+							ModStat.EXTRA_BLOCKS.award(player);
 							TraitDispatch.spendDurability(gear, 1, player, EquipmentSlot.MAINHAND);
 						}
 					}

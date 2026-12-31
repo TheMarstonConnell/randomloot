@@ -1,5 +1,6 @@
 package dev.marston.randomloot.loot.modifiers;
 
+import dev.marston.randomloot.stats.ModStat;
 import static dev.marston.randomloot.loot.modifiers.TraitEffect.weaponDamage;
 import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.SOUND;
 import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.action;
@@ -123,6 +124,7 @@ final class HolderEffects {
 			if (whole == 0 || gear.getDamageValue() == 0) {
 				return false;
 			}
+			ModStat.DURABILITY_MENDED.award(event.holder(), Math.min(whole, gear.getDamageValue()));
 			gear.setDamageValue(gear.getDamageValue() - whole);
 			return true;
 		}
@@ -341,6 +343,9 @@ final class HolderEffects {
 				event.serverLevel().sendParticles(ParticleTypes.PORTAL, subject.getX(), subject.getY() + 1, subject.getZ(), 32, 0.5,
 						0.5, 0.5, 0.1);
 				subject.playSound(SoundEvents.ENDERMAN_TELEPORT, 1.0f, 1.0f);
+				if (subject == event.holder()) {
+					ModStat.TELEPORTS.award(subject);
+				}
 				return true;
 			};
 		});
@@ -380,6 +385,12 @@ final class HolderEffects {
 						}
 					}
 					event.level().addFreshEntity(summoned);
+					ModStat counted = entity == EntityTypes.FIREBALL ? ModStat.FIREBALLS_THROWN
+							: entity == EntityTypes.LIGHTNING_BOLT ? ModStat.LIGHTNING_STRIKES
+							: entity == EntityTypes.BEE ? ModStat.BEES_RELEASED : null;
+					if (counted != null) {
+						counted.award(holder);
+					}
 					if (summoned instanceof LightningBolt bolt) {
 						// Only the subject is struck, and nothing catches fire.
 						bolt.setVisualOnly(true);

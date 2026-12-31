@@ -1,5 +1,6 @@
 package dev.marston.randomloot.loot.modifiers;
 
+import dev.marston.randomloot.stats.ModStat;
 import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.ITEM;
 import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.action;
 import static dev.marston.randomloot.loot.modifiers.TraitEffectTypes.choosing;
@@ -107,6 +108,9 @@ final class DropEffects {
 				List<ItemStack> drops = item != null ? stacksOf(new ItemStack(item), fx.whole(count))
 						: roll(event.serverLevel(), table, pos, event.holder()).stream().filter(drop -> !drop.isEmpty()).toList();
 				drops.forEach(drop -> event.level().addFreshEntity(new ItemEntity(event.level(), pos.x, pos.y, pos.z, drop)));
+				if (!drops.isEmpty() && fx.trait.tagName().equals("prospector")) {
+					ModStat.MINERALS_FOUND.award(event.holder());
+				}
 				return !drops.isEmpty();
 			};
 		});

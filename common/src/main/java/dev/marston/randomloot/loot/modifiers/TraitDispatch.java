@@ -6,6 +6,7 @@ import dev.marston.randomloot.loot.LootGearItem;
 import dev.marston.randomloot.loot.LootItem;
 import dev.marston.randomloot.loot.LootUtils;
 import dev.marston.randomloot.loot.modifiers.TraitEvent.On;
+import dev.marston.randomloot.stats.ModStat;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -120,7 +121,10 @@ public final class TraitDispatch {
 
 	/** The killer's weapon is credited with a kill. */
 	public static void kill(ItemStack weapon, LivingEntity victim, LivingEntity killer) {
-		answer(TraitEvent.kill(weapon, victim, killer));
+		if (!victim.level().isClientSide() && !LootUtils.isRolling(weapon)) {
+			ModStat.KILLS.award(killer);
+			answer(TraitEvent.kill(weapon, victim, killer));
+		}
 	}
 
 	/** Who had full health when they last took damage. Weak, so it forgets whoever is gone. */
@@ -389,7 +393,9 @@ public final class TraitDispatch {
 				left = changed;
 			}
 		}
-		return (int) Math.floor(Math.min(left, MAX_WEAR) + holder.getRandom().nextDouble());
+		int owed = (int) Math.floor(Math.min(left, MAX_WEAR) + holder.getRandom().nextDouble());
+		ModStat.DURABILITY_SAVED.award(holder, Math.max(0, points - owed));
+		return owed;
 	}
 
 	/** The gear's effects that match, in the order it carries them. None while it is in its reveal roll. */

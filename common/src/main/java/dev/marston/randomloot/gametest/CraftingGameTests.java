@@ -1,8 +1,10 @@
 package dev.marston.randomloot.gametest;
 
+import dev.marston.randomloot.stats.ModStat;
 import static dev.marston.randomloot.gametest.GameTestHelpers.advancementDone;
 import static dev.marston.randomloot.gametest.GameTestHelpers.anvilResult;
 import static dev.marston.randomloot.gametest.GameTestHelpers.assertAdvancementDone;
+import static dev.marston.randomloot.gametest.GameTestHelpers.assertStat;
 import static dev.marston.randomloot.gametest.GameTestHelpers.graceOf;
 import static dev.marston.randomloot.gametest.GameTestHelpers.hasTrait;
 import static dev.marston.randomloot.gametest.GameTestHelpers.heldAttributes;
@@ -394,6 +396,7 @@ public final class CraftingGameTests {
 						&& menu.getSlot(SmithingMenu.BASE_SLOT).getItem().isEmpty(),
 				"the template and the gear should still be consumed once each");
 
+		assertStat(helper, player, ModStat.TRAITS_ADDED, 1);
 		helper.succeed();
 	}
 
@@ -456,6 +459,8 @@ public final class CraftingGameTests {
 				"removing a trait should consume exactly 1 of 10 cactus, left " + left.getCount());
 		helper.assertFalse(advancementDone(helper, player, "add_trait"),
 				"removing a trait must not complete add_trait");
+		assertStat(helper, player, ModStat.TRAITS_ADDED, 0);
+		assertStat(helper, player, ModStat.TRAITS_REMOVED, 1);
 
 		helper.succeed();
 	}

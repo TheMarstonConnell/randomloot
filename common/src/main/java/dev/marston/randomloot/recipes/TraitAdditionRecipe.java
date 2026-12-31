@@ -15,6 +15,7 @@ import dev.marston.randomloot.loot.TraitEligibility;
 import dev.marston.randomloot.loot.TraitGrant;
 import dev.marston.randomloot.loot.modifiers.Modifier;
 import dev.marston.randomloot.loot.modifiers.ModifierRegistry;
+import dev.marston.randomloot.stats.ModStat;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -140,6 +141,9 @@ public class TraitAdditionRecipe implements SmithingRecipe {
 			TraitGrant.Outcome outcome = recipe.change(input);
 			if (outcome != null) {
 				outcome.obtainedBy(serverPlayer, TraitObtainedTrigger.SOURCE_CRAFTED);
+				if (outcome.changed()) {
+					(outcome.granted() ? ModStat.TRAITS_ADDED : ModStat.TRAITS_REMOVED).award(serverPlayer);
+				}
 			}
 		}
 
