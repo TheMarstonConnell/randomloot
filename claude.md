@@ -123,7 +123,7 @@ Gear is decided first and written second.
 One `stats/ModStat` constant each, plus an `award` where the thing happens; then regenerate the wiki for the lang entry and STATS.md. Gotchas:
 - Cap damage at the victim's remaining health: /kill deals `Float.MAX_VALUE` and Executioner a million. Count anything about worn armor before the hit lands, since a killing hit has dropped it by `DAMAGE_POST`.
 - Do not count crafts from `Item.onCraftedBy`: it runs twice for a shift-clicked crafting result, and never for a shift-clicked smithing one.
-- The effects award the trait stats, whichever trait they are in: a new trait that breaks, places, mends, teleports or summons counts by itself. `executions` and `minerals_found` go by the trait's tag.
+- The effects award the trait stats, whichever trait they are in: a new trait that breaks, places, mends, teleports or summons counts by itself (`into_blocks` is a slam, not a teleport). `executions` and `minerals_found` go by the trait's tag.
 
 ### Tool Types
 - PICKAXE, AXE, SHOVEL, SWORD (defined in `LootItem.ToolType`)

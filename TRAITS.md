@@ -607,6 +607,6 @@ A file with a mistake is skipped, and the server log names the file, the pack an
 
 Some mistakes only show in game:
 
-- A `run_function` that names a missing function does nothing.
+- A `run_function` that names a missing function does nothing, and costs nothing.
 - `requirements` that ask about an entity other than `this` or `target_entity` never pass.
 - An effect whose event the gear never sees does nothing, such as `hurt` on a sword.

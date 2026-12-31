@@ -384,7 +384,9 @@ final class HolderEffects {
 							projectile.setOwner(holder);
 						}
 					}
-					event.level().addFreshEntity(summoned);
+					if (!event.level().addFreshEntity(summoned)) {
+						return false;
+					}
 					ModStat counted = entity == EntityTypes.FIREBALL ? ModStat.FIREBALLS_THROWN
 							: entity == EntityTypes.LIGHTNING_BOLT ? ModStat.LIGHTNING_STRIKES
 							: entity == EntityTypes.BEE ? ModStat.BEES_RELEASED : null;
@@ -406,12 +408,15 @@ final class HolderEffects {
 			Identifier id = f.decode("function", Identifier.CODEC);
 			return fx -> fx.act = (event, subject) -> {
 				MinecraftServer server = event.serverLevel().getServer();
-				server.getFunctions().get(id).ifPresentOrElse(
-						// As much permission as the server gives any datapack's function, and no chat output.
-						function -> server.getFunctions().execute(function, server.createCommandSourceStack(event.serverLevel())
-								.withPermission(server.getFunctionCompilationPermissions()).withSuppressedOutput().withEntity(subject)
-								.withPosition(event.at(subject)).withRotation(subject.getRotationVector())),
-						() -> RandomLoot.LOGGER.debug("Trait {} runs {}, which is not a function", fx.trait.tagName(), id));
+				var function = server.getFunctions().get(id);
+				if (function.isEmpty()) {
+					RandomLoot.LOGGER.debug("Trait {} runs {}, which is not a function", fx.trait.tagName(), id);
+					return false;
+				}
+				// As much permission as the server gives any datapack's function, and no chat output.
+				server.getFunctions().execute(function.get(), server.createCommandSourceStack(event.serverLevel())
+						.withPermission(server.getFunctionCompilationPermissions()).withSuppressedOutput().withEntity(subject)
+						.withPosition(event.at(subject)).withRotation(subject.getRotationVector()));
 				return true;
 			};
 		});
