@@ -108,6 +108,8 @@
   "modifier.randomloot.magnetized.name": "Magnetized",
   "modifier.randomloot.melting.description": "Items dropped by blocks broken with this tool will be smelted.",
   "modifier.randomloot.melting.name": "Melting",
+  "modifier.randomloot.midas_touch.description": "Right clicking on stone while crouching with the tool in hand will turn it into gold ore and use 15 durability points.",
+  "modifier.randomloot.midas_touch.name": "Midas Touch",
   "modifier.randomloot.munchies.name": "Munchies",
   "modifier.randomloot.naturalist.name": "Naturalist",
   "modifier.randomloot.necrotic.name": "Necrotic",

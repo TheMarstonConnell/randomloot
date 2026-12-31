@@ -126,6 +126,10 @@ These effects are applied when right clicking.
 **id:** `dirt_place` | **crafting:** `minecraft:dirt` ×64 ![dirt](https://raw.githubusercontent.com/anish-shanbhag/minecraft-api/master/public/images/items/dirt.png)
 
 **Description:** Right clicking on a block while crouching with the tool in hand will place a dirt block and use 1 durability points.
+### Midas Touch
+**id:** `midas_touch` | **crafting:** `minecraft:gold_block` ×4 ![gold_block](https://raw.githubusercontent.com/anish-shanbhag/minecraft-api/master/public/images/items/gold_block.png)
+
+**Description:** Right clicking on stone while crouching with the tool in hand will turn it into gold ore and use 15 durability points.
 ### Spelunking
 **id:** `torch_place` | **crafting:** `minecraft:torch` ×64 ![torch](https://raw.githubusercontent.com/anish-shanbhag/minecraft-api/master/public/images/items/torch.png)
 

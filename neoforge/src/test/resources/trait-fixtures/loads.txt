@@ -680,6 +680,12 @@ melting [renamed] {name:"Renamed"} -> {name:"Renamed"}
     name=Renamed | canLevel=false | description=Items dropped by blocks broken with this tool will be smelted. | details=none
 melting [stray key] {name:"Melting",stray:1b} -> {name:"Melting"}
     name=Melting | canLevel=false | description=Items dropped by blocks broken with this tool will be smelted. | details=none
+midas_touch [empty] {} -> {name:"Midas Touch"}
+    name=Midas Touch | canLevel=false | description=Right clicking on stone while crouching with the tool in hand will turn it into gold ore and use 15 durability points. | details=none
+midas_touch [renamed] {name:"Renamed"} -> {name:"Renamed"}
+    name=Renamed | canLevel=false | description=Right clicking on stone while crouching with the tool in hand will turn it into gold ore and use 15 durability points. | details=none
+midas_touch [stray key] {name:"Midas Touch",stray:1b} -> {name:"Midas Touch"}
+    name=Midas Touch | canLevel=false | description=Right clicking on stone while crouching with the tool in hand will turn it into gold ore and use 15 durability points. | details=none
 munchies [empty] {} -> {name:"Munchies",trait_level:1}
     name=Munchies | canLevel=true | description=15% stat boost, but 10% chance to consume hunger on use | details=none
 munchies [renamed] {name:"Renamed",trait_level:1} -> {name:"Renamed",trait_level:1}

@@ -367,7 +367,7 @@ Only a few are tied to something: `change_damage` to `hit` and `hurt`, `change_d
 
 ### The world around you
 
-**`change_blocks`**: Turns blocks into other blocks: the one you click or break, or the one somebody stands on, and those around it or in a [shape](#shapes-of-blocks). This one lets you walk on lava. See it in [Frozen](common/src/main/resources/data/randomloot/randomloot/trait/frozen.json).
+**`change_blocks`**: Turns blocks into other blocks: the one you click or break, or the one somebody stands on, and those around it or in a [shape](#shapes-of-blocks). This one lets you walk on lava. See it in [Frozen](common/src/main/resources/data/randomloot/randomloot/trait/frozen.json), [Midas Touch](common/src/main/resources/data/randomloot/randomloot/trait/midas_touch.json).
 
 ```json
 { "type": "change_blocks", "on": "hold", "target": "holder", "center": "below", "shape": "disc", "radius": 2, "blocks": "minecraft:lava", "into": "minecraft:obsidian" }

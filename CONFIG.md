@@ -76,6 +76,7 @@ Each modifier can be individually enabled or disabled. Set to `false` to disable
 | `lumbering_enabled` | [Lumbering](MODIFIERS.md#lumbering) | Breaking a log fells all connected logs |
 | `magnetized_enabled` | [Magnetized](MODIFIERS.md#magnetized) | While worn, nearby items are pulled toward you. |
 | `melting_enabled` | [Melting](MODIFIERS.md#melting) | Items dropped by blocks broken with this tool will be smelted. |
+| `midas_touch_enabled` | [Midas Touch](MODIFIERS.md#midas-touch) | Right clicking on stone while crouching with the tool in hand will turn it into gold ore and use 15 durability points. |
 | `munchies_enabled` | [Munchies](MODIFIERS.md#munchies) | 15% stat boost, but 10% chance to consume hunger on use |
 | `naturalist_enabled` | [Naturalist](MODIFIERS.md#naturalist) | Bone meals nearby crops and saplings every 10 seconds |
 | `necrotic_enabled` | [Necrotic](MODIFIERS.md#necrotic) | Heals 10% of damage dealt to target. |

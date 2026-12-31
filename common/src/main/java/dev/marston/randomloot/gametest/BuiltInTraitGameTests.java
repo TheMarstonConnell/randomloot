@@ -11,6 +11,7 @@ import static dev.marston.randomloot.gametest.GameTestHelpers.newTool;
 import static dev.marston.randomloot.gametest.GameTestHelpers.oldGear;
 import static dev.marston.randomloot.gametest.GameTestHelpers.storedTrait;
 import static dev.marston.randomloot.gametest.GameTestHelpers.survivalPlayerHolding;
+import static dev.marston.randomloot.gametest.GameTestHelpers.useOnBlock;
 
 import dev.marston.randomloot.RandomLoot;
 import dev.marston.randomloot.loot.GearTags;
@@ -722,6 +723,36 @@ public final class BuiltInTraitGameTests {
 		helper.assertTrue(player.getHealth() == health, "lava did " + (health - player.getHealth()));
 		freshHit(helper, player, helper.getLevel().damageSources().magic(), 10);
 		helper.assertTrue(Math.abs(health - player.getHealth() - 2) < 0.01, "10 damage did " + (health - player.getHealth()));
+		helper.succeed();
+	}
+
+	/** A crouched right-click turns stone, and only stone, into gold ore for 15 durability. */
+	public static void midasTouchTurnsStoneToGoldOre(GameTestHelper helper) {
+		ItemStack pickaxe = newTool(ToolType.PICKAXE, "midas_touch");
+		ServerPlayer player = survivalPlayerHolding(helper, pickaxe);
+		BlockPos stone = new BlockPos(0, 1, 0);
+		BlockPos neighbour = new BlockPos(1, 1, 0);
+		BlockPos dirt = new BlockPos(2, 1, 0);
+		helper.setBlock(stone, Blocks.STONE);
+		helper.setBlock(neighbour, Blocks.STONE);
+		helper.setBlock(dirt, Blocks.DIRT);
+
+		useOnBlock(helper, player, stone);
+		helper.assertBlockPresent(Blocks.STONE, stone);
+
+		player.setShiftKeyDown(true);
+		player.setPose(Pose.CROUCHING);
+		useOnBlock(helper, player, dirt);
+		helper.assertBlockPresent(Blocks.DIRT, dirt);
+		helper.assertTrue(pickaxe.getDamageValue() == 0, "neither click should cost anything");
+
+		useOnBlock(helper, player, stone);
+		helper.assertBlockPresent(Blocks.GOLD_ORE, stone);
+		helper.assertBlockPresent(Blocks.STONE, neighbour);
+		helper.assertTrue(pickaxe.getDamageValue() == 15, "it should cost 15, not " + pickaxe.getDamageValue());
+
+		useOnBlock(helper, player, stone);
+		helper.assertTrue(pickaxe.getDamageValue() == 15, "gold ore should cost nothing more");
 		helper.succeed();
 	}
 }

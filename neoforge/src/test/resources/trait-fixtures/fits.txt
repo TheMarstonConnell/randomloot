@@ -38,6 +38,7 @@ living YYYYYYYYY --------
 lumbering ..Y...... --------
 magnetized ....YYYY. --------
 melting YYY...... --------
+midas_touch YYYY....Y --------
 munchies YYYY....Y --------
 naturalist YYYYYYYYY --------
 necrotic ..YY..... --------

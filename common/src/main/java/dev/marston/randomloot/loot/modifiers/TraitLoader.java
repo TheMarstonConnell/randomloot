@@ -56,7 +56,7 @@ public final class TraitLoader extends SimplePreparableReloadListener<Map<String
 			"crowd_pleaser", "detecting", "dirt_place", "early_bird", "excavator", "executioner", "explode",
 			"feasting", "featherweight", "fierce", "filling", "fire_place", "fire_resistance", "flame_thrower",
 			"flaming", "fragile", "frozen", "haileys_wrath", "hasty", "hunter", "learning", "living", "lumbering",
-			"magnetized", "melting", "munchies", "naturalist", "necrotic", "nemesis", "overgrown", "poison",
+			"magnetized", "melting", "midas_touch", "munchies", "naturalist", "necrotic", "nemesis", "overgrown", "poison",
 			"prospector", "pummeling", "rainy", "regeneration", "resistance", "scorched", "soulbound", "spawner",
 			"stench", "stonewall", "thorny", "torch_place", "unbreaking", "veiny", "void_touched", "wither");
 

@@ -111,6 +111,7 @@ Each trait requires a specific item to add or remove. See [MODIFIERS.md](MODIFIE
 | Lumbering | `minecraft:stripped_oak_log` | 1 |
 | Magnetized | `minecraft:lodestone` | 1 |
 | Melting | `minecraft:lava_bucket` | 1 |
+| Midas Touch | `minecraft:gold_block` | 4 |
 | Munchies | `minecraft:cookie` | 1 |
 | Naturalist | `minecraft:bone_meal` | 1 |
 | Necrotic | `minecraft:wither_skeleton_skull` | 1 |
