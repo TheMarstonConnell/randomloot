@@ -11,7 +11,6 @@ import dev.marston.randomloot.loot.ToolType;
 import dev.marston.randomloot.loot.TraitEligibility;
 import dev.marston.randomloot.loot.TraitEligibility.GearContext;
 import io.netty.buffer.Unpooled;
-import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.RegistryOps;
@@ -29,6 +28,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import static dev.marston.randomloot.loot.modifiers.OwnTraits.REGISTRIES;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -39,14 +39,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Trait definitions: the mod's own files, and what a datapack can and cannot do with them. */
 class TraitDefinitionTest {
 
-	private static final RegistryAccess REGISTRIES = OwnTraits.REGISTRIES;
-
 	@TempDir
 	Path packs;
 
 	@AfterEach
 	void restore() {
-		OwnTraits.load();
+		ModifierRegistry.clear();
 	}
 
 	/** Writes one file of a pack. */

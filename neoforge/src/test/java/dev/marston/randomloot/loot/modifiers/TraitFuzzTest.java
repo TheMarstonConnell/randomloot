@@ -49,7 +49,7 @@ class TraitFuzzTest {
 
 	@AfterEach
 	void restore() {
-		OwnTraits.load();
+		ModifierRegistry.clear();
 	}
 
 	@Test

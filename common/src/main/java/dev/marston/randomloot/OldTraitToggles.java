@@ -38,6 +38,8 @@ public final class OldTraitToggles {
      * @param configs  the folder the config file is in
      * @param defaults the folder a missing config file is copied from, where a modpack may
      *                 ship an old one. That file itself is never changed
+     * @throws IllegalStateException if there are traits to carry over and the file cannot be
+     *                               written. The config must not be registered then
      */
     public static void carryOver(Path configs, Path defaults) {
         Path file = configs.resolve(FILE);
@@ -45,31 +47,36 @@ public final class OldTraitToggles {
         if (!Files.exists(source)) {
             return;
         }
-        try {
-            CommentedConfig config;
-            try (Reader reader = Files.newBufferedReader(source)) {
-                config = new TomlParser().parse(reader);
-            }
-            Set<String> switchedOff = switchedOff(config);
-            if (switchedOff.isEmpty()) {
-                return;
-            }
-
-            List<String> setting = List.of(Config.DISABLED_TRAITS.group().section(), Config.DISABLED_TRAITS.key());
-            Set<Object> disabled = new LinkedHashSet<>();
-            if (config.get(setting) instanceof List<?> already) {
-                disabled.addAll(already);
-            }
-            disabled.addAll(switchedOff);
-            config.set(setting, List.copyOf(disabled));
-            Files.createDirectories(configs);
-            new TomlWriter().write(config, file, WritingMode.REPLACE_ATOMIC);
-            RandomLoot.LOGGER.info("Carried the traits switched off in {} over to {}: {}", source,
-                    Config.DISABLED_TRAITS.key(), switchedOff);
+        CommentedConfig config;
+        try (Reader reader = Files.newBufferedReader(source)) {
+            config = new TomlParser().parse(reader);
         } catch (IOException | RuntimeException e) {
             // The config library deals with a file it cannot read, and says so.
             RandomLoot.LOGGER.error("Could not look for old trait toggles in {}", source, e);
+            return;
         }
+        Set<String> switchedOff = switchedOff(config);
+        if (switchedOff.isEmpty()) {
+            return;
+        }
+
+        List<String> setting = List.of(Config.DISABLED_TRAITS.group().section(), Config.DISABLED_TRAITS.key());
+        Set<Object> disabled = new LinkedHashSet<>();
+        if (config.get(setting) instanceof List<?> already) {
+            disabled.addAll(already);
+        }
+        disabled.addAll(switchedOff);
+        config.set(setting, List.copyOf(disabled));
+        try {
+            Files.createDirectories(configs);
+            new TomlWriter().write(config, file, WritingMode.REPLACE_ATOMIC);
+        } catch (IOException | RuntimeException e) {
+            // Going on would let the config library delete the old lines, and switch the traits back on.
+            throw new IllegalStateException("Could not write " + file + ", which has to be updated to keep these traits"
+                    + " switched off: " + switchedOff + ". Check that the file and its folder can be written to", e);
+        }
+        RandomLoot.LOGGER.info("Carried the traits switched off in {} over to {}: {}", source,
+                Config.DISABLED_TRAITS.key(), switchedOff);
     }
 
     private static Set<String> switchedOff(CommentedConfig config) {

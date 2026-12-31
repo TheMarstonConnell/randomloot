@@ -2,6 +2,8 @@ package dev.marston.randomloot;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.electronwill.nightconfig.core.CommentedConfig;
 import com.electronwill.nightconfig.toml.TomlParser;
@@ -89,6 +91,18 @@ class OldTraitTogglesTest {
 	void aFileThatCannotBeReadIsLeftToTheConfigLibrary() throws IOException {
 		write(configs, "critical_enabled = = false");
 		assertEquals("critical_enabled = = false", carriedOver());
+	}
+
+	/** Going on would let the config library delete the old lines with nothing to show for them. */
+	@Test
+	void aFailedWriteStopsTheLaunchAndLeavesTheFile() throws IOException {
+		write(configs, OLD);
+		Files.createDirectory(configs.resolve("randomloot-common.new.tmp.toml")); // where the new file is put together
+
+		IllegalStateException problem = assertThrows(IllegalStateException.class,
+				() -> OldTraitToggles.carryOver(configs, defaults));
+		assertTrue(problem.getMessage().contains("critical, void_touched"), problem.getMessage());
+		assertEquals(OLD, Files.readString(configs.resolve(OldTraitToggles.FILE)));
 	}
 
 	@Test
