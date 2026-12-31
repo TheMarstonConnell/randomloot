@@ -5,8 +5,6 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Collections;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -82,13 +80,6 @@ public final class Config
     public static final Setting<Double> LEVEL_UP_TRAIT_CHANCE = decimal(Group.PROGRESSION, "levelUpTraitChance", 0.2, 0.0, 1.0,
             "chance that each gear level-up also rolls a new trait (or levels up one it already has). 0 disables it, 1 rolls on every level-up.");
 
-    /** The value of {@link #DISABLED_TRAITS} that {@code tags} was made from, and the tags. */
-    private record DisabledTags(List<? extends String> setting, Set<String> tags) {
-    }
-
-    @Nullable
-    private static volatile DisabledTags disabledTags;
-
     /**
      * On a client connected to a server, the tag names of the traits that server switches
      * off; null everywhere else. See {@link dev.marston.randomloot.network.TraitToggleSync}.
@@ -128,25 +119,17 @@ public final class Config
         if (serverDisabled != null) {
             return !serverDisabled.contains(tagName);
         }
-        return !ownDisabled().contains(tagName);
+        for (String disabled : DISABLED_TRAITS.get()) {
+            if (ModifierRegistry.tagOf(disabled).equals(tagName)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** The tag names of the traits this side's own config switches off, whatever a server says. */
     public static List<String> disabledTraits() {
-        return List.copyOf(ownDisabled());
-    }
-
-    /** {@link #DISABLED_TRAITS} as tag names, worked out again only when the setting holds another list. */
-    private static Set<String> ownDisabled() {
-        List<? extends String> setting = DISABLED_TRAITS.get();
-        DisabledTags known = disabledTags;
-        if (known == null || known.setting() != setting) {
-            Set<String> tags = new LinkedHashSet<>();
-            setting.forEach(id -> tags.add(ModifierRegistry.tagOf(id)));
-            known = new DisabledTags(setting, Collections.unmodifiableSet(tags));
-            disabledTags = known;
-        }
-        return known.tags();
+        return DISABLED_TRAITS.get().stream().map(ModifierRegistry::tagOf).distinct().toList();
     }
 
     /** Makes {@link #traitEnabled} answer for a server that switches off these traits. The settings and the config file keep their own values. */
