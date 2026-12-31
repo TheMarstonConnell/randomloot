@@ -132,6 +132,7 @@ public final class GameTestTable {
 			row("numbers_follow_the_game", TraitEventGameTests::numbersFollowTheGame),
 			row("counters_stay_on_gear", TraitEventGameTests::countersStayOnGear),
 			row("stonewall_braces_while_crouching", BuiltInTraitGameTests::stonewallBracesWhileCrouching),
+			row("midas_touch_turns_stone_to_gold_ore", BuiltInTraitGameTests::midasTouchTurnsStoneToGoldOre),
 			row("attributes_last_while_held", TraitEffectGameTests::attributesLastWhileHeld),
 			row("groups_share_a_chance", TraitEventGameTests::groupsShareAChance),
 			row("break_blocks_in_shapes", TraitEffectGameTests::breakBlocksInShapes),

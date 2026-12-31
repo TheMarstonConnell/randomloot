@@ -1,0 +1,25 @@
+{
+  "name": "Midas Touch",
+  "color": "gold",
+  "description": "Right clicking on stone while crouching with the tool in hand will turn it into gold ore and use {cost} durability points.",
+  "fits": [
+    "#hand_held"
+  ],
+  "wiki_groups": [
+    "users"
+  ],
+  "effects": [
+    {
+      "type": "change_blocks",
+      "on": "use_on_block",
+      "target": "holder",
+      "when": "crouching",
+      "block_type": "minecraft:stone",
+      "into": "minecraft:gold_ore",
+      "shape": "box",
+      "radius": 0,
+      "center": "block",
+      "cost": 15
+    }
+  ]
+}
