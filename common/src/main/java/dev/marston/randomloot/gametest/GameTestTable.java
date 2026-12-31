@@ -163,7 +163,7 @@ public final class GameTestTable {
 			row("counting_traits_keep_old_gear", BuiltInTraitGameTests::countingTraitsKeepOldGear),
 			row("traits_give_and_take", BuiltInTraitGameTests::traitsGiveAndTake),
 			row("pulling_drops_only_costs_if_there_are_any", TraitEffectGameTests::pullingDropsOnlyCostsIfThereAreAny),
-			row("missing_functions_cost_nothing", TraitEffectGameTests::missingFunctionsCostNothing),
+			row("doing_nothing_costs_nothing", TraitEffectGameTests::doingNothingCostsNothing),
 			row("directions_move_things", TraitEffectGameTests::directionsMoveThings),
 			row("changed_blocks_take_a_shape", TraitEffectGameTests::changedBlocksTakeAShape),
 			row("charge_works_on_any_action", TraitEventGameTests::chargeWorksOnAnyAction),

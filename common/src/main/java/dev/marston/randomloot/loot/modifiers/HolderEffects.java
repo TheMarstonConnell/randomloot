@@ -106,12 +106,15 @@ final class HolderEffects {
 			if (whole == 0 || !(subject instanceof Player player)) {
 				return false;
 			}
+			int level = player.experienceLevel;
+			float progress = player.experienceProgress;
 			player.giveExperiencePoints(whole);
-			return true;
+			return player.experienceLevel != level || player.experienceProgress != progress;
 		}
 		case FIRE -> {
+			int before = subject.getRemainingFireTicks();
 			subject.setRemainingFireTicks(Math.round(amount * 20));
-			return true;
+			return subject.getRemainingFireTicks() != before;
 		}
 		default -> {
 			ItemStack gear = event.gear();

@@ -107,11 +107,14 @@ final class DropEffects {
 				Vec3 pos = event.at(subject).add(0, 0.5, 0);
 				List<ItemStack> drops = item != null ? stacksOf(new ItemStack(item), fx.whole(count))
 						: roll(event.serverLevel(), table, pos, event.holder()).stream().filter(drop -> !drop.isEmpty()).toList();
-				drops.forEach(drop -> event.level().addFreshEntity(new ItemEntity(event.level(), pos.x, pos.y, pos.z, drop)));
-				if (!drops.isEmpty() && fx.trait.tagName().equals("prospector")) {
+				boolean dropped = false;
+				for (ItemStack drop : drops) {
+					dropped |= event.level().addFreshEntity(new ItemEntity(event.level(), pos.x, pos.y, pos.z, drop));
+				}
+				if (dropped && fx.trait.tagName().equals("prospector")) {
 					ModStat.MINERALS_FOUND.award(event.holder());
 				}
-				return !drops.isEmpty();
+				return dropped;
 			};
 		});
 		action("pull_items", On.HOLD, null, 0, (f, trigger) -> {

@@ -783,11 +783,12 @@ public final class TraitEffectGameTests {
 				"should have " + effect.getRegisteredName() + " " + amplifier + " for " + ticks + " ticks, has " + active);
 	}
 
-	/** A function that is not there is nothing done, so nothing is paid for it. */
-	public static void missingFunctionsCostNothing(GameTestHelper helper) {
+	/** A function that is not there, or experience nobody has, is nothing done, so nothing is paid for it. */
+	public static void doingNothingCostsNothing(GameTestHelper helper) {
 		withPack(helper, writePack("fn/randomloot/trait/gone.json", """
 				{ "name": "Gone", "description": "x", "fits": ["#any"],
-				  "effects": [{ "type": "run_function", "on": "hit", "function": "fn:missing", "cost": 7 }] }"""), () -> {
+				  "effects": [{ "type": "run_function", "on": "hit", "function": "fn:missing", "cost": 7 },
+				              { "type": "give", "what": "experience", "on": "hit", "target": "holder", "amount": -1, "cost": 7 }] }"""), () -> {
 			ItemStack sword = newTool(ToolType.SWORD, "fn:gone");
 			ServerPlayer player = survivalPlayerHolding(helper, sword);
 			TraitDispatch.hit(sword, helper.spawn(EntityTypes.COW, new BlockPos(1, 2, 1)), player);

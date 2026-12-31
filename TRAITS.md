@@ -379,7 +379,7 @@ These work with any `on`, except where it says so. One with a usual event needs 
 | **To anyone** | | | |
 | `apply_effect` | Gives a potion effect. | `effect`, `seconds` ↑, `amplifier` ↑ (0), `ambient` (false), `particles` (false), `only_if_absent` (false) | |
 | `change_effects` | [Changes the potion effects](#changing-potion-effects) they have. | `effect` or `kind` (all of them), `multiply` ↑ (1), `add_seconds` ↑ (0), `add_levels` ↑ (0), `max` ↑ (600 seconds) | |
-| `give` | [Gives or takes](#giving-and-taking) health, food, experience, fire or durability. | `what`, `amount` ↑, `share` ↑ of the weapon's damage, `keep_amount` (false: gear keeps the amount it was made with) | |
+| `give` | [Gives](#giving-and-taking) health, food, experience, fire or durability, or takes food, experience or durability. | `what`, `amount` ↑, `share` ↑ of the weapon's damage, `keep_amount` (false: gear keeps the amount it was made with) | |
 | `launch` | Throws in a [direction](#directions). | `direction` (`away`), `strength` ↑, `lift` ↑ (0.3 for `away`, else 0) | |
 | `teleport` | Teleports in a [direction](#directions), to ground with room to stand. | `direction` (`look`), `distance` ↑, `into_blocks` (false), `cost` ↑ (10) | `use` |
 | `particles` | Shows particles. | `particle`, such as `{ "type": "minecraft:crit" }` | |
