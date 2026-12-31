@@ -1,0 +1,25 @@
+{
+  "name": "Detecting",
+  "color": "white",
+  "description": "While held or worn, ores around you will glow.",
+  "fits": [
+    "#mining_tools",
+    "#armor"
+  ],
+  "wiki_groups": [
+    "holders"
+  ],
+  "effects": [
+    {
+      "type": "highlight_blocks",
+      "on": "hold",
+      "target": "holder",
+      "blocks": "#randomloot:detectable_ores",
+      "except": "#randomloot:undetectable_ores",
+      "center": "feet",
+      "shape": "box",
+      "radius": 10,
+      "seconds": 5
+    }
+  ]
+}

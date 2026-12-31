@@ -1,0 +1,37 @@
+{
+  "name": "Void-Touched",
+  "color": "dark_purple",
+  "description": "Right-click to teleport up to {distance:.1} blocks. Costs {cost} durability.",
+  "fits": [
+    "#hand_held"
+  ],
+  "found_in": {
+    "description": "The End dimension only",
+    "any_of": [
+      {
+        "dimension": "minecraft:the_end"
+      }
+    ]
+  },
+  "levels": {
+    "min": 0,
+    "max": 2
+  },
+  "wiki_groups": [
+    "users"
+  ],
+  "effects": [
+    {
+      "type": "teleport",
+      "on": "use",
+      "target": "holder",
+      "distance": {
+        "base": 8,
+        "per_level": 4,
+        "operation": "add_value"
+      },
+      "cost": 10,
+      "direction": "look"
+    }
+  ]
+}

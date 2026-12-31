@@ -1,0 +1,22 @@
+{
+  "name": "Pummeling",
+  "color": "dark_red",
+  "description": "Slams enemies into the ground",
+  "fits": [
+    "#weapons"
+  ],
+  "wiki_groups": [
+    "hurters"
+  ],
+  "effects": [
+    {
+      "type": "teleport",
+      "on": "hit",
+      "target": "target",
+      "direction": "down",
+      "distance": 1.5,
+      "into_blocks": true,
+      "cost": 0
+    }
+  ]
+}

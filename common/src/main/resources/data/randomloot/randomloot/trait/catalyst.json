@@ -1,0 +1,27 @@
+{
+  "name": "Catalyst",
+  "color": "red",
+  "description": "While held or worn, your beneficial status effects last up to {multiply}x longer.",
+  "fits": [
+    "#any"
+  ],
+  "levels": {
+    "max": 3
+  },
+  "wiki_groups": [
+    "holders"
+  ],
+  "effects": [
+    {
+      "type": "change_effects",
+      "on": "hold",
+      "target": "holder",
+      "kind": "beneficial",
+      "multiply": {
+        "base": 2,
+        "per_level": 1,
+        "operation": "add_value"
+      }
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "name": "Busted",
+  "color": "light_purple",
+  "description": "Dig speed is increased as tool durability drops.",
+  "fits": [
+    "#mining_tools"
+  ],
+  "wiki_groups": [
+    "stats"
+  ],
+  "effects": [
+    {
+      "type": "stat_boost",
+      "share": {
+        "from": "durability_used"
+      }
+    }
+  ]
+}

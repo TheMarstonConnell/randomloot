@@ -1,0 +1,24 @@
+{
+  "name": "Flame Thrower",
+  "color": "dark_red",
+  "description": "Right clicking throws a fire ball.",
+  "fits": [
+    "sword"
+  ],
+  "wiki_groups": [
+    "users"
+  ],
+  "effects": [
+    {
+      "type": "summon",
+      "on": "use",
+      "target": "holder",
+      "entity": "minecraft:fireball",
+      "direction": "look",
+      "strength": 0.1,
+      "power": 1,
+      "cost": 20,
+      "keep_cost": true
+    }
+  ]
+}

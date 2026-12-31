@@ -60,14 +60,14 @@ public enum ModStat {
 	DAMAGE_TAKEN("Damage Taken in Armor", Format.TENTHS, "Damage you took while wearing Random Armor."),
 	DAMAGE_PREVENTED("Damage Prevented", Format.TENTHS,
 			"Damage that armor traits such as Bulwark and Featherweight spared you."),
-	DURABILITY_SAVED("Durability Saved", "Durability Unbreaking kept your gear from losing."),
-	DURABILITY_MENDED("Durability Mended", "Durability Living gear repaired by itself."),
+	DURABILITY_SAVED("Durability Saved", "Durability that traits such as Unbreaking kept your gear from losing."),
+	DURABILITY_MENDED("Durability Mended", "Durability that traits such as Living gave back to your gear."),
 
 	EXECUTIONS("Executions", "Finishing blows Executioner dealt for you."),
-	LIGHTNING_STRIKES("Lightning Strikes", "Lightning bolts your charged weapons called down."),
-	FIREBALLS_THROWN("Fireballs Thrown", "Fireballs you threw with a tool."),
-	TELEPORTS("Void Teleports", "Teleports you made with a Void-Touched tool."),
-	BEES_RELEASED("Bees Released", "Bees that Hailey's Wrath sent out.");
+	LIGHTNING_STRIKES("Lightning Strikes", "Lightning bolts that traits such as Charged called down."),
+	FIREBALLS_THROWN("Fireballs Thrown", "Fireballs you threw with a trait such as Flame Thrower."),
+	TELEPORTS("Void Teleports", "Teleports you made with a trait such as Void-Touched."),
+	BEES_RELEASED("Bees Released", "Bees that traits such as Hailey's Wrath sent out.");
 
 	/** How a stat's whole number is shown. Stats are ints, so fractions are stored scaled up. */
 	private enum Format {

@@ -1,0 +1,23 @@
+{
+  "name": "Rainy",
+  "color": "blue",
+  "description": "While holding or wearing this item in the rain, mine faster!",
+  "fits": [
+    "#mining_tools",
+    "#armor"
+  ],
+  "wiki_groups": [
+    "holders"
+  ],
+  "effects": [
+    {
+      "type": "apply_effect",
+      "on": "hold",
+      "target": "holder",
+      "when": "in_rain",
+      "effect": "minecraft:haste",
+      "seconds": 2,
+      "amplifier": 2
+    }
+  ]
+}

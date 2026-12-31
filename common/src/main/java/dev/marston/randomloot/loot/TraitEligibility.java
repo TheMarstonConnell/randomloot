@@ -5,7 +5,6 @@ import java.util.List;
 import org.jetbrains.annotations.Nullable;
 
 import dev.marston.randomloot.Config;
-import dev.marston.randomloot.loot.modifiers.BiomeRestrictedModifier;
 import dev.marston.randomloot.loot.modifiers.Modifier;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -122,8 +121,8 @@ public final class TraitEligibility {
 				: ctx.rolling() ? Verdict.ROLLING
 				: !enabled(trait.tagName()) ? Verdict.DISABLED
 				: !fits(ctx.type(), trait) ? Verdict.WRONG_TYPE
-				: trait instanceof BiomeRestrictedModifier restricted
-						&& !restricted.canSpawnInBiome(ctx.biomeKey(), ctx.temperature(), ctx.dimension())
+				: trait.foundIn() != null
+						&& !trait.foundIn().includes(ctx.biomeKey(), ctx.temperature(), ctx.dimension())
 								? Verdict.WRONG_BIOME
 				: Verdict.OK;
 		if (early != Verdict.OK) {

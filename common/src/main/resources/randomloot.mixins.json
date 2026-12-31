@@ -1,0 +1,21 @@
+{
+    "required": true,
+    "minVersion": "0.8",
+    "package": "dev.marston.randomloot.mixin",
+    "compatibilityLevel": "JAVA_25",
+    "mixins": [
+        "BlockMixin",
+        "BredAnimalsTriggerMixin",
+        "DeathProtectionMixin",
+        "EntityDropsMixin",
+        "ExperienceOrbMixin",
+        "FishingRodHookedTriggerMixin",
+        "ItemEntityMixin",
+        "ServerPlayerGameModeMixin",
+        "ServerPlayerMixin",
+        "TradeTriggerMixin"
+    ],
+    "injectors": {
+        "defaultRequire": 1
+    }
+}

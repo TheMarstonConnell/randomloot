@@ -1,0 +1,48 @@
+{
+  "name": "Feasting",
+  "color": "gold",
+  "description": "Performance scales with hunger level",
+  "fits": [
+    "#hand_held"
+  ],
+  "wiki_groups": [
+    "hurters",
+    "holders"
+  ],
+  "effects": [
+    {
+      "type": "bonus_damage",
+      "on": "hit",
+      "target": "target",
+      "when": {
+        "from": "hunger",
+        "at_least": 10
+      },
+      "share": 0.1
+    },
+    {
+      "type": "apply_effect",
+      "on": "hold",
+      "target": "holder",
+      "when": {
+        "from": "hunger",
+        "at_least": 10
+      },
+      "effect": "minecraft:haste",
+      "seconds": 0.1,
+      "ambient": true
+    },
+    {
+      "type": "apply_effect",
+      "on": "hold",
+      "target": "holder",
+      "when": {
+        "from": "hunger",
+        "below": 10
+      },
+      "effect": "minecraft:mining_fatigue",
+      "seconds": 0.1,
+      "ambient": true
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "name": "Crowd Pleaser",
+  "color": "light_purple",
+  "description": "Deals bonus damage based on nearby mobs of the same type",
+  "fits": [
+    "#weapons"
+  ],
+  "wiki_groups": [
+    "hurters"
+  ],
+  "effects": [
+    {
+      "type": "bonus_damage",
+      "on": "hit",
+      "target": "target",
+      "share": {
+        "from": "target_crowd",
+        "radius": 10,
+        "times": 0.05,
+        "max": 0.5
+      }
+    }
+  ]
+}

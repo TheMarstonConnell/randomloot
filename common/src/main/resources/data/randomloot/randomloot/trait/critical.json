@@ -1,0 +1,27 @@
+{
+  "name": "Critical",
+  "color": "gold",
+  "description": "Always critically strikes enemy.",
+  "fits": [
+    "#weapons"
+  ],
+  "wiki_groups": [
+    "hurters"
+  ],
+  "effects": [
+    {
+      "type": "particles",
+      "on": "hit",
+      "target": "target",
+      "particle": {
+        "type": "minecraft:crit"
+      }
+    },
+    {
+      "type": "bonus_damage",
+      "on": "hit",
+      "target": "target",
+      "share": 0.5
+    }
+  ]
+}

@@ -102,18 +102,33 @@ public final class GearRoll {
 	}
 
 	/**
-	 * Picks one trait the gear may take, each eligible one equally likely, or null when
-	 * there is none. {@link TraitEligibility} is the only judge of eligible.
+	 * Picks one trait the gear may take, each as likely as its {@link Modifier#weight}
+	 * next to the other eligible ones, or null when there is none.
+	 * {@link TraitEligibility} is the only judge of eligible; a trait of weight 0 is never
+	 * picked, but can still be crafted.
 	 */
 	@Nullable
 	public static Modifier pickTrait(TraitEligibility.GearContext gear, RandomSource random) {
 		List<Modifier> eligible = new ArrayList<>();
+		long total = 0;
 		for (Modifier trait : ModifierRegistry.getModifiers().values()) {
-			if (TraitEligibility.check(gear, trait).allowed()) {
+			if (trait.weight() > 0 && TraitEligibility.check(gear, trait).allowed()) {
 				eligible.add(trait);
+				total += trait.weight();
 			}
 		}
-		return eligible.isEmpty() ? null : eligible.get(random.nextInt(eligible.size()));
+		return eligible.isEmpty() ? null : weighted(eligible, (long) (random.nextDouble() * total));
+	}
+
+	/** The trait that {@code point} lands on when each takes up as many places as its weight. */
+	private static Modifier weighted(List<Modifier> traits, long point) {
+		for (Modifier trait : traits) {
+			point -= trait.weight();
+			if (point < 0) {
+				return trait;
+			}
+		}
+		return traits.getLast();
 	}
 
 	/**

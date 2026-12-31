@@ -1,5 +1,8 @@
 package dev.marston.randomloot.loot;
 
+import net.minecraft.world.entity.LivingEntity;
+import java.util.List;
+import java.util.ArrayList;
 import java.util.function.Consumer;
 
 import org.jetbrains.annotations.NotNull;
@@ -30,7 +33,7 @@ import net.minecraft.world.item.enchantment.Enchantment;
  *
  * <p>The two used to be unrelated subclasses of {@code Item} that had drifted into ten
  * duplicated members - identical constructors, {@code getName}, {@code onCraftedBy}, the
- * StatsModifier fold, and near-identical {@code inventoryTick} and {@code appendHoverText}
+ * stat fold, and near-identical {@code inventoryTick} and {@code appendHoverText}
  * skeletons. {@link LootUtils#refreshDerivedComponents} and
  * {@link LootUtils#gearEnchantGate} both carried an {@code instanceof} ladder that existed
  * only to paper over the split; both now dispatch through this one type.
@@ -56,6 +59,21 @@ public abstract class LootGearItem extends Item {
 	 */
 	@Nullable
 	protected abstract EquipmentSlot holdSlot(ItemStack stack);
+
+	/** The gear {@code holder} is using: a tool in hand, and armor being worn. */
+	public static List<ItemStack> inUse(LivingEntity holder) {
+		List<ItemStack> gear = null;
+		for (EquipmentSlot slot : EquipmentSlot.VALUES) {
+			ItemStack stack = holder.getItemBySlot(slot);
+			if (stack.getItem() instanceof LootGearItem item && item.holdSlot(stack) == slot) {
+				if (gear == null) {
+					gear = new ArrayList<>();
+				}
+				gear.add(stack);
+			}
+		}
+		return gear == null ? List.of() : gear;
+	}
 
 	/** The type-specific stat lines in the shift-expanded tooltip. */
 	protected abstract void appendStatLines(ItemStack stack, ToolType type, Consumer<Component> tips);
@@ -105,8 +123,12 @@ public abstract class LootGearItem extends Item {
 			return;
 		}
 
+		if (level.getGameTime() % 20 == 0) {
+			LootUtils.restampDerivedComponents(stack);
+		}
+
 		if (slot == holdSlot(stack)) {
-			TraitDispatch.tick(stack, level, holder);
+			TraitDispatch.tick(stack, holder);
 		}
 	}
 

@@ -1,0 +1,30 @@
+{
+  "name": "Thorny",
+  "color": "dark_green",
+  "description": "Reflects {amount_times:percent}% of damage taken back at the attacker.",
+  "fits": [
+    "#armor"
+  ],
+  "levels": {
+    "min": 0,
+    "max": 4
+  },
+  "wiki_groups": [
+    "wearers"
+  ],
+  "effects": [
+    {
+      "type": "bonus_damage",
+      "on": "hurt",
+      "target": "target",
+      "amount": {
+        "from": "damage",
+        "times": {
+          "base": 0.15,
+          "per_level": 0.15,
+          "operation": "add_value"
+        }
+      }
+    }
+  ]
+}

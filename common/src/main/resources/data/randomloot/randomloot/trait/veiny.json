@@ -1,0 +1,28 @@
+{
+  "name": "Veiny",
+  "color": "dark_green",
+  "description": "Breaking any block while crouching will cause all blocks of the same type adjacent to it to break up to {reach} in each direction.",
+  "fits": [
+    "#mining_tools"
+  ],
+  "excludes": [
+    "excavator",
+    "lumbering"
+  ],
+  "wiki_groups": [
+    "breakers"
+  ],
+  "effects": [
+    {
+      "type": "break_blocks",
+      "on": "block_break",
+      "target": "holder",
+      "when": "crouching",
+      "shape": "vein",
+      "reach": 5,
+      "max": 4096,
+      "keep_size": true,
+      "center": "block"
+    }
+  ]
+}

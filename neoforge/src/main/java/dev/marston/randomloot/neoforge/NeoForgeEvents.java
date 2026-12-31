@@ -1,6 +1,8 @@
 package dev.marston.randomloot.neoforge;
 
 import dev.marston.randomloot.RandomLoot;
+import dev.marston.randomloot.loot.modifiers.TraitLoader;
+import dev.marston.randomloot.loot.modifiers.TraitSync;
 import dev.marston.randomloot.network.ServerTraitToggles;
 import dev.marston.randomloot.platform.GameHooks;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -8,6 +10,7 @@ import net.minecraft.world.inventory.SmithingMenu;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.config.ModConfigEvent;
+import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
 import net.neoforged.neoforge.event.AnvilUpdateEvent;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
@@ -18,8 +21,13 @@ import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEvent;
+import net.neoforged.neoforge.event.entity.living.LivingShieldBlockEvent;
 import java.util.Map;
 
 /**
@@ -27,8 +35,9 @@ import java.util.Map;
  * event and makes one call to {@link GameHooks}, whose javadoc says what that hook has
  * to be handed. No handler decides anything.
  *
- * <p>Four hooks are not events and are wired elsewhere: AFTER_USE_ITEM by
- * {@code mixin/ServerPlayerGameModeMixin}, ENCHANT_GATE by the {@code supportsEnchantment}
+ * <p>Six hooks are not events and are wired elsewhere: AFTER_USE_ITEM by
+ * {@code mixin/ServerPlayerGameModeMixin}, BLOCK_DROPS and ENTITY_DROPS by
+ * {@code mixin/BlockMixin} and {@code mixin/EntityDropsMixin}, ENCHANT_GATE by the {@code supportsEnchantment}
  * overrides on {@link NeoForgeLootItem} and {@link NeoForgeLootArmorItem}, and
  * LOOT_INJECTION by {@code CaseLootModifier} with its two files in
  * {@code data/randomloot/loot_modifiers/}. The client's two hooks, SERVER_TOGGLES and
@@ -98,6 +107,24 @@ public final class NeoForgeEvents {
     }
 
     @SubscribeEvent
+    public static void onJump(LivingEvent.LivingJumpEvent event) {
+        GameHooks.jump(event.getEntity());
+    }
+
+    @SubscribeEvent
+    public static void onFinishUsing(LivingEntityUseItemEvent.Finish event) {
+        GameHooks.finishedUsing(event.getEntity(), event.getItem());
+    }
+
+    /** Last, to see what other mods made of the block. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onShieldBlock(LivingShieldBlockEvent event) {
+        if (event.getBlocked() && event.getBlockedDamage() > 0.0f) {
+            GameHooks.shieldBlock(event.getEntity(), event.getDamageSource(), event.getBlockedDamage());
+        }
+    }
+
+    @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
         GameHooks.serverTick(event.getServer());
     }
@@ -112,23 +139,35 @@ public final class NeoForgeEvents {
         GameHooks.commands(event.getDispatcher());
     }
 
-    /** Not PlayerLoggedInEvent, which comes after the recipes. Its player is null for /reload. */
+    @SubscribeEvent
+    public static void addTraitLoader(AddServerReloadListenersEvent event) {
+        event.addListener(TraitLoader.ID, GameHooks.traitLoader(event.getServerResources().getRegistryLookup()));
+    }
+
+    /** Joining and /reload. Not PlayerLoggedInEvent, which comes after the recipes. The event's player is null for /reload. */
     @SubscribeEvent
     public static void onDatapackSync(OnDatapackSyncEvent event) {
+        TraitSync traits = GameHooks.traitSync();
+        event.getRelevantPlayers().filter(player -> player.connection.hasChannel(TraitSync.TYPE))
+                .forEach(player -> PacketDistributor.sendToPlayer(player, traits));
         GameHooks.playerJoin(event.getPlayer());
     }
 
     // Mod-bus events below: @EventBusSubscriber auto-routes by event type in 26.x.
 
+    /**
+     * Optional, so a client and a server on different versions of the mod can still connect.
+     * The client's handlers are registered in {@link NeoForgeClientEvents}.
+     */
+    @SubscribeEvent
+    public static void registerPayloads(RegisterPayloadHandlersEvent event) {
+        event.registrar("1").optional().playToClient(TraitSync.TYPE, TraitSync.STREAM_CODEC)
+                .playToClient(ServerTraitToggles.TYPE, ServerTraitToggles.CODEC);
+    }
+
     @SubscribeEvent
     public static void onConfigLoad(ModConfigEvent event) {
         GameHooks.config();
-    }
-
-    /** Optional, so a client and a server on different versions of the mod can still connect. */
-    @SubscribeEvent
-    public static void registerPayloads(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").optional().playToClient(ServerTraitToggles.TYPE, ServerTraitToggles.CODEC);
     }
 
     @SubscribeEvent

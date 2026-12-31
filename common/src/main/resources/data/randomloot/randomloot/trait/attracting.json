@@ -1,0 +1,20 @@
+{
+  "name": "Magnetic",
+  "color": "red",
+  "description": "Upon breaking a block (allowed by tool type), all items at that block's position will teleport to you.",
+  "fits": [
+    "#mining_tools"
+  ],
+  "wiki_groups": [
+    "breakers"
+  ],
+  "effects": [
+    {
+      "type": "pull_items",
+      "on": "block_break",
+      "target": "holder",
+      "instant": true,
+      "radius": 1
+    }
+  ]
+}

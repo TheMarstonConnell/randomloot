@@ -19,7 +19,7 @@ class GraceNameTest {
 
 	@Test
 	void theCommentAboveGracesConfigToggleNamesNoForger() {
-		assertEquals("Grace", ModifierRegistry.DIRT_PLACE.name());
+		assertEquals("Grace", ModifierRegistry.getModifier("dirt_place").name());
 
 		ModConfigSpec.ValueSpec toggle = Config.SPEC.getSpec().get(List.of("Modifiers Enabled", "dirt_place_enabled"));
 		assertEquals("should the Grace trait be enabled", toggle.getComment());

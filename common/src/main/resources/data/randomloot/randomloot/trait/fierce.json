@@ -1,0 +1,30 @@
+{
+  "name": "Fierce",
+  "color": "red",
+  "description": "Deals more damage as durability decreases",
+  "fits": [
+    "#hand_held"
+  ],
+  "wiki_groups": [
+    "hurters",
+    "stats"
+  ],
+  "effects": [
+    {
+      "type": "bonus_damage",
+      "on": "hit",
+      "target": "target",
+      "share": {
+        "from": "durability_used",
+        "times": 0.5
+      }
+    },
+    {
+      "type": "stat_boost",
+      "share": {
+        "from": "durability_used",
+        "times": 0.25
+      }
+    }
+  ]
+}

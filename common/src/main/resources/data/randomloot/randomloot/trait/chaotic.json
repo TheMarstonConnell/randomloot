@@ -1,0 +1,21 @@
+{
+  "name": "Chaotic",
+  "color": "dark_purple",
+  "description": "Melee damage bonus randomly fluctuates every {fluctuates} seconds, up to +{amount:percent}%",
+  "fits": [
+    "#hand_held"
+  ],
+  "wiki_groups": [
+    "hurters",
+    "stats"
+  ],
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "minecraft:attack_damage",
+      "amount": 0.5,
+      "operation": "add_multiplied_total",
+      "fluctuates": 5
+    }
+  ]
+}

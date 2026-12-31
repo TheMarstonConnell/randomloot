@@ -3,14 +3,17 @@ package dev.marston.randomloot;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.marston.randomloot.gametest.GameTestBodies;
 import dev.marston.randomloot.gametest.GameTestTable;
+import java.io.IOException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 import net.minecraft.gametest.framework.GameTestHelper;
 import org.junit.jupiter.api.Test;
 
@@ -21,19 +24,28 @@ import org.junit.jupiter.api.Test;
 class GameTestTableTest {
 
 	@Test
-	void everyBodyHasARow() {
-		// A body is a public static void method of GameTestBodies taking only the helper.
+	void everyBodyHasARow() throws IOException {
+		// A body is a public static void method taking only the helper, in any class of the package.
 		// A row cannot be traced back to its method, so this compares counts.
-		List<String> bodies = Arrays.stream(GameTestBodies.class.getDeclaredMethods())
-				.filter(GameTestTableTest::isBody)
-				.map(Method::getName)
-				.sorted()
-				.toList();
+		List<String> bodies;
+		try (Stream<Path> files = Files.list(Repo.file("common/src/main/java/dev/marston/randomloot/gametest"))) {
+			bodies = files.map(file -> file.getFileName().toString().replace(".java", ""))
+					.flatMap(GameTestTableTest::bodiesOf).sorted().toList();
+		}
 
 		assertEquals(bodies.size(), GameTestTable.rows().size(),
-				"GameTestBodies has " + bodies.size() + " test bodies but the gametest table has "
+				"there are " + bodies.size() + " test bodies but the gametest table has "
 						+ GameTestTable.rows().size() + " rows. Add a row to GameTestTable for the new body,"
 						+ " or make it private if it is a helper. Bodies: " + bodies);
+	}
+
+	private static Stream<String> bodiesOf(String name) {
+		try {
+			return Arrays.stream(Class.forName("dev.marston.randomloot.gametest." + name).getDeclaredMethods())
+					.filter(GameTestTableTest::isBody).map(method -> name + "." + method.getName());
+		} catch (ClassNotFoundException e) {
+			throw new IllegalStateException(e);
+		}
 	}
 
 	@Test

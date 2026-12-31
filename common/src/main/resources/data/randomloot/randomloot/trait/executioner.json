@@ -1,0 +1,49 @@
+{
+  "name": "Executioner",
+  "color": "dark_red",
+  "description": "Instantly kills mobs below {when_at_most:percent}% health",
+  "fits": [
+    "#weapons"
+  ],
+  "levels": {
+    "max": 5
+  },
+  "wiki_groups": [
+    "hurters"
+  ],
+  "effects": [
+    {
+      "type": "run_all",
+      "on": "hit",
+      "when": {
+        "from": "target_health_share",
+        "above": 0,
+        "at_most": {
+          "base": 0.2,
+          "per_level": 0.05,
+          "operation": "add_value"
+        }
+      },
+      "effects": [
+        {
+          "type": "bonus_damage",
+          "target": "target",
+          "amount": 1000000
+        },
+        {
+          "type": "particles",
+          "target": "target",
+          "particle": {
+            "type": "minecraft:crit"
+          }
+        },
+        {
+          "type": "play_sound",
+          "target": "target",
+          "sound": "minecraft:entity.player.attack.crit",
+          "pitch": 0.5
+        }
+      ]
+    }
+  ]
+}

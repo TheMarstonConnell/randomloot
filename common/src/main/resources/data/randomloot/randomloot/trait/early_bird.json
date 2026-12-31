@@ -1,0 +1,29 @@
+{
+  "name": "Early Bird",
+  "color": "yellow",
+  "description": "Deals {share:percent}% extra damage to full-health targets",
+  "fits": [
+    "#weapons"
+  ],
+  "levels": {
+    "max": 3
+  },
+  "wiki_groups": [
+    "hurters"
+  ],
+  "effects": [
+    {
+      "type": "bonus_damage",
+      "on": "hit",
+      "target": "target",
+      "when": {
+        "target": "full_health"
+      },
+      "share": [
+        0.15,
+        0.25,
+        0.4
+      ]
+    }
+  ]
+}

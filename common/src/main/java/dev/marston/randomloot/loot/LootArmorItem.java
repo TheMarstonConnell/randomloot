@@ -41,7 +41,7 @@ public class LootArmorItem extends LootGearItem {
 
 	/**
 	 * The piece's defense/toughness attributes, derived from its stats and
-	 * StatsModifier traits. Stored on the stack as the vanilla
+	 * speed traits. Stored on the stack as the vanilla
 	 * ATTRIBUTE_MODIFIERS component by {@link LootUtils#refreshDerivedComponents}.
 	 */
 	@Override

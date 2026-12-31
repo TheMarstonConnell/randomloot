@@ -94,7 +94,7 @@ public class TraitAdditionRecipe implements SmithingRecipe {
 	public TraitAdditionRecipe(Holder<Item> additionItem, int additionCount, String traitIn) {
 		this.additionItem = additionItem;
 		this.additionCount = additionCount;
-		this.trait = traitIn;
+		this.trait = ModifierRegistry.tagOf(traitIn);
 		this.base = Optional.of(Ingredient.of(ModItems.TOOL.get(), ModItems.ARMOR.get()));
 		this.template= Optional.of(Ingredient.of(ModItems.MOD_SUB.get(), ModItems.MOD_ADD.get()));
 	}

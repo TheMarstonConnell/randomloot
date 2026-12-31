@@ -3,7 +3,7 @@
     "minVersion": "0.8",
     "package": "dev.marston.randomloot.neoforge.mixin",
     "mixins": [
-        "ServerPlayerGameModeMixin"
+        "ItemStackMixin"
     ],
     "injectors": {
         "defaultRequire": 1

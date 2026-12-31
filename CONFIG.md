@@ -91,6 +91,7 @@ Each modifier can be individually enabled or disabled. Set to `false` to disable
 | `soulbound_enabled` | [Soulbound](MODIFIERS.md#soulbound) | Grants 15% bonus damage and mining speed when wielded by the original owner. |
 | `spawner_enabled` | [Tomb Raider](MODIFIERS.md#tomb-raider) | While held or worn, spawners around you will glow. |
 | `stench_enabled` | [Stench](MODIFIERS.md#stench) | Hostile mobs within 6 blocks are afflicted with Slowness and Weakness. |
+| `stonewall_enabled` | [Stonewall](MODIFIERS.md#stonewall) | While crouching, almost nothing can hurt you, not even fire, but you can't move or jump. |
 | `thorny_enabled` | [Thorny](MODIFIERS.md#thorny) | Reflects 15% of damage taken back at the attacker. |
 | `torch_place_enabled` | [Spelunking](MODIFIERS.md#spelunking) | Right clicking on a block while crouching with the tool in hand will place a torch and use 10 durability points. |
 | `unbreaking_enabled` | [Unbreaking](MODIFIERS.md#unbreaking) | This tool has a 20% chance of not taking damage. |

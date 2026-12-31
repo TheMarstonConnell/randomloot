@@ -40,13 +40,13 @@ A scoreboard starts at 0 when it is created and counts from there. It holds whol
 | Random Loot: Damage Dealt | `damage_dealt` | Melee damage you dealt with a Random Tool in hand. |
 | Random Loot: Damage Taken in Armor | `damage_taken` | Damage you took while wearing Random Armor. |
 | Random Loot: Damage Prevented | `damage_prevented` | Damage that armor traits such as Bulwark and Featherweight spared you. |
-| Random Loot: Durability Saved | `durability_saved` | Durability Unbreaking kept your gear from losing. |
-| Random Loot: Durability Mended | `durability_mended` | Durability Living gear repaired by itself. |
+| Random Loot: Durability Saved | `durability_saved` | Durability that traits such as Unbreaking kept your gear from losing. |
+| Random Loot: Durability Mended | `durability_mended` | Durability that traits such as Living gave back to your gear. |
 | Random Loot: Executions | `executions` | Finishing blows Executioner dealt for you. |
-| Random Loot: Lightning Strikes | `lightning_strikes` | Lightning bolts your charged weapons called down. |
-| Random Loot: Fireballs Thrown | `fireballs_thrown` | Fireballs you threw with a tool. |
-| Random Loot: Void Teleports | `teleports` | Teleports you made with a Void-Touched tool. |
-| Random Loot: Bees Released | `bees_released` | Bees that Hailey's Wrath sent out. |
+| Random Loot: Lightning Strikes | `lightning_strikes` | Lightning bolts that traits such as Charged called down. |
+| Random Loot: Fireballs Thrown | `fireballs_thrown` | Fireballs you threw with a trait such as Flame Thrower. |
+| Random Loot: Void Teleports | `teleports` | Teleports you made with a trait such as Void-Touched. |
+| Random Loot: Bees Released | `bees_released` | Bees that traits such as Hailey's Wrath sent out. |
 
 Cases opened and next case goodness count every case you have ever opened. The rest start counting from the version of the mod that added them.
 

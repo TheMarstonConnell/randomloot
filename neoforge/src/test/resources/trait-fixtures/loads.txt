@@ -295,13 +295,13 @@ early_bird [trait_level=3] {name:"Early Bird",trait_level:3} -> {name:"Early Bir
 early_bird [legacy level=3] {level:3,name:"Early Bird"} -> {name:"Early Bird",trait_level:3}
     name=Early Bird III | canLevel=false | description=Deals 40% extra damage to full-health targets | details=none
 early_bird [trait_level=9] {name:"Early Bird",trait_level:9} -> {name:"Early Bird",trait_level:9}
-    name=Early Bird IX | canLevel=false | description=Deals 15% extra damage to full-health targets | details=none
+    name=Early Bird IX | canLevel=false | description=Deals 40% extra damage to full-health targets | details=none
 early_bird [legacy level=9] {level:9,name:"Early Bird"} -> {name:"Early Bird",trait_level:9}
-    name=Early Bird IX | canLevel=false | description=Deals 15% extra damage to full-health targets | details=none
+    name=Early Bird IX | canLevel=false | description=Deals 40% extra damage to full-health targets | details=none
 early_bird [trait_level=40] {name:"Early Bird",trait_level:40} -> {name:"Early Bird",trait_level:40}
-    name=Early Bird XL | canLevel=false | description=Deals 15% extra damage to full-health targets | details=none
+    name=Early Bird XL | canLevel=false | description=Deals 40% extra damage to full-health targets | details=none
 early_bird [legacy level=40] {level:40,name:"Early Bird"} -> {name:"Early Bird",trait_level:40}
-    name=Early Bird XL | canLevel=false | description=Deals 15% extra damage to full-health targets | details=none
+    name=Early Bird XL | canLevel=false | description=Deals 40% extra damage to full-health targets | details=none
 excavator [empty] {} -> {name:"Excavator"}
     name=Excavator | canLevel=false | description=Breaking blocks while crouching mines a 3x3 area perpendicular to the surface. | details=none
 excavator [renamed] {name:"Renamed"} -> {name:"Renamed"}
@@ -507,13 +507,13 @@ fragile [trait_level=3] {name:"Fragile",trait_level:3} -> {name:"Fragile",trait_
 fragile [legacy level=3] {level:3,name:"Fragile"} -> {name:"Fragile",trait_level:3}
     name=Fragile III | canLevel=false | description=25% more damage and speed, but loses durability 1.3x as fast | details=none
 fragile [trait_level=9] {name:"Fragile",trait_level:9} -> {name:"Fragile",trait_level:9}
-    name=Fragile IX | canLevel=false | description=25% more damage and speed, but loses durability 2.0x as fast | details=none
+    name=Fragile IX | canLevel=false | description=25% more damage and speed, but loses durability 1.3x as fast | details=none
 fragile [legacy level=9] {level:9,name:"Fragile"} -> {name:"Fragile",trait_level:9}
-    name=Fragile IX | canLevel=false | description=25% more damage and speed, but loses durability 2.0x as fast | details=none
+    name=Fragile IX | canLevel=false | description=25% more damage and speed, but loses durability 1.3x as fast | details=none
 fragile [trait_level=40] {name:"Fragile",trait_level:40} -> {name:"Fragile",trait_level:40}
-    name=Fragile XL | canLevel=false | description=25% more damage and speed, but loses durability 2.0x as fast | details=none
+    name=Fragile XL | canLevel=false | description=25% more damage and speed, but loses durability 1.3x as fast | details=none
 fragile [legacy level=40] {level:40,name:"Fragile"} -> {name:"Fragile",trait_level:40}
-    name=Fragile XL | canLevel=false | description=25% more damage and speed, but loses durability 2.0x as fast | details=none
+    name=Fragile XL | canLevel=false | description=25% more damage and speed, but loses durability 1.3x as fast | details=none
 frozen [empty] {} -> {name:"Frozen",trait_level:0}
     name=Frozen | canLevel=true | description=Slows enemies on hit. Creates 3 block radius of frosted ice on water. | details=none
 frozen [renamed] {name:"Renamed",trait_level:0} -> {name:"Renamed",trait_level:0}
@@ -635,13 +635,13 @@ living [renamed] {name:"Renamed",trait_level:1} -> {name:"Renamed",trait_level:1
 living [stray key] {name:"Living",stray:1b,trait_level:1} -> {name:"Living",trait_level:1}
     name=Living | canLevel=true | description=While held or worn, 0.5% chance per tick to repair itself | details=none
 living [trait_level=-1] {name:"Living",trait_level:-1} -> {name:"Living",trait_level:-1}
-    name=Living Invalid Roman Number Value | canLevel=true | description=While held or worn, 0.1% chance per tick to repair itself | details=none
+    name=Living Invalid Roman Number Value | canLevel=true | description=While held or worn, 0.5% chance per tick to repair itself | details=none
 living [legacy level=-1] {level:-1,name:"Living"} -> {name:"Living",trait_level:-1}
-    name=Living Invalid Roman Number Value | canLevel=true | description=While held or worn, 0.1% chance per tick to repair itself | details=none
+    name=Living Invalid Roman Number Value | canLevel=true | description=While held or worn, 0.5% chance per tick to repair itself | details=none
 living [trait_level=0] {name:"Living",trait_level:0} -> {name:"Living",trait_level:0}
-    name=Living Invalid Roman Number Value | canLevel=true | description=While held or worn, 0.3% chance per tick to repair itself | details=none
+    name=Living Invalid Roman Number Value | canLevel=true | description=While held or worn, 0.5% chance per tick to repair itself | details=none
 living [legacy level=0] {level:0,name:"Living"} -> {name:"Living",trait_level:0}
-    name=Living Invalid Roman Number Value | canLevel=true | description=While held or worn, 0.3% chance per tick to repair itself | details=none
+    name=Living Invalid Roman Number Value | canLevel=true | description=While held or worn, 0.5% chance per tick to repair itself | details=none
 living [trait_level=1] {name:"Living",trait_level:1} -> {name:"Living",trait_level:1}
     name=Living | canLevel=true | description=While held or worn, 0.5% chance per tick to repair itself | details=none
 living [legacy level=1] {level:1,name:"Living"} -> {name:"Living",trait_level:1}
@@ -655,13 +655,13 @@ living [trait_level=3] {name:"Living",trait_level:3} -> {name:"Living",trait_lev
 living [legacy level=3] {level:3,name:"Living"} -> {name:"Living",trait_level:3}
     name=Living III | canLevel=false | description=While held or worn, 2.0% chance per tick to repair itself | details=none
 living [trait_level=9] {name:"Living",trait_level:9} -> {name:"Living",trait_level:9}
-    name=Living IX | canLevel=false | description=While held or worn, 128.0% chance per tick to repair itself | details=none
+    name=Living IX | canLevel=false | description=While held or worn, 2.0% chance per tick to repair itself | details=none
 living [legacy level=9] {level:9,name:"Living"} -> {name:"Living",trait_level:9}
-    name=Living IX | canLevel=false | description=While held or worn, 128.0% chance per tick to repair itself | details=none
+    name=Living IX | canLevel=false | description=While held or worn, 2.0% chance per tick to repair itself | details=none
 living [trait_level=40] {name:"Living",trait_level:40} -> {name:"Living",trait_level:40}
-    name=Living XL | canLevel=false | description=While held or worn, 274877906944.0% chance per tick to repair itself | details=none
+    name=Living XL | canLevel=false | description=While held or worn, 2.0% chance per tick to repair itself | details=none
 living [legacy level=40] {level:40,name:"Living"} -> {name:"Living",trait_level:40}
-    name=Living XL | canLevel=false | description=While held or worn, 274877906944.0% chance per tick to repair itself | details=none
+    name=Living XL | canLevel=false | description=While held or worn, 2.0% chance per tick to repair itself | details=none
 lumbering [empty] {} -> {name:"Lumbering"}
     name=Lumbering | canLevel=false | description=Breaking a log fells all connected logs | details=none
 lumbering [renamed] {name:"Renamed"} -> {name:"Renamed"}
@@ -875,9 +875,9 @@ prospector [trait_level=1] {name:"Prospector",totalFinds:0,trait_level:1} -> {na
 prospector [legacy level=1] {level:1,name:"Prospector",totalFinds:0} -> {name:"Prospector",totalFinds:0,trait_level:1}
     name=Prospector | canLevel=true | description=Mining stone has a 4% chance to discover bonus minerals. | details=empty[style={color=gray}, siblings=[literal{No minerals found yet}]]
 prospector [trait_level=2] {name:"Prospector",totalFinds:0,trait_level:2} -> {name:"Prospector",totalFinds:0,trait_level:2}
-    name=Prospector II | canLevel=true | description=Mining stone has a 4% chance to discover bonus minerals. | details=empty[style={color=gray}, siblings=[literal{No minerals found yet}]]
+    name=Prospector II | canLevel=true | description=Mining stone has a 5% chance to discover bonus minerals. | details=empty[style={color=gray}, siblings=[literal{No minerals found yet}]]
 prospector [legacy level=2] {level:2,name:"Prospector",totalFinds:0} -> {name:"Prospector",totalFinds:0,trait_level:2}
-    name=Prospector II | canLevel=true | description=Mining stone has a 4% chance to discover bonus minerals. | details=empty[style={color=gray}, siblings=[literal{No minerals found yet}]]
+    name=Prospector II | canLevel=true | description=Mining stone has a 5% chance to discover bonus minerals. | details=empty[style={color=gray}, siblings=[literal{No minerals found yet}]]
 prospector [trait_level=3] {name:"Prospector",totalFinds:0,trait_level:3} -> {name:"Prospector",totalFinds:0,trait_level:3}
     name=Prospector III | canLevel=true | description=Mining stone has a 6% chance to discover bonus minerals. | details=empty[style={color=gray}, siblings=[literal{No minerals found yet}]]
 prospector [legacy level=3] {level:3,name:"Prospector",totalFinds:0} -> {name:"Prospector",totalFinds:0,trait_level:3}
@@ -887,9 +887,9 @@ prospector [trait_level=9] {name:"Prospector",totalFinds:0,trait_level:9} -> {na
 prospector [legacy level=9] {level:9,name:"Prospector",totalFinds:0} -> {name:"Prospector",totalFinds:0,trait_level:9}
     name=Prospector IX | canLevel=true | description=Mining stone has a 12% chance to discover bonus minerals. | details=empty[style={color=gray}, siblings=[literal{No minerals found yet}]]
 prospector [trait_level=40] {name:"Prospector",totalFinds:0,trait_level:40} -> {name:"Prospector",totalFinds:0,trait_level:40}
-    name=Prospector XL | canLevel=false | description=Mining stone has a 42% chance to discover bonus minerals. | details=empty[style={color=gray}, siblings=[literal{No minerals found yet}]]
+    name=Prospector XL | canLevel=false | description=Mining stone has a 43% chance to discover bonus minerals. | details=empty[style={color=gray}, siblings=[literal{No minerals found yet}]]
 prospector [legacy level=40] {level:40,name:"Prospector",totalFinds:0} -> {name:"Prospector",totalFinds:0,trait_level:40}
-    name=Prospector XL | canLevel=false | description=Mining stone has a 42% chance to discover bonus minerals. | details=empty[style={color=gray}, siblings=[literal{No minerals found yet}]]
+    name=Prospector XL | canLevel=false | description=Mining stone has a 43% chance to discover bonus minerals. | details=empty[style={color=gray}, siblings=[literal{No minerals found yet}]]
 pummeling [empty] {} -> {name:"Pummeling"}
     name=Pummeling | canLevel=false | description=Slams enemies into the ground | details=none
 pummeling [renamed] {name:"Renamed"} -> {name:"Renamed"}
@@ -1022,6 +1022,12 @@ stench [trait_level=40] {name:"Stench",trait_level:40} -> {name:"Stench",trait_l
     name=Stench XL | canLevel=false | description=Hostile mobs within 84 blocks are afflicted with Slowness and Weakness. | details=none
 stench [legacy level=40] {level:40,name:"Stench"} -> {name:"Stench",trait_level:40}
     name=Stench XL | canLevel=false | description=Hostile mobs within 84 blocks are afflicted with Slowness and Weakness. | details=none
+stonewall [empty] {} -> {name:"Stonewall"}
+    name=Stonewall | canLevel=false | description=While crouching, almost nothing can hurt you, not even fire, but you can't move or jump. | details=none
+stonewall [renamed] {name:"Renamed"} -> {name:"Renamed"}
+    name=Renamed | canLevel=false | description=While crouching, almost nothing can hurt you, not even fire, but you can't move or jump. | details=none
+stonewall [stray key] {name:"Stonewall",stray:1b} -> {name:"Stonewall"}
+    name=Stonewall | canLevel=false | description=While crouching, almost nothing can hurt you, not even fire, but you can't move or jump. | details=none
 thorny [empty] {} -> {name:"Thorny",trait_level:0}
     name=Thorny | canLevel=true | description=Reflects 15% of damage taken back at the attacker. | details=none
 thorny [renamed] {name:"Renamed",trait_level:0} -> {name:"Renamed",trait_level:0}

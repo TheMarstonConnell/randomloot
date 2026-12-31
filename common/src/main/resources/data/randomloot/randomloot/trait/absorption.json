@@ -1,0 +1,31 @@
+{
+  "name": "Appley",
+  "color": "yellow",
+  "description": "While holding or wearing this item, get the {effect} {tier:roman} effect.",
+  "fits": [
+    "#mining_tools",
+    "#armor"
+  ],
+  "levels": {
+    "min": 0,
+    "max": 4
+  },
+  "wiki_groups": [
+    "holders"
+  ],
+  "effects": [
+    {
+      "type": "apply_effect",
+      "on": "hold",
+      "target": "holder",
+      "effect": "minecraft:absorption",
+      "seconds": 10,
+      "amplifier": {
+        "base": 0,
+        "per_level": 1,
+        "operation": "add_value"
+      },
+      "only_if_absent": true
+    }
+  ]
+}

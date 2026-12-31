@@ -1,0 +1,29 @@
+{
+  "name": "Adrenaline",
+  "color": "red",
+  "description": "Taking damage grants speed {tier:roman} for {seconds} seconds.",
+  "fits": [
+    "#armor"
+  ],
+  "levels": {
+    "min": 0,
+    "max": 4
+  },
+  "wiki_groups": [
+    "wearers"
+  ],
+  "effects": [
+    {
+      "type": "apply_effect",
+      "on": "hurt",
+      "target": "holder",
+      "effect": "minecraft:speed",
+      "seconds": 5,
+      "amplifier": {
+        "base": 0,
+        "per_level": 1,
+        "operation": "add_value"
+      }
+    }
+  ]
+}

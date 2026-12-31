@@ -12,7 +12,7 @@ package dev.marston.randomloot.loot;
  * and hand the numbers here, so the formulas themselves are reachable from a plain JUnit
  * test.
  *
- * <p>{@code statMultiplier} is the product of the gear's {@code StatsModifier} traits -
+ * <p>{@code statMultiplier} is the product of the gear's stat traits -
  * see {@code TraitDispatch.statMultiplier(ItemStack)}.
  */
 public final class GearStats {

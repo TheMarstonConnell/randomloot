@@ -1,0 +1,28 @@
+{
+  "name": "Flaming",
+  "color": "red",
+  "description": "Sets enemy on fire for {amount} seconds.",
+  "fits": [
+    "#weapons"
+  ],
+  "levels": {
+    "min": 2,
+    "max": 5
+  },
+  "wiki_groups": [
+    "hurters"
+  ],
+  "effects": [
+    {
+      "type": "give",
+      "what": "fire",
+      "on": "hit",
+      "target": "target",
+      "amount": {
+        "base": 2,
+        "per_level": 1,
+        "operation": "add_value"
+      }
+    }
+  ]
+}

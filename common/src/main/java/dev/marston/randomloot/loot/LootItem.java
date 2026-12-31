@@ -306,7 +306,7 @@ public class LootItem extends LootGearItem {
 
 	/** Runs the tool's right-click-anywhere traits; true when one of them acted. */
 	private boolean useAnywhereTraits(Level level, Player player, InteractionHand hand, ItemStack toolItem) {
-		boolean used = TraitDispatch.use(toolItem, level, player, hand);
+		boolean used = TraitDispatch.use(toolItem, player);
 
 		// Award the tool's ITEM_USED stat exactly once, server-side. awardStat also
 		// updates scoreboard objectives, unlike a bare getStats().increment().

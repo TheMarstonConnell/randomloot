@@ -38,7 +38,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
  * <p>This is the NeoForge adapter for the gametest table ({@link GameTestTable}, common):
  * it registers every row of the table, then the NeoForge-only tests written below
  * (global loot modifiers, the supportsEnchantment item-extension paths). A shared test
- * is never declared here - its body goes in {@link GameTestBodies} and its row in the table.
+ * is never declared here - its body goes in one of common's {@code *GameTests} classes and its row in the table.
  *
  * <p>26.1's gametest system is data-driven. Vanilla's {@code FunctionGameTestInstance}
  * resolves test bodies from the {@code TEST_FUNCTION} registry, which is bootstrapped

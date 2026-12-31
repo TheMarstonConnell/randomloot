@@ -1,0 +1,28 @@
+{
+  "name": "Bulwark",
+  "color": "dark_aqua",
+  "description": "Has a {chance:percent}% chance of halving damage taken.",
+  "fits": [
+    "#armor"
+  ],
+  "levels": {
+    "min": 0,
+    "max": 4
+  },
+  "wiki_groups": [
+    "wearers"
+  ],
+  "effects": [
+    {
+      "type": "change_damage",
+      "on": "hurt",
+      "chance": {
+        "base": 0.1,
+        "per_level": 0.1,
+        "operation": "add_value"
+      },
+      "reduce": 0.5,
+      "sound": "minecraft:item.shield.block"
+    }
+  ]
+}

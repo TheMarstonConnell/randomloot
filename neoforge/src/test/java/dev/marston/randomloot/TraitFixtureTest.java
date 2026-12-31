@@ -25,9 +25,9 @@ import dev.marston.randomloot.loot.ToolType;
 import dev.marston.randomloot.loot.TraitEligibility;
 import dev.marston.randomloot.loot.TraitEligibility.GearContext;
 import dev.marston.randomloot.loot.TraitGrant;
-import dev.marston.randomloot.loot.modifiers.BiomeRestrictedModifier;
 import dev.marston.randomloot.loot.modifiers.Modifier;
 import dev.marston.randomloot.loot.modifiers.ModifierRegistry;
+import dev.marston.randomloot.loot.modifiers.TraitDeclaration.Group;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.TagParser;
 import net.minecraft.network.chat.Component;
@@ -250,14 +250,14 @@ class TraitFixtureTest {
 			}
 			line.append(' ');
 			for (String[] place : PLACES.values()) {
-				if (trait instanceof BiomeRestrictedModifier restricted) {
-					line.append(restricted.canSpawnInBiome(place[0], Float.parseFloat(place[1]), place[2]) ? 'Y' : '.');
+				if (trait.foundIn() != null) {
+					line.append(trait.foundIn().includes(place[0], Float.parseFloat(place[1]), place[2]) ? 'Y' : '.');
 				} else {
 					line.append('-');
 				}
 			}
-			if (trait instanceof BiomeRestrictedModifier restricted) {
-				line.append(' ').append(restricted.describeRestriction());
+			if (trait.foundIn() != null) {
+				line.append(' ').append(trait.foundIn().description());
 			}
 			lines.add(line.toString());
 		}
@@ -271,23 +271,15 @@ class TraitFixtureTest {
 		List<String> lines = new ArrayList<>();
 		lines.add("traits " + registry().keySet());
 
-		Map<String, Set<Modifier>> groups = new LinkedHashMap<>();
-		groups.put("BREAKERS", ModifierRegistry.BREAKERS);
-		groups.put("USERS", ModifierRegistry.USERS);
-		groups.put("HURTERS", ModifierRegistry.HURTERS);
-		groups.put("HOLDERS", ModifierRegistry.HOLDERS);
-		groups.put("STATS", ModifierRegistry.STATS);
-		groups.put("WEARERS", ModifierRegistry.WEARERS);
-		groups.put("MISC", ModifierRegistry.MISC);
-		for (Map.Entry<String, Set<Modifier>> group : groups.entrySet()) {
+		for (Group group : Group.values()) {
 			Set<String> tags = new TreeSet<>();
-			for (Modifier member : group.getValue()) {
+			for (Modifier member : ModifierRegistry.inGroup(group)) {
 				tags.add(member.tagName());
 				// The wiki walks these sets and the registry side by side: same instances.
 				assertEquals(ModifierRegistry.getModifier(member.tagName()), member,
-						member.tagName() + " in " + group.getKey() + " should be the registry's own instance");
+						member.tagName() + " in " + group + " should be the registry's own instance");
 			}
-			lines.add(group.getKey() + " " + tags);
+			lines.add(group + " " + tags);
 		}
 
 		lines.add("# what the registry's own instance of each trait shows: the config comment, the wiki and the lang file read these");

@@ -1,0 +1,23 @@
+{
+  "name": "Learning",
+  "color": "green",
+  "description": "After breaking {every} blocks as allowed by this tool, gain {amount} experience points.",
+  "fits": [
+    "#mining_tools"
+  ],
+  "wiki_groups": [
+    "breakers"
+  ],
+  "effects": [
+    {
+      "type": "give",
+      "what": "experience",
+      "on": "block_break",
+      "target": "holder",
+      "amount": 3,
+      "keep_amount": true,
+      "every": 10,
+      "every_tooltip": "{percent}% Learned"
+    }
+  ]
+}

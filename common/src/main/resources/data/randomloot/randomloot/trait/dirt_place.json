@@ -1,0 +1,22 @@
+{
+  "name": "Grace",
+  "color": "dark_green",
+  "description": "Right clicking on a block while crouching with the tool in hand will place a dirt block and use {cost} durability points.",
+  "fits": [
+    "#hand_held"
+  ],
+  "named_after_forger": true,
+  "wiki_groups": [
+    "users"
+  ],
+  "effects": [
+    {
+      "type": "place_block",
+      "on": "use_on_block",
+      "target": "holder",
+      "block": "minecraft:dirt",
+      "cost": 1,
+      "when": "crouching"
+    }
+  ]
+}

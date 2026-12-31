@@ -15,7 +15,7 @@ import java.util.List;
 
 /**
  * Routes damage taken by a wearer to their Random Armor pieces: wearer-hurt
- * traits ({@link WearerHurtModifier}), armor XP (armor levels from absorbing
+ * traits ({@link TraitDispatch#wearerHurt}), armor XP (armor levels from absorbing
  * hits, like tools level from swinging), and Unbreaking's chance to skip armor
  * durability loss. Reached from both loaders through
  * {@link dev.marston.randomloot.platform.GameHooks}, whose {@code damagePre},
@@ -49,7 +49,7 @@ public final class ArmorDispatcher {
 		return worn == null ? List.of() : worn;
 	}
 
-	/** Pre-damage hook: wearer-hurt traits may reduce (or alter) the damage. Returns the new damage. */
+	/** Pre-damage hook: the attacker's weapon and then wearer-hurt traits may alter the damage. Returns the new damage. */
 	public static float onLivingDamagePre(LivingEntity wearer, DamageSource source, float damage) {
 		// This is the one place both loaders call before damage lands on any living
 		// entity, so traits that read pre-hit state take their note from here - for
@@ -60,6 +60,8 @@ public final class ArmorDispatcher {
 			return damage;
 		}
 
+		damage = TraitDispatch.hitDamage(wearer, source, damage);
+		// What the weapon changed is not the armor's doing.
 		float incoming = damage;
 		List<ItemStack> worn = wornLootArmor(wearer);
 		for (ItemStack stack : worn) {
@@ -91,12 +93,13 @@ public final class ArmorDispatcher {
 
 	/** Post-damage hook: armor earns XP by soaking hits, mirroring tools earning XP per block/swing. */
 	public static void onLivingDamagePost(LivingEntity wearer, float inflictedDamage) {
+		TraitDispatch.afterDamage(wearer, inflictedDamage);
 		if (inflictedDamage <= 0.0f) {
 			return;
 		}
 
 		// One hit teaches the armor at most a full health bar. The reported damage is
-		// not capped at the wearer's health: /kill and Executioner's finishing blow pass
+		// not capped at the wearer's health: /kill passes
 		// Float.MAX_VALUE, which used to round to Integer.MAX_VALUE XP.
 		int xp = Math.max(1, Math.round(Math.min(inflictedDamage, wearer.getMaxHealth())));
 		for (ItemStack stack : wornLootArmor(wearer)) {
@@ -116,21 +119,8 @@ public final class ArmorDispatcher {
 	 */
 	public static float onArmorHurt(LivingEntity wearer, ItemStack stack, EquipmentSlot slot,
 			float durabilityDamage) {
-		if (slot == null || slot.getType() != EquipmentSlot.Type.HUMANOID_ARMOR) {
-			return durabilityDamage;
-		}
-
-		// instanceof next: on Fabric this hooks EVERY ItemStack.hurtAndBreak.
-		if (!(stack.getItem() instanceof LootArmorItem)) {
-			return durabilityDamage;
-		}
-
-		if (wearer.level().isClientSide()) {
-			return durabilityDamage;
-		}
-
-		float owed = TraitDispatch.armorDurability(stack, wearer.level(), durabilityDamage);
-		ModStat.DURABILITY_SAVED.award(wearer, (int) durabilityDamage - (int) owed);
-		return owed;
+		return slot == null || slot.getType() != EquipmentSlot.Type.HUMANOID_ARMOR
+				|| !(stack.getItem() instanceof LootArmorItem) || wearer.level().isClientSide() ? durabilityDamage
+						: TraitDispatch.armorDurability(stack, wearer, durabilityDamage);
 	}
 }

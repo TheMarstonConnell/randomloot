@@ -1,0 +1,53 @@
+{
+  "name": "Living",
+  "color": "green",
+  "description": "While held or worn, {chance:percent.1}% chance per tick to repair itself",
+  "fits": [
+    "#any"
+  ],
+  "levels": {
+    "max": 3
+  },
+  "wiki_groups": [
+    "holders"
+  ],
+  "effects": [
+    {
+      "type": "run_all",
+      "on": "hold",
+      "when": {
+        "from": "durability_used",
+        "above": 0
+      },
+      "chance": [
+        0.005,
+        0.01,
+        0.02
+      ],
+      "effects": [
+        {
+          "type": "give",
+          "what": "durability",
+          "target": "holder",
+          "amount": 1
+        },
+        {
+          "type": "message",
+          "target": "holder",
+          "whisper": true,
+          "chance": 0.2,
+          "text": [
+            "pssst...",
+            "hi...",
+            "hissss...",
+            "shhhh...",
+            "hey...",
+            "over here...",
+            "...hello?",
+            "mmm..."
+          ]
+        }
+      ]
+    }
+  ]
+}
