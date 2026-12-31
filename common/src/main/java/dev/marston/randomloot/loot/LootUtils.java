@@ -553,6 +553,16 @@ public class LootUtils {
 		setTexture(stack, max == 0 ? 0 : (getTextureIndex(stack) + count) % max);
 	}
 
+	/** How many cases the player has opened: the case's vanilla use count, which progression runs on. */
+	public static int casesOpened(ServerPlayer player) {
+		return player.getStats().getValue(Stats.ITEM_USED.get(ModItems.CASE.get()));
+	}
+
+	/** The goodness the player's next case rolls at. */
+	public static float nextGoodness(ServerPlayer player) {
+		return GearStats.goodnessForCases(casesOpened(player), Config.GOODNESS.get());
+	}
+
 	/**
 	 * A player opens a case: gear rolled at their progression, with the case criteria
 	 * fired. The caller decides where the item goes (hand slot, inventory, ...).
@@ -567,15 +577,16 @@ public class LootUtils {
 		// The case's use stat is awarded after this runs, so this is the cases opened
 		// before the one in hand. The curve counts that one itself; the criteria wants
 		// it counted, hence the + 1 below.
-		int openedBefore = player.getStats().getValue(Stats.ITEM_USED.get(ModItems.CASE.get()));
-		float goodness = GearStats.goodnessForCases(openedBefore, Config.GOODNESS.get());
+		int openedBefore = casesOpened(player);
+		float goodness = nextGoodness(player);
 
 		ItemStack gear = rollAt(player.level(), player.blockPosition(), goodness, player);
 
-		ModCriteria.caseOpened(player, openedBefore + 1, getToolType(gear));
+		ToolType type = getToolType(gear);
+		ModCriteria.caseOpened(player, openedBefore + 1, type);
 		ModCriteria.traitsObtained(player, gear, TraitObtainedTrigger.SOURCE_GENERATED);
 
-		ModStat.found(getToolType(gear)).award(player);
+		ModStat.found(type).award(player);
 		ModStat.TRAITS_FOUND.award(player, rawTraitNames(gear).size());
 		ModStat.BEST_GOODNESS.raiseTo(player, goodness);
 
@@ -591,7 +602,7 @@ public class LootUtils {
 	public static ItemStack dispenseCase(ServerLevel level, BlockPos pos) {
 		int best = 0;
 		for (ServerPlayer p : level.getServer().getPlayerList().getPlayers()) {
-			best = Math.max(best, p.getStats().getValue(Stats.ITEM_USED.get(ModItems.CASE.get())));
+			best = Math.max(best, casesOpened(p));
 		}
 		float goodness = GearStats.goodnessForCases(best, Config.GOODNESS.get() * Config.DISPENSER_GOODNESS.get());
 

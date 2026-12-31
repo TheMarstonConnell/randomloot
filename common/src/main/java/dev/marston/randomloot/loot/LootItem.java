@@ -164,10 +164,11 @@ public class LootItem extends LootGearItem {
 			return true;
 		}
 
+		// Every block counts as mined; one that breaks at a touch teaches the tool nothing.
+		ModStat.BLOCKS_MINED.award(player);
 		if (!level.isClientSide() && blockState.getDestroySpeed(level, pos) != 0.0F) {
 			TraitDispatch.blockBroken(stack, blockState, pos, player);
 			LootUtils.addXp(stack, player, 1);
-			ModStat.BLOCKS_MINED.award(player);
 		}
 
 		return true;

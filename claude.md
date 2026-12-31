@@ -119,12 +119,9 @@ Gear is decided first and written second.
 - Can be added/removed via smithing table recipes
 
 ### Tracked Stats
-- `stats/ModStat` holds every tracked stat, one constant each. The registration, the Statistics screen entry, the lang entry and the STATS.md row derive from it. Adding one is the constant plus an `award` where the thing happens, then regenerate the wiki. **An id is saved in players' stat files: never rename one.**
-- `award`/`raiseTo` ignore the client and non-players, so a trait can call them without checking. Stats are ints: pass the real number and the constant's `Format` scales it (hundredths for goodness, tenths for damage). Cap damage at the victim's health first, since /kill and Executioner deal `Float.MAX_VALUE`.
-- `CASES_OPENED` and `NEXT_GOODNESS` are copies, set by `ModStat.syncProgress` after a case and on joining. What gear is rolled from is still the case's vanilla `ITEM_USED` stat.
-- All changes go through `awardStat`, which also moves scoreboards; `getStats().setValue` does not.
-- The screen lists only stats already created with `Stats.CUSTOM.get(id, formatter)`, and the first `get` fixes the formatter; `ModStat.createAll` does that in `commonSetup`, because NeoForge has not registered the ids before then.
-- Not hookable per use: `Item.onCraftedBy` runs twice for a shift-clicked crafting result, and never for a shift-clicked smithing one.
+One `stats/ModStat` constant each, plus an `award` where the thing happens; then regenerate the wiki for the lang entry and STATS.md. Gotchas:
+- Cap damage at the victim's remaining health: /kill and Executioner deal `Float.MAX_VALUE`. Count anything about worn armor before the hit lands, since a killing hit has dropped it by `DAMAGE_POST`.
+- Do not count crafts from `Item.onCraftedBy`: it runs twice for a shift-clicked crafting result, and never for a shift-clicked smithing one.
 
 ### Tool Types
 - PICKAXE, AXE, SHOVEL, SWORD (defined in `LootItem.ToolType`)

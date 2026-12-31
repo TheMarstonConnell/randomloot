@@ -160,6 +160,7 @@ public final class TraitDispatch {
 			return;
 		}
 
+		ModStat.KILLS.award(killer);
 		for (Modifier trait : traitsOf(weapon)) {
 			if (trait instanceof EntityKillModifier onKill) {
 				run(weapon, trait, level, () -> onKill.onKill(weapon, victim, killer));

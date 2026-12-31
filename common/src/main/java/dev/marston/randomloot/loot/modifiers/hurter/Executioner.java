@@ -27,10 +27,14 @@ public class Executioner extends AbstractModifier implements EntityHurtModifier 
         float healthPercent = hurtee.getHealth() / hurtee.getMaxHealth();
 
         if (healthPercent <= getHealthThreshold()) {
+            // The swing itself, or an earlier trait, may have killed it already.
+            boolean wasAlive = !hurtee.isDeadOrDying();
             dealBonusDamage(hurtee, hurter, Float.MAX_VALUE);
 
             ModCriteria.traitUsed(hurter, this);
-            ModStat.EXECUTIONS.award(hurter);
+            if (wasAlive && hurtee.isDeadOrDying()) {
+                ModStat.EXECUTIONS.award(hurter);
+            }
 
             ServerLevel serverLevel = (ServerLevel) hurtee.level();
             serverLevel.sendParticles(

@@ -5,10 +5,8 @@ import java.util.function.Supplier;
 
 import org.jetbrains.annotations.Nullable;
 
-import dev.marston.randomloot.Config;
 import dev.marston.randomloot.RandomLoot;
-import dev.marston.randomloot.items.ModItems;
-import dev.marston.randomloot.loot.GearStats;
+import dev.marston.randomloot.loot.LootUtils;
 import dev.marston.randomloot.loot.ToolType;
 import dev.marston.randomloot.platform.Services;
 import net.minecraft.core.registries.Registries;
@@ -116,6 +114,7 @@ public enum ModStat {
 		}
 	}
 
+	/** Saved in players' stat files and used by scoreboards: never rename a released constant. */
 	public String id() {
 		return name().toLowerCase(Locale.ROOT);
 	}
@@ -182,9 +181,8 @@ public enum ModStat {
 	 * is picked up.
 	 */
 	public static void syncProgress(ServerPlayer player) {
-		int opened = player.getStats().getValue(Stats.ITEM_USED.get(ModItems.CASE.get()));
-		CASES_OPENED.set(player, opened);
-		NEXT_GOODNESS.set(player, GearStats.goodnessForCases(opened, Config.GOODNESS.get()));
+		CASES_OPENED.set(player, LootUtils.casesOpened(player));
+		NEXT_GOODNESS.set(player, LootUtils.nextGoodness(player));
 	}
 
 	/** The stat that counts gear of this type pulled from cases. */

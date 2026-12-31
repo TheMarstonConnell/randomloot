@@ -767,6 +767,12 @@ public final class GameTestBodies {
 		assertStat(helper, player, ModStat.GEAR_XP, 1);
 		assertStat(helper, player, ModStat.DURABILITY_SAVED, 1);
 
+		// A block that breaks at a touch is mined too, though it earns no XP.
+		helper.setBlock(dirt, Blocks.SLIME_BLOCK);
+		player.gameMode.destroyBlock(helper.absolutePos(dirt));
+		assertStat(helper, player, ModStat.BLOCKS_MINED, 2);
+		assertStat(helper, player, ModStat.GEAR_XP, 1);
+
 		// The swing is worth 0.2, but the zombie only has 0.1 health to lose.
 		player.setItemInHand(InteractionHand.MAIN_HAND, newTool(ToolType.SWORD, "haileys_wrath"));
 		LivingEntity zombie = helper.spawn(EntityTypes.ZOMBIE, new BlockPos(1, 2, 1));
@@ -791,7 +797,7 @@ public final class GameTestBodies {
 		LivingEntity second = helper.spawn(EntityTypes.ZOMBIE, new BlockPos(1, 2, 1));
 		second.setHealth(0.1f);
 		player.attack(second);
-		assertStat(helper, player, ModStat.BLOCKS_MINED, 1);
+		assertStat(helper, player, ModStat.BLOCKS_MINED, 2);
 		assertStat(helper, player, ModStat.KILLS, 1);
 		assertStat(helper, player, ModStat.DAMAGE_DEALT, 1);
 
@@ -812,6 +818,32 @@ public final class GameTestBodies {
 
 		ArmorDispatcher.onLivingDamagePre(player, fall, Float.MAX_VALUE);
 		assertStat(helper, player, ModStat.DAMAGE_PREVENTED, 20);
+
+		// A killing hit counts, for the health that was left, though the armor drops with it.
+		ServerPlayer dying = mockVulnerablePlayer(helper);
+		dying.setItemSlot(EquipmentSlot.FEET, newArmor(ToolType.BOOTS));
+		dying.setHealth(2.0f);
+		helper.hurt(dying, fall, 15.0f);
+		helper.assertTrue(dying.isDeadOrDying(), "15 damage should kill a player with 2 health");
+		assertStat(helper, dying, ModStat.DAMAGE_TAKEN, 20);
+
+		helper.succeed();
+	}
+
+	/** Executioner is credited for a target it finished, not for one the swing had already killed. */
+	public static void statsCountRealExecutions(GameTestHelper helper) {
+		ServerPlayer player = survivalPlayerHolding(helper, newTool(ToolType.SWORD, "executioner"));
+		LivingEntity killedBySwing = helper.spawn(EntityTypes.ZOMBIE, new BlockPos(1, 2, 1));
+		killedBySwing.setHealth(0.1f);
+		player.attack(killedBySwing);
+		assertStat(helper, player, ModStat.KILLS, 1);
+		assertStat(helper, player, ModStat.EXECUTIONS, 0);
+
+		LivingEntity executed = helper.spawn(EntityTypes.ZOMBIE, new BlockPos(1, 2, 1));
+		executed.setHealth(1.0f);
+		player.attack(executed);
+		assertStat(helper, player, ModStat.KILLS, 2);
+		assertStat(helper, player, ModStat.EXECUTIONS, 1);
 
 		helper.succeed();
 	}

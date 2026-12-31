@@ -1,8 +1,6 @@
 package dev.marston.randomloot.loot.modifiers;
 
 import dev.marston.randomloot.loot.LootItem;
-import dev.marston.randomloot.loot.LootUtils;
-import dev.marston.randomloot.stats.ModStat;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
@@ -31,9 +29,6 @@ public final class KillDispatcher {
 			return;
 		}
 
-		if (!LootUtils.isRolling(weapon)) {
-			ModStat.KILLS.award(killer);
-		}
 		TraitDispatch.kill(weapon, victim, killer);
 	}
 }

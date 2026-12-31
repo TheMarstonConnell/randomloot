@@ -61,16 +61,22 @@ public final class ArmorDispatcher {
 		}
 
 		float incoming = damage;
-		for (ItemStack stack : wornLootArmor(wearer)) {
+		List<ItemStack> worn = wornLootArmor(wearer);
+		for (ItemStack stack : worn) {
 			damage = TraitDispatch.wearerHurt(stack, wearer, source, damage);
 		}
 		damage = Math.max(0.0f, damage);
 
-		// Capped like the XP below: /kill's Float.MAX_VALUE would fill the stat for good.
-		float most = wearer.getMaxHealth();
-		ModStat.DAMAGE_PREVENTED.award(wearer, Math.max(0.0f, Math.min(incoming, most) - Math.min(damage, most)));
+		// Counted here and not after the hit: a killing hit has dropped the armor by then.
+		// Nobody loses more than the health they have left, whatever the hit was worth.
+		float left = wearer.getHealth() + wearer.getAbsorptionAmount();
+		float taken = Math.min(damage, left);
+		if (!worn.isEmpty()) {
+			ModStat.DAMAGE_TAKEN.award(wearer, taken);
+			ModStat.DAMAGE_PREVENTED.award(wearer, Math.max(0.0f, Math.min(incoming, left) - taken));
+		}
 		if (isGearMelee(source)) {
-			ModStat.DAMAGE_DEALT.award(source.getEntity(), Math.min(damage, wearer.getHealth()));
+			ModStat.DAMAGE_DEALT.award(source.getEntity(), taken);
 		}
 
 		return damage;
@@ -92,14 +98,9 @@ public final class ArmorDispatcher {
 		// One hit teaches the armor at most a full health bar. The reported damage is
 		// not capped at the wearer's health: /kill and Executioner's finishing blow pass
 		// Float.MAX_VALUE, which used to round to Integer.MAX_VALUE XP.
-		float taken = Math.min(inflictedDamage, wearer.getMaxHealth());
-		int xp = Math.max(1, Math.round(taken));
-		List<ItemStack> worn = wornLootArmor(wearer);
-		for (ItemStack stack : worn) {
+		int xp = Math.max(1, Math.round(Math.min(inflictedDamage, wearer.getMaxHealth())));
+		for (ItemStack stack : wornLootArmor(wearer)) {
 			LootUtils.addXp(stack, wearer, xp);
-		}
-		if (!worn.isEmpty()) {
-			ModStat.DAMAGE_TAKEN.award(wearer, taken);
 		}
 	}
 

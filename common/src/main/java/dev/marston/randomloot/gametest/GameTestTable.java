@@ -81,6 +81,7 @@ public final class GameTestTable {
 			row("stats_follow_cases", GameTestBodies::statsFollowCases),
 			row("stats_follow_gear_use", GameTestBodies::statsFollowGearUse),
 			row("stats_follow_armor", GameTestBodies::statsFollowArmor),
+			row("stats_count_real_executions", GameTestBodies::statsCountRealExecutions),
 			row("xp_level_curve", GameTestBodies::xpLevelCurve),
 			row("level_up_rolls_trait", GameTestBodies::levelUpRollsTrait),
 			row("disabled_trait_is_filtered", GameTestBodies::disabledTraitIsFiltered),
