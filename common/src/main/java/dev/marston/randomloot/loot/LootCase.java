@@ -4,6 +4,7 @@ import com.mojang.serialization.MapCodec;
 import dev.marston.randomloot.RandomLoot;
 import dev.marston.randomloot.loot.modifiers.Modifier;
 import dev.marston.randomloot.platform.Services;
+import dev.marston.randomloot.stats.ModStat;
 import java.util.List;
 import java.util.function.Supplier;
 import net.minecraft.core.Direction;
@@ -106,6 +107,9 @@ public class LootCase extends Item {
 		// exact stat to size the loot "goodness" curve, so it must only be counted once,
 		// and only after the case has been opened.
 		player.awardStat(Stats.ITEM_USED.get(this));
+		if (player instanceof ServerPlayer sPlayer) {
+			ModStat.syncProgress(sPlayer);
+		}
 
 		return InteractionResult.SUCCESS;
 	}

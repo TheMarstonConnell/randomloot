@@ -90,6 +90,7 @@ common/src/main/java/dev/marston/randomloot/
 │   ├── TraitGrant.java          #   puts a trait on gear or takes it off; returns what happened
 │   ├── modifiers/TraitDispatch.java #   carries a game event to the traits on a piece of gear
 │   └── modifiers/ModifierRegistry.java #   the trait registry: one TraitDeclaration line per trait
+├── stats/                       # ModStat: every tracked stat, one constant each
 ├── recipes/                     # Custom recipes; TraitRecipeExample = what a recipe viewer shows for one
 └── compat/                      # JEI and REI plugins, loaded only by those mods
 common/src/main/resources/       # All assets + data (loader-agnostic)
@@ -116,6 +117,11 @@ Gear is decided first and written second.
 - Trait classes implement the hook interfaces for the events they react to: `BlockBreakModifier`, `HoldModifier`, `EntityHurtModifier`, `UseModifier`, `StatsModifier`
 - Stored in item's `ToolModifier` data component
 - Can be added/removed via smithing table recipes
+
+### Tracked Stats
+One `stats/ModStat` constant each, plus an `award` where the thing happens; then regenerate the wiki for the lang entry and STATS.md. Gotchas:
+- Cap damage at the victim's remaining health: /kill and Executioner deal `Float.MAX_VALUE`. Count anything about worn armor before the hit lands, since a killing hit has dropped it by `DAMAGE_POST`.
+- Do not count crafts from `Item.onCraftedBy`: it runs twice for a shift-clicked crafting result, and never for a shift-clicked smithing one.
 
 ### Tool Types
 - PICKAXE, AXE, SHOVEL, SWORD (defined in `LootItem.ToolType`)
@@ -498,7 +504,7 @@ Key wiring:
   `enchanting_table_filters_by_type` gametest is the regression net.
 - **Repair**: anvil material repair via `data/randomloot/tags/item/armor_repair_materials.json` (diamond).
 
-**Wiki generation** (`GenWiki`) renders the six root docs (`MODIFIERS.md`, `CONFIG.md`, `PROGRESSION.md`, `NAMES.md`, `LOOT.md`, `BIOMES.md`) and the trait entries of `lang/en_us.json` from what the game holds, not from restated text: config rows and the defaults quoted in `LOOT.md`/`PROGRESSION.md` come from `Config.settings(Group)` and the `Setting` constants (declare a whole-number setting with `whole(...)`, not `decimal(...)`, so CONFIG.md doesn't render it as `1.0`), the progression tables from `GearStats`, texture counts from `LootUtils.textureCount`, the biome table from `describeRestriction()`, and **recipes from the server's loaded recipe manager** (`randomloot:trait_<tag>`, a `TraitAdditionRecipe`). It no longer parses the recipe JSON itself; the only source file it opens is the lang file, which it rewrites in place and must read back to keep hand-written keys.
+**Wiki generation** (`GenWiki`) renders the seven root docs (`MODIFIERS.md`, `CONFIG.md`, `PROGRESSION.md`, `NAMES.md`, `LOOT.md`, `BIOMES.md`, `STATS.md`) and the trait and stat entries of `lang/en_us.json` from what the game holds, not from restated text: config rows and the defaults quoted in `LOOT.md`/`PROGRESSION.md` come from `Config.settings(Group)` and the `Setting` constants (declare a whole-number setting with `whole(...)`, not `decimal(...)`, so CONFIG.md doesn't render it as `1.0`), the progression tables from `GearStats`, texture counts from `LootUtils.textureCount`, the biome table from `describeRestriction()`, and **recipes from the server's loaded recipe manager** (`randomloot:trait_<tag>`, a `TraitAdditionRecipe`). It no longer parses the recipe JSON itself; the only source file it opens is the lang file, which it rewrites in place and must read back to keep hand-written keys.
 
 It runs as the `wiki_generates` row of the gametest table (`GenWiki.generate(recipes)`), not from mod construction, because recipes only exist once a server has loaded its datapacks. Every gametest run on either loader renders the docs in memory (`GenWiki.render`), so a trait in `MODIFIERS.md` with no loaded recipe fails the run, naming the trait (`wiki_needs_every_trait_recipe` is the net for that check itself). Nothing is written unless the run was started with `RL_PROD=false`:
 `RL_PROD=false RL_WIKI_DIR=$PWD ./gradlew :neoforge:runGameTestServer`

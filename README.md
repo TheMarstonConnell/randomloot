@@ -74,6 +74,7 @@ Operators (permission level 2, the same as `/give`) get a `/randomloot` command 
 - [Biome-Specific Traits](https://github.com/TheMarstonConnell/randomloot/blob/26.x/BIOMES.md) - Traits tied to specific biomes
 - [Configuration Guide](https://github.com/TheMarstonConnell/randomloot/blob/26.x/CONFIG.md) - Server/modpack configuration options
 - [Tool Progression](https://github.com/TheMarstonConnell/randomloot/blob/26.x/PROGRESSION.md) - Leveling, stats, and advancement
+- [Statistics](https://github.com/TheMarstonConnell/randomloot/blob/26.x/STATS.md) - Everything tracked on the Statistics screen, and how to put it on a scoreboard
 - [Name Generation](https://github.com/TheMarstonConnell/randomloot/blob/26.x/NAMES.md) - How tool names are created
 - [Loot & Crafting](https://github.com/TheMarstonConnell/randomloot/blob/26.x/LOOT.md) - Where to find items and crafting guide
 

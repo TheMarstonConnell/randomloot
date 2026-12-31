@@ -3,6 +3,7 @@ package dev.marston.randomloot.loot.modifiers.hurter;
 import dev.marston.randomloot.advancements.ModCriteria;
 import dev.marston.randomloot.loot.modifiers.EntityHurtModifier;
 import dev.marston.randomloot.loot.modifiers.AbstractModifier;
+import dev.marston.randomloot.stats.ModStat;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -26,9 +27,14 @@ public class Executioner extends AbstractModifier implements EntityHurtModifier 
         float healthPercent = hurtee.getHealth() / hurtee.getMaxHealth();
 
         if (healthPercent <= getHealthThreshold()) {
+            // The swing itself, or an earlier trait, may have killed it already.
+            boolean wasAlive = !hurtee.isDeadOrDying();
             dealBonusDamage(hurtee, hurter, Float.MAX_VALUE);
 
             ModCriteria.traitUsed(hurter, this);
+            if (wasAlive && hurtee.isDeadOrDying()) {
+                ModStat.EXECUTIONS.award(hurter);
+            }
 
             ServerLevel serverLevel = (ServerLevel) hurtee.level();
             serverLevel.sendParticles(

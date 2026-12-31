@@ -7,6 +7,7 @@ import dev.marston.randomloot.loot.modifiers.EntityHurtModifier;
 import dev.marston.randomloot.loot.modifiers.Modifier;
 import dev.marston.randomloot.loot.modifiers.Stored;
 import dev.marston.randomloot.loot.modifiers.ModifierConstants;
+import dev.marston.randomloot.stats.ModStat;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -64,6 +65,7 @@ public class Charging extends AbstractModifier implements EntityHurtModifier {
 			hurtee.thunderHit(serverLevel, lb);
 
 			ModCriteria.traitUsed(hurter, this);
+			ModStat.LIGHTNING_STRIKES.award(hurter);
 
 			this.charged.set(time);
 		}

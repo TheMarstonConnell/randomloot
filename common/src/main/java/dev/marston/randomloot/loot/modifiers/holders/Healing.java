@@ -3,6 +3,7 @@ package dev.marston.randomloot.loot.modifiers.holders;
 import dev.marston.randomloot.Config;
 import dev.marston.randomloot.loot.modifiers.HoldModifier;
 import dev.marston.randomloot.loot.modifiers.AbstractModifier;
+import dev.marston.randomloot.stats.ModStat;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -47,6 +48,7 @@ public class Healing extends AbstractModifier implements HoldModifier {
 		}
 
 		stack.setDamageValue(stack.getDamageValue() - 1);
+		ModStat.DURABILITY_MENDED.award(holder);
 
 		if (f < power / 5 && holder instanceof Player p
 				&& WHISPERS.tryWhisper(p.getUUID(), Util.getMillis(), Config.LIVING_WHISPERS_PER_MINUTE.get())) {

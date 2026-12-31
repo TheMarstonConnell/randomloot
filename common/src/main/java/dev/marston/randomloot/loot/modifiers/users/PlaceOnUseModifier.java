@@ -6,6 +6,7 @@ import dev.marston.randomloot.loot.modifiers.AbstractModifier;
 import dev.marston.randomloot.loot.modifiers.Stored;
 import dev.marston.randomloot.loot.modifiers.UseModifier;
 import dev.marston.randomloot.loot.modifiers.TraitDispatch;
+import dev.marston.randomloot.stats.ModStat;
 import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
@@ -84,6 +85,7 @@ public abstract class PlaceOnUseModifier extends AbstractModifier implements Use
 
 		if (result == InteractionResult.SUCCESS) {
 			TraitDispatch.spendDurability(ctx.getItemInHand(), this.damage.get(), ctx.getPlayer(), EquipmentSlot.MAINHAND);
+			ModStat.BLOCKS_PLACED.award(ctx.getPlayer());
 		}
 
 		return result;

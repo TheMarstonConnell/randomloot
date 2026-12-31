@@ -6,6 +6,7 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 import dev.marston.randomloot.loot.LootUtils;
+import dev.marston.randomloot.stats.ModStat;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -44,6 +45,7 @@ public interface BlockBreakModifier extends Modifier {
 		for (BlockPos p : positions) {
 			BlockState s = level.getBlockState(p);
 			if (breakable.test(s) && LootUtils.breakBlockAsPlayer(tool, p, player, level, s)) {
+				ModStat.EXTRA_BLOCKS.award(player);
 				TraitDispatch.spendDurability(tool, 1, player, EquipmentSlot.MAINHAND);
 				if (tool.isEmpty()) {
 					return;

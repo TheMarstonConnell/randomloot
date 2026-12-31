@@ -11,6 +11,7 @@ import dev.marston.randomloot.items.ModItems;
 import dev.marston.randomloot.loot.modifiers.Modifier;
 import dev.marston.randomloot.loot.modifiers.ModifierRegistry;
 import dev.marston.randomloot.platform.Services;
+import dev.marston.randomloot.stats.ModStat;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.item.properties.numeric.RangeSelectItemModelProperty;
 import net.minecraft.core.BlockPos;
@@ -339,6 +340,7 @@ public class LootUtils {
 			player.sendSystemMessage(Component.translatable(key, item.getHoverName(), trait));
 
 			rolled.obtainedBy(player, TraitObtainedTrigger.SOURCE_LEVELED);
+			ModStat.TRAITS_LEARNED.award(player);
 		}
 	}
 
@@ -369,6 +371,7 @@ public class LootUtils {
 	 */
 	public static void addXp(ItemStack item, LivingEntity holder, int amount) {
 		GearStats.XpStep step = GearStats.xpStep(getLevel(item), getXP(item), amount);
+		ModStat.GEAR_XP.award(holder, amount);
 
 		double bonusTraitChance = Config.LEVEL_UP_TRAIT_CHANCE.get();
 		for (int i = 0; i < step.levelsGained(); i++) {
@@ -377,6 +380,9 @@ public class LootUtils {
 
 		if (step.levelsGained() > 0) {
 			ModCriteria.toolLeveled(holder, step.level());
+			ModStat.GEAR_LEVELS.award(holder, step.levelsGained());
+			ModStat.HIGHEST_LEVEL.raiseTo(holder, step.level());
+			ModStat.BEST_GOODNESS.raiseTo(holder, getStats(item));
 		}
 
 		setLevelAndXP(item, step.level(), step.xp());
@@ -547,6 +553,11 @@ public class LootUtils {
 		setTexture(stack, max == 0 ? 0 : (getTextureIndex(stack) + count) % max);
 	}
 
+	/** How many cases the player has opened: the case's vanilla use count, which progression runs on. */
+	public static int casesOpened(ServerPlayer player) {
+		return player.getStats().getValue(Stats.ITEM_USED.get(ModItems.CASE.get()));
+	}
+
 	/**
 	 * A player opens a case: gear rolled at their progression, with the case criteria
 	 * fired. The caller decides where the item goes (hand slot, inventory, ...).
@@ -561,13 +572,18 @@ public class LootUtils {
 		// The case's use stat is awarded after this runs, so this is the cases opened
 		// before the one in hand. The curve counts that one itself; the criteria wants
 		// it counted, hence the + 1 below.
-		int openedBefore = player.getStats().getValue(Stats.ITEM_USED.get(ModItems.CASE.get()));
+		int openedBefore = casesOpened(player);
 		float goodness = GearStats.goodnessForCases(openedBefore, Config.GOODNESS.get());
 
 		ItemStack gear = rollAt(player.level(), player.blockPosition(), goodness, player);
 
-		ModCriteria.caseOpened(player, openedBefore + 1, getToolType(gear));
+		ToolType type = getToolType(gear);
+		ModCriteria.caseOpened(player, openedBefore + 1, type);
 		ModCriteria.traitsObtained(player, gear, TraitObtainedTrigger.SOURCE_GENERATED);
+
+		ModStat.found(type).award(player);
+		ModStat.TRAITS_FOUND.award(player, rawTraitNames(gear).size());
+		ModStat.BEST_GOODNESS.raiseTo(player, goodness);
 
 		return gear;
 	}
@@ -581,7 +597,7 @@ public class LootUtils {
 	public static ItemStack dispenseCase(ServerLevel level, BlockPos pos) {
 		int best = 0;
 		for (ServerPlayer p : level.getServer().getPlayerList().getPlayers()) {
-			best = Math.max(best, p.getStats().getValue(Stats.ITEM_USED.get(ModItems.CASE.get())));
+			best = Math.max(best, casesOpened(p));
 		}
 		float goodness = GearStats.goodnessForCases(best, Config.GOODNESS.get() * Config.DISPENSER_GOODNESS.get());
 

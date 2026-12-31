@@ -4,6 +4,7 @@ import dev.marston.randomloot.loot.modifiers.BlockBreakModifier;
 import dev.marston.randomloot.loot.modifiers.AbstractModifier;
 import dev.marston.randomloot.loot.modifiers.Modifier;
 import dev.marston.randomloot.loot.modifiers.Stored;
+import dev.marston.randomloot.stats.ModStat;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
@@ -80,6 +81,7 @@ public class Prospector extends AbstractModifier implements BlockBreakModifier {
 		if (!drops.isEmpty()) {
 			level.playSound(null, pos, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.5f, 1.2f);
 			this.totalFinds.set(this.totalFinds.get() + 1);
+			ModStat.MINERALS_FOUND.award(entity);
 		}
 	}
 

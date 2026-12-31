@@ -1,8 +1,11 @@
 package dev.marston.randomloot.loot.modifiers;
 
 import dev.marston.randomloot.loot.LootArmorItem;
+import dev.marston.randomloot.loot.LootItem;
 import dev.marston.randomloot.loot.LootUtils;
+import dev.marston.randomloot.stats.ModStat;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
@@ -57,11 +60,33 @@ public final class ArmorDispatcher {
 			return damage;
 		}
 
-		for (ItemStack stack : wornLootArmor(wearer)) {
+		float incoming = damage;
+		List<ItemStack> worn = wornLootArmor(wearer);
+		for (ItemStack stack : worn) {
 			damage = TraitDispatch.wearerHurt(stack, wearer, source, damage);
 		}
+		damage = Math.max(0.0f, damage);
 
-		return Math.max(0.0f, damage);
+		// Counted here and not after the hit: a killing hit has dropped the armor by then.
+		// Nobody loses more than the health they have left, whatever the hit was worth.
+		float left = wearer.getHealth() + wearer.getAbsorptionAmount();
+		float taken = Math.min(damage, left);
+		if (!worn.isEmpty()) {
+			ModStat.DAMAGE_TAKEN.award(wearer, taken);
+			ModStat.DAMAGE_PREVENTED.award(wearer, Math.max(0.0f, Math.min(incoming, left) - taken));
+		}
+		if (isGearMelee(source)) {
+			ModStat.DAMAGE_DEALT.award(source.getEntity(), taken);
+		}
+
+		return damage;
+	}
+
+	/** Damage an attacker deals in person with settled loot gear in hand: not a projectile, not a reflected hit. */
+	private static boolean isGearMelee(DamageSource source) {
+		return source.getEntity() instanceof LivingEntity attacker && source.getDirectEntity() == attacker
+				&& !source.is(DamageTypes.THORNS) && attacker.getMainHandItem().getItem() instanceof LootItem
+				&& !LootUtils.isRolling(attacker.getMainHandItem());
 	}
 
 	/** Post-damage hook: armor earns XP by soaking hits, mirroring tools earning XP per block/swing. */
@@ -104,6 +129,8 @@ public final class ArmorDispatcher {
 			return durabilityDamage;
 		}
 
-		return TraitDispatch.armorDurability(stack, wearer.level(), durabilityDamage);
+		float owed = TraitDispatch.armorDurability(stack, wearer.level(), durabilityDamage);
+		ModStat.DURABILITY_SAVED.award(wearer, (int) durabilityDamage - (int) owed);
+		return owed;
 	}
 }
