@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -119,17 +120,17 @@ public final class Config
         if (serverDisabled != null) {
             return !serverDisabled.contains(tagName);
         }
-        for (String disabled : DISABLED_TRAITS.get()) {
-            if (ModifierRegistry.tagOf(disabled).equals(tagName)) {
-                return false;
-            }
-        }
-        return true;
+        return ownDisabled().noneMatch(tagName::equals);
     }
 
     /** The tag names of the traits this side's own config switches off, whatever a server says. */
     public static List<String> disabledTraits() {
-        return DISABLED_TRAITS.get().stream().map(ModifierRegistry::tagOf).distinct().toList();
+        return ownDisabled().distinct().toList();
+    }
+
+    /** {@link #DISABLED_TRAITS} as tag names. */
+    private static Stream<String> ownDisabled() {
+        return DISABLED_TRAITS.get().stream().map(ModifierRegistry::tagOf);
     }
 
     /** Makes {@link #traitEnabled} answer for a server that switches off these traits. The settings and the config file keep their own values. */
