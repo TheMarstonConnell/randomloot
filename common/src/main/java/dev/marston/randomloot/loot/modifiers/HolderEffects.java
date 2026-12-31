@@ -82,7 +82,8 @@ final class HolderEffects {
 		int whole = Math.round(amount);
 		switch (what) {
 		case HEALTH -> {
-			if (amount <= 0 || subject.getHealth() >= subject.getMaxHealth()) {
+			float before = subject.getHealth();
+			if (amount <= 0 || before >= subject.getMaxHealth()) {
 				return false;
 			}
 			if (event.on() == On.DEATH && subject == event.holder()) {
@@ -91,7 +92,7 @@ final class HolderEffects {
 			} else {
 				subject.heal(amount);
 			}
-			return true;
+			return subject.getHealth() != before;
 		}
 		case FOOD -> {
 			if (!(subject instanceof Player player)) {
@@ -119,10 +120,12 @@ final class HolderEffects {
 		default -> {
 			ItemStack gear = event.gear();
 			if (whole < 0) {
-				if (subject instanceof ServerPlayer player) {
-					TraitDispatch.spendDurability(gear, -whole, player, player.getEquipmentSlotForItem(gear));
+				if (gear.isEmpty() || !(subject instanceof ServerPlayer player)) {
+					return false;
 				}
-				return subject instanceof ServerPlayer;
+				int before = gear.getDamageValue();
+				TraitDispatch.spendDurability(gear, -whole, player, player.getEquipmentSlotForItem(gear));
+				return gear.isEmpty() || gear.getDamageValue() != before;
 			}
 			if (whole == 0 || gear.getDamageValue() == 0) {
 				return false;

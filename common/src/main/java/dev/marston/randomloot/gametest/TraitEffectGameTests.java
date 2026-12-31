@@ -783,15 +783,19 @@ public final class TraitEffectGameTests {
 				"should have " + effect.getRegisteredName() + " " + amplifier + " for " + ticks + " ticks, has " + active);
 	}
 
-	/** A function that is not there, or experience nobody has, is nothing done, so nothing is paid for it. */
+	/** A function that is not there, experience nobody has or healing the dead is nothing done, so nothing is paid for it. */
 	public static void doingNothingCostsNothing(GameTestHelper helper) {
 		withPack(helper, writePack("fn/randomloot/trait/gone.json", """
 				{ "name": "Gone", "description": "x", "fits": ["#any"],
 				  "effects": [{ "type": "run_function", "on": "hit", "function": "fn:missing", "cost": 7 },
-				              { "type": "give", "what": "experience", "on": "hit", "target": "holder", "amount": -1, "cost": 7 }] }"""), () -> {
+				              { "type": "give", "what": "experience", "on": "hit", "target": "holder", "amount": -1, "cost": 7 },
+				              { "type": "give", "what": "health", "on": "kill", "amount": 4, "cost": 7 }] }"""), () -> {
 			ItemStack sword = newTool(ToolType.SWORD, "fn:gone");
 			ServerPlayer player = survivalPlayerHolding(helper, sword);
-			TraitDispatch.hit(sword, helper.spawn(EntityTypes.COW, new BlockPos(1, 2, 1)), player);
+			LivingEntity cow = helper.spawn(EntityTypes.COW, new BlockPos(1, 2, 1));
+			TraitDispatch.hit(sword, cow, player);
+			cow.setHealth(0);
+			TraitDispatch.kill(sword, cow, player);
 			helper.assertTrue(sword.getDamageValue() == 1,
 					"only the hit's own point should be spent, not " + sword.getDamageValue());
 			helper.succeed();
