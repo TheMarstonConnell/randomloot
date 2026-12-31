@@ -355,7 +355,7 @@ public final class CraftingGameTests {
 		}
 		helper.assertTrue(recipes > 0, "trait recipes should be loaded");
 
-		try (Config.Substitution off = Config.traitToggle("critical").substitute(false)) {
+		try (Config.Substitution off = Config.DISABLED_TRAITS.substitute(List.of("critical"))) {
 			helper.assertFalse(TraitRecipeExample.of(traitRecipe(helper, "critical")).stream()
 					.anyMatch(TraitRecipeExample::adds), "a disabled trait should not show as addable");
 		}

@@ -154,6 +154,8 @@ public class RandomLootFabricGameTests {
                 "caseChance should be loaded and sane, got " + caseChance);
         helper.assertTrue(Config.traitEnabled("thorny"),
                 "traits should default to enabled");
+        helper.assertTrue(Config.disabledTraits().equals(List.of("a_trait_long_gone")),
+                "the seeded file's old trait toggle should be carried over to disabledTraits, got " + Config.disabledTraits());
 
         helper.succeed();
     }

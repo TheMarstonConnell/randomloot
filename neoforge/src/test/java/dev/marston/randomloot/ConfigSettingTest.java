@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.marston.randomloot.Config.Group;
@@ -30,7 +29,7 @@ import org.junit.jupiter.api.Test;
  */
 class ConfigSettingTest {
 
-	/** Every setting, hand-declared and per-trait alike. */
+	/** Every setting there is. */
 	private static List<Setting<?>> everySetting() {
 		List<Setting<?>> all = new ArrayList<>();
 		for (Group group : Group.values()) {
@@ -74,16 +73,17 @@ class ConfigSettingTest {
 	}
 
 	@Test
-	void everyRegisteredTraitHasAToggle() {
-		assertEquals(ModifierRegistry.getModifiers().size(), Config.settings(Group.TRAIT_TOGGLES).size());
-		for (String tagName : ModifierRegistry.getModifiers().keySet()) {
-			Setting<Boolean> toggle = Config.traitToggle(tagName);
-			assertEquals(tagName + "_enabled", toggle.key());
-			assertEquals(Group.TRAIT_TOGGLES, toggle.group());
-			assertTrue(toggle.defaultValue(), tagName + " should default to enabled");
+	void aTraitIsListedByItsTagOrItsFullId() {
+		assertEquals(List.of(), Config.disabledTraits(), "every trait is on by default");
+		try (Config.Substitution off = Config.DISABLED_TRAITS
+				.substitute(List.of("randomloot:critical", "thorny", "critical", "mypack:frostbite", "no_such_trait"))) {
+			assertFalse(Config.traitEnabled("critical"));
+			assertFalse(Config.traitEnabled("thorny"));
+			assertFalse(Config.traitEnabled("mypack:frostbite"));
+			assertTrue(Config.traitEnabled("frostbite"));
+			assertTrue(Config.traitEnabled("bulwark"));
+			assertEquals(List.of("critical", "thorny", "mypack:frostbite", "no_such_trait"), Config.disabledTraits());
 		}
-		assertThrows(IllegalArgumentException.class, () -> Config.traitToggle("no_such_trait"));
-		assertTrue(Config.traitEnabled("no_such_trait"), "an unknown tag name counts as enabled");
 	}
 
 	@Test
@@ -130,7 +130,7 @@ class ConfigSettingTest {
 		Modifier thorny = ModifierRegistry.getModifier("thorny");
 		assertTrue(TraitEligibility.check(chestplate, thorny).allowed());
 
-		try (Config.Substitution off = Config.traitToggle("thorny").substitute(false)) {
+		try (Config.Substitution off = Config.DISABLED_TRAITS.substitute(List.of("thorny"))) {
 			assertFalse(Config.traitEnabled("thorny"));
 			assertEquals(Verdict.DISABLED, TraitEligibility.check(chestplate, thorny).verdict());
 			assertTrue(Config.traitEnabled("bulwark"), "only the substituted trait is off");

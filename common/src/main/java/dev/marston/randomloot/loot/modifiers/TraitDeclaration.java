@@ -80,6 +80,8 @@ public final class TraitDeclaration {
 	final List<EffectDeclaration> effects;
 	/** Whether an effect answers right-clicks. Gear answers one once, so it carries only one such trait. */
 	final boolean rightClick;
+	/** Whether an effect's mining speed depends on the holder. */
+	final boolean heldSpeed;
 
 	/** The definition as it was read, which is also what clients are sent. */
 	final JsonElement source;
@@ -148,7 +150,9 @@ public final class TraitDeclaration {
 		this.mentions = Set.copyOf(fields.mentioned);
 		fields.finish();
 
-		this.rightClick = check().effects().stream().anyMatch(effect -> effect.answers(On.USE) || effect.answers(On.USE_ON_BLOCK));
+		List<TraitEffect> made = check().effects();
+		this.heldSpeed = made.stream().anyMatch(effect -> effect.heldSpeed);
+		this.rightClick = made.stream().anyMatch(effect -> effect.answers(On.USE) || effect.answers(On.USE_ON_BLOCK));
 	}
 
 	private static Set<ToolType> gear(Predicate<ToolType> which) {

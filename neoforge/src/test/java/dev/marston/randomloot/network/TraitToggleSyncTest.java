@@ -31,7 +31,7 @@ class TraitToggleSyncTest {
 
 	@Test
 	void aTraitOffOnlyOnTheClientIsOnWhileConnected() {
-		try (Config.Substitution off = Config.traitToggle("thorny").substitute(false)) {
+		try (Config.Substitution off = Config.DISABLED_TRAITS.substitute(List.of("thorny"))) {
 			TraitToggleSync.onReceived(new ServerTraitToggles(List.of()));
 			assertTrue(Config.traitEnabled("thorny"));
 
@@ -43,7 +43,6 @@ class TraitToggleSyncTest {
 	@Test
 	void theClientsOwnSettingsAreLeftAlone() {
 		TraitToggleSync.onReceived(new ServerTraitToggles(List.of("thorny")));
-		assertTrue(Config.traitToggle("thorny").get());
 		assertEquals(List.of(), Config.disabledTraits());
 	}
 
@@ -57,8 +56,7 @@ class TraitToggleSyncTest {
 
 	@Test
 	void thePayloadSurvivesTheWire() {
-		try (Config.Substitution thorny = Config.traitToggle("thorny").substitute(false);
-				Config.Substitution veiny = Config.traitToggle("veiny").substitute(false)) {
+		try (Config.Substitution off = Config.DISABLED_TRAITS.substitute(List.of("thorny", "veiny"))) {
 			ServerTraitToggles sent = new ServerTraitToggles(Config.disabledTraits());
 			assertEquals(2, sent.disabled().size());
 

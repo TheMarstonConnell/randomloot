@@ -180,12 +180,14 @@ public final class GenWiki {
         settingsTable("## Modifier Settings", "These settings tune how individual modifiers behave.",
                 Config.Group.MODIFIER_SETTINGS, f);
 
-        section("## Modifier Toggles", "Each modifier can be individually enabled or disabled. Set to `false` to disable a modifier.", f);
-        write("| Config Option | Modifier | Description |", f);
-        write("|---------------|----------|-------------|", f);
+        section("## Switching Modifiers Off", "Put a modifier's id in `" + Config.DISABLED_TRAITS.key() + "` to switch it off,"
+                + " for example `" + Config.DISABLED_TRAITS.key() + " = [\"critical\", \"explode\"]`. A modifier that a datapack adds"
+                + " goes by its full id, such as `mypack:frostbite`. These are the mod's own:", f);
+        write("| Id | Modifier | Description |", f);
+        write("|----|----------|-------------|", f);
 
         for (Modifier mod : traitsByTag()) {
-            write("| `" + Config.traitToggle(mod.tagName()).key() + "` | " + modLink(mod) + " | " + mod.description() + " |", f);
+            write("| `" + mod.tagName() + "` | " + modLink(mod) + " | " + mod.description() + " |", f);
         }
         write("", f);
     }

@@ -64,7 +64,7 @@ To remove a trait, hide its file with a filter in your `pack.mcmeta`:
 "filter": { "block": [{ "namespace": "randomloot", "path": "randomloot/trait/explode.json" }] }
 ```
 
-The config file's `<trait>_enabled` toggles still work, for the mod's own traits only.
+Players and servers can also switch traits off with `disabledTraits` in the config file, yours included: `disabledTraits = ["explode", "mypack:frostbite"]`.
 
 ## Weights
 

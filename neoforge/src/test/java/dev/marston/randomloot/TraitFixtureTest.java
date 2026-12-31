@@ -27,11 +27,13 @@ import dev.marston.randomloot.loot.TraitEligibility.GearContext;
 import dev.marston.randomloot.loot.TraitGrant;
 import dev.marston.randomloot.loot.modifiers.Modifier;
 import dev.marston.randomloot.loot.modifiers.ModifierRegistry;
+import dev.marston.randomloot.loot.modifiers.OwnTraits;
 import dev.marston.randomloot.loot.modifiers.TraitDeclaration.Group;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.TagParser;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.RandomSource;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -59,6 +61,11 @@ import org.junit.jupiter.api.Test;
  * ({@code neoforge/src/test/resources/trait-fixtures}) and read the diff.
  */
 class TraitFixtureTest {
+
+	@BeforeAll
+	static void traits() {
+		OwnTraits.load();
+	}
 
 	private static final String WRITE_TO = System.getenv("RL_WRITE_TRAIT_FIXTURES");
 	private static final long WORLD = 20261114L;
