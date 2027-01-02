@@ -19,6 +19,7 @@ import org.jetbrains.annotations.Nullable;
  * {1.seconds}         the same field of the second effect (they count from 0)
  * {1.0.seconds}       of the first effect inside the second, which is a group
  * {amount_max}        a part of a number that follows something in the game
+ * {when_0_below}      a bound of the first check in a list of them
  * {share:percent}     0.25 as 25; {share:percent.1} as 25.0
  * {tier:roman}        2 as II
  * {distance:.1}       always one decimal: 8.0
@@ -27,7 +28,7 @@ import org.jetbrains.annotations.Nullable;
 final class TraitText {
 
 	private static final Pattern PLACEHOLDER = Pattern
-			.compile("\\{(?:(\\d+(?:\\.\\d+)*)\\.)?([a-z_]+)(?::(percent(?:\\.\\d)?|roman|\\.\\d))?}");
+			.compile("\\{(?:(\\d+(?:\\.\\d+)*)\\.)?([a-z_][a-z0-9_]*)(?::(percent(?:\\.\\d)?|roman|\\.\\d))?}");
 
 	private TraitText() {
 	}

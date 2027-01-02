@@ -396,6 +396,21 @@ class TraitDefinitionTest {
 	}
 
 	@Test
+	void aPlaceholderShowsABoundFromAListOfChecks() {
+		Modifier trait = read("""
+				{ "name": "Last Stand", "fits": ["sword"], "levels": { "max": 3 },
+				  "description": "{when_1_at_most:percent}% or {1.when_0_below}, {1.when_0_below:.1}, {1.amount}, {when_1_at_most:percent.1}",
+				  "effects": [
+				    { "type": "bonus_damage", "on": "hit", "amount": 1,
+				      "when": ["crouching", { "from": "health_share", "at_most": { "base": 0.25, "per_level": 0.25 } }] },
+				    { "type": "bonus_damage", "on": "hit", "amount": 2,
+				      "when": [{ "from": "hunger", "below": { "base": 5, "per_level": 2 } }] }] }""").create();
+		assertEquals("25% or 5, 5.0, 2, 25.0", trait.description());
+		trait.levelUp();
+		assertEquals("50% or 7, 7.0, 2, 50.0", trait.description());
+	}
+
+	@Test
 	void traitsThatUseRightClicksExcludeEachOther() {
 		String heal = """
 				{ "name": "Heal", "description": "x", "fits": ["sword"], "effects": [{ "type": "give", "what": "health", "amount": 1, "on": "%s" }] }""";
