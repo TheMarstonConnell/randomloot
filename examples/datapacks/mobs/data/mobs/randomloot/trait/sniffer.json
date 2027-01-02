@@ -1,0 +1,35 @@
+{
+  "name": "Sniffer's Nose",
+  "color": "dark_red",
+  "description": "{chance:percent}% chance to dig up ancient seeds from dirt.",
+  "fits": [
+    "shovel"
+  ],
+  "levels": {
+    "max": 5
+  },
+  "effects": [
+    {
+      "type": "run_all",
+      "on": "block_break",
+      "chance": {
+        "base": 0.02,
+        "per_level": 0.01,
+        "operation": "add_value"
+      },
+      "block_type": "#minecraft:sniffer_diggable_block",
+      "effects": [
+        {
+          "type": "drop",
+          "target": "holder",
+          "loot_table": "minecraft:gameplay/sniffer_digging"
+        },
+        {
+          "type": "play_sound",
+          "target": "holder",
+          "sound": "minecraft:entity.sniffer.drop_seed"
+        }
+      ]
+    }
+  ]
+}

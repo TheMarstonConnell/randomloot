@@ -1,0 +1,77 @@
+{
+  "name": "Creeper's Fuse",
+  "color": "green",
+  "description": "Crouch to light the fuse, for up to {max} seconds. Your next hit sets it off.",
+  "fits": [
+    "#weapons"
+  ],
+  "levels": {
+    "max": 3
+  },
+  "effects": [
+    {
+      "type": "run_all",
+      "on": "hold",
+      "when": [
+        "crouching",
+        {
+          "from": "counter",
+          "counter": "fuse",
+          "below": {
+            "base": 2,
+            "per_level": 1,
+            "operation": "add_value"
+          }
+        }
+      ],
+      "interval": 1,
+      "effects": [
+        {
+          "type": "count",
+          "target": "holder",
+          "interval": 1,
+          "counter": "fuse",
+          "max": {
+            "base": 2,
+            "per_level": 1,
+            "operation": "add_value"
+          },
+          "tooltip": "Fuse: {count}"
+        },
+        {
+          "type": "play_sound",
+          "target": "holder",
+          "sound": "minecraft:entity.creeper.primed"
+        }
+      ]
+    },
+    {
+      "type": "explode",
+      "on": "hit",
+      "target": "target",
+      "when": {
+        "from": "counter",
+        "counter": "fuse",
+        "above": 0
+      },
+      "power": {
+        "from": "counter",
+        "counter": "fuse",
+        "times": 0.75
+      },
+      "cost": 5
+    },
+    {
+      "type": "count",
+      "on": "hit",
+      "target": "holder",
+      "when": {
+        "from": "counter",
+        "counter": "fuse",
+        "above": 0
+      },
+      "counter": "fuse",
+      "set": 0
+    }
+  ]
+}

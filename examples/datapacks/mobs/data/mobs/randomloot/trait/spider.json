@@ -1,0 +1,26 @@
+{
+  "name": "Spider's Web",
+  "color": "dark_gray",
+  "description": "{chance:percent}% chance to trap the target in a cobweb.",
+  "fits": [
+    "#weapons"
+  ],
+  "levels": {
+    "max": 3
+  },
+  "effects": [
+    {
+      "type": "place_block",
+      "on": "hit",
+      "target": "target",
+      "chance": {
+        "base": 0.1,
+        "per_level": 0.05,
+        "operation": "add_value"
+      },
+      "cooldown": 5,
+      "block": "minecraft:cobweb",
+      "cost": 3
+    }
+  ]
+}

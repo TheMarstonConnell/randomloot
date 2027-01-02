@@ -1,0 +1,52 @@
+{
+  "name": "Witch's Brew",
+  "color": "dark_green",
+  "description": "{chance:percent}% chance to splash the target with a random harmful potion.",
+  "fits": [
+    "#weapons"
+  ],
+  "levels": {
+    "max": 3
+  },
+  "effects": [
+    {
+      "type": "pick_one",
+      "on": "hit",
+      "chance": {
+        "base": 0.2,
+        "per_level": 0.1,
+        "operation": "add_value"
+      },
+      "effects": [
+        {
+          "type": "apply_effect",
+          "target": "target",
+          "effect": "minecraft:poison",
+          "seconds": 5,
+          "weight": 3
+        },
+        {
+          "type": "apply_effect",
+          "target": "target",
+          "effect": "minecraft:slowness",
+          "seconds": 8,
+          "weight": 3
+        },
+        {
+          "type": "apply_effect",
+          "target": "target",
+          "effect": "minecraft:weakness",
+          "seconds": 8,
+          "weight": 3
+        },
+        {
+          "type": "apply_effect",
+          "target": "target",
+          "effect": "minecraft:wither",
+          "seconds": 4,
+          "weight": 1
+        }
+      ]
+    }
+  ]
+}

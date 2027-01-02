@@ -1,0 +1,32 @@
+{
+  "name": "Cat's Hiss",
+  "color": "yellow",
+  "description": "Creepers and phantoms within {target_radius} blocks are pushed away from you.",
+  "fits": [
+    "#armor"
+  ],
+  "levels": {
+    "max": 3
+  },
+  "effects": [
+    {
+      "type": "launch",
+      "on": "hold",
+      "target": "nearby_monsters",
+      "nearby_type": [
+        "minecraft:creeper",
+        "minecraft:phantom"
+      ],
+      "target_radius": {
+        "base": 4,
+        "per_level": 1,
+        "operation": "add_value"
+      },
+      "interval": 0.5,
+      "when": "first_of_set",
+      "direction": "away",
+      "strength": 0.5,
+      "lift": 0.1
+    }
+  ]
+}

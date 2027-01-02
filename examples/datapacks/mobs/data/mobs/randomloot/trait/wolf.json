@@ -1,0 +1,40 @@
+{
+  "name": "Wolf Pack",
+  "color": "gray",
+  "description": "Your hits give wolves within {target_radius} blocks Strength {tier:roman}, and your kills heal them.",
+  "fits": [
+    "#weapons"
+  ],
+  "levels": {
+    "max": 3
+  },
+  "effects": [
+    {
+      "type": "apply_effect",
+      "on": "hit",
+      "target": "nearby_entities",
+      "effect": "minecraft:strength",
+      "seconds": 5,
+      "nearby_type": "minecraft:wolf",
+      "target_radius": 16,
+      "amplifier": {
+        "base": 0,
+        "per_level": 1,
+        "operation": "add_value"
+      }
+    },
+    {
+      "type": "give",
+      "on": "kill",
+      "target": "nearby_entities",
+      "nearby_type": "minecraft:wolf",
+      "target_radius": 16,
+      "what": "health",
+      "amount": {
+        "base": 4,
+        "per_level": 2,
+        "operation": "add_value"
+      }
+    }
+  ]
+}

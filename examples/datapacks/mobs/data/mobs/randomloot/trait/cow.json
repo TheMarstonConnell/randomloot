@@ -1,0 +1,17 @@
+{
+  "name": "Cow's Comfort",
+  "color": "white",
+  "description": "Eating or drinking anything cures harmful effects, like milk does.",
+  "fits": [
+    "helmet"
+  ],
+  "effects": [
+    {
+      "type": "change_effects",
+      "on": "eat",
+      "target": "holder",
+      "kind": "harmful",
+      "multiply": 0
+    }
+  ]
+}

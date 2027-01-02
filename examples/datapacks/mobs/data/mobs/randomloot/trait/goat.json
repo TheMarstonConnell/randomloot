@@ -1,0 +1,45 @@
+{
+  "name": "Goat's Ram",
+  "color": "white",
+  "description": "Hit while sprinting to deal {share:percent}% more damage and send the target flying.",
+  "fits": [
+    "#weapons"
+  ],
+  "levels": {
+    "max": 3
+  },
+  "effects": [
+    {
+      "type": "run_all",
+      "on": "hit",
+      "when": "sprinting",
+      "effects": [
+        {
+          "type": "bonus_damage",
+          "target": "target",
+          "share": {
+            "base": 0.2,
+            "per_level": 0.1,
+            "operation": "add_value"
+          }
+        },
+        {
+          "type": "launch",
+          "target": "target",
+          "direction": "away",
+          "strength": {
+            "base": 0.8,
+            "per_level": 0.3,
+            "operation": "add_value"
+          },
+          "lift": 0.4
+        },
+        {
+          "type": "play_sound",
+          "target": "target",
+          "sound": "minecraft:entity.goat.ram_impact"
+        }
+      ]
+    }
+  ]
+}

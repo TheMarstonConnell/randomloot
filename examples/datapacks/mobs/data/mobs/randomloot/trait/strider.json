@@ -1,0 +1,36 @@
+{
+  "name": "Strider's Step",
+  "color": "red",
+  "description": "Walk on lava, which turns to basalt under your feet.",
+  "fits": [
+    "boots"
+  ],
+  "levels": {
+    "max": 2
+  },
+  "found_in": {
+    "description": "The Nether only",
+    "any_of": [
+      {
+        "dimension": "minecraft:the_nether"
+      }
+    ]
+  },
+  "effects": [
+    {
+      "type": "change_blocks",
+      "on": "hold",
+      "target": "holder",
+      "interval": 0.1,
+      "center": "below",
+      "shape": "disc",
+      "radius": {
+        "base": 1,
+        "per_level": 1,
+        "operation": "add_value"
+      },
+      "blocks": "minecraft:lava",
+      "into": "minecraft:basalt"
+    }
+  ]
+}

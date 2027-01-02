@@ -1,0 +1,8 @@
+{
+  "type": "randomloot:trait_change",
+  "item": {
+    "id": "minecraft:cobweb",
+    "count": 4
+  },
+  "trait": "mobs:spider"
+}

@@ -1,0 +1,25 @@
+{
+  "name": "Shulker's Lift",
+  "color": "light_purple",
+  "description": "{chance:percent}% chance to make the target float for {seconds} seconds.",
+  "fits": [
+    "#weapons"
+  ],
+  "levels": {
+    "max": 3
+  },
+  "effects": [
+    {
+      "type": "apply_effect",
+      "on": "hit",
+      "target": "target",
+      "effect": "minecraft:levitation",
+      "seconds": {
+        "base": 2,
+        "per_level": 1,
+        "operation": "add_value"
+      },
+      "chance": 0.2
+    }
+  ]
+}

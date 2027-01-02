@@ -1,0 +1,8 @@
+{
+  "type": "randomloot:trait_change",
+  "item": {
+    "id": "minecraft:saddle",
+    "count": 1
+  },
+  "trait": "mobs:horse"
+}

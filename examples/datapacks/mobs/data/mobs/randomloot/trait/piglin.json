@@ -1,0 +1,34 @@
+{
+  "name": "Piglin's Bargain",
+  "color": "gold",
+  "description": "{chance:percent}% chance that a kill also drops something a piglin would trade.",
+  "fits": [
+    "#weapons"
+  ],
+  "levels": {
+    "max": 3
+  },
+  "effects": [
+    {
+      "type": "run_all",
+      "on": "kill",
+      "chance": {
+        "base": 0.1,
+        "per_level": 0.05,
+        "operation": "add_value"
+      },
+      "effects": [
+        {
+          "type": "drop",
+          "target": "target",
+          "loot_table": "minecraft:gameplay/piglin_bartering"
+        },
+        {
+          "type": "play_sound",
+          "target": "target",
+          "sound": "minecraft:entity.piglin.admiring_item"
+        }
+      ]
+    }
+  ]
+}

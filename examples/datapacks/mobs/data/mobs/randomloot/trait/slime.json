@@ -1,0 +1,55 @@
+{
+  "name": "Slime's Bounce",
+  "color": "green",
+  "description": "Bounce back up after a fall, which hurts {1.reduce:percent}% less. Crouch to land normally.",
+  "fits": [
+    "boots"
+  ],
+  "levels": {
+    "max": 3
+  },
+  "excludes": [
+    "mobs:breeze"
+  ],
+  "effects": [
+    {
+      "type": "run_all",
+      "on": "land",
+      "when": [
+        "standing",
+        {
+          "from": "amount",
+          "above": 2
+        }
+      ],
+      "effects": [
+        {
+          "type": "launch",
+          "target": "holder",
+          "direction": "up",
+          "strength": {
+            "from": "amount",
+            "power": 0.5,
+            "times": 0.33,
+            "max": 2
+          }
+        },
+        {
+          "type": "play_sound",
+          "target": "holder",
+          "sound": "minecraft:entity.slime.jump"
+        }
+      ]
+    },
+    {
+      "type": "change_damage",
+      "on": "hurt",
+      "damage_type": "#minecraft:is_fall",
+      "reduce": {
+        "base": 0.4,
+        "per_level": 0.2,
+        "operation": "add_value"
+      }
+    }
+  ]
+}

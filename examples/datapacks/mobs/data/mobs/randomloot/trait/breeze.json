@@ -1,0 +1,49 @@
+{
+  "name": "Breezy",
+  "color": "aqua",
+  "description": "Sneak in mid-air to jump again, every {cooldown} seconds. Falls hurt {1.reduce:percent}% less.",
+  "fits": [
+    "boots"
+  ],
+  "levels": {
+    "max": 3
+  },
+  "effects": [
+    {
+      "type": "run_all",
+      "on": "sneak",
+      "when": "airborne",
+      "cooldown": 3,
+      "effects": [
+        {
+          "type": "launch",
+          "target": "holder",
+          "direction": "up",
+          "strength": {
+            "base": 0.7,
+            "per_level": 0.15,
+            "operation": "add_value"
+          }
+        },
+        {
+          "type": "particles",
+          "target": "holder",
+          "particle": {
+            "type": "minecraft:gust"
+          }
+        },
+        {
+          "type": "play_sound",
+          "target": "holder",
+          "sound": "minecraft:entity.breeze.jump"
+        }
+      ]
+    },
+    {
+      "type": "change_damage",
+      "on": "hurt",
+      "damage_type": "#minecraft:is_fall",
+      "reduce": 0.5
+    }
+  ]
+}

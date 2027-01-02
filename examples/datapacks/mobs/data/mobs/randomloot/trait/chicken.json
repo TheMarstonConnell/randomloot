@@ -1,0 +1,41 @@
+{
+  "name": "Chicken's Flutter",
+  "color": "white",
+  "description": "Flutter down from long falls, and lay an egg every {1.interval} seconds.",
+  "fits": [
+    "chestplate"
+  ],
+  "effects": [
+    {
+      "type": "apply_effect",
+      "on": "hold",
+      "target": "holder",
+      "effect": "minecraft:slow_falling",
+      "seconds": 1,
+      "when": [
+        "airborne",
+        {
+          "from": "fall_distance",
+          "above": 3
+        }
+      ]
+    },
+    {
+      "type": "run_all",
+      "on": "hold",
+      "interval": 300,
+      "effects": [
+        {
+          "type": "drop",
+          "target": "holder",
+          "item": "minecraft:egg"
+        },
+        {
+          "type": "play_sound",
+          "target": "holder",
+          "sound": "minecraft:entity.chicken.egg"
+        }
+      ]
+    }
+  ]
+}

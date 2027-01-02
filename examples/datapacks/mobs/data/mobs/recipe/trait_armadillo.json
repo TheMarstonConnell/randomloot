@@ -1,0 +1,8 @@
+{
+  "type": "randomloot:trait_change",
+  "item": {
+    "id": "minecraft:armadillo_scute",
+    "count": 4
+  },
+  "trait": "mobs:armadillo"
+}
