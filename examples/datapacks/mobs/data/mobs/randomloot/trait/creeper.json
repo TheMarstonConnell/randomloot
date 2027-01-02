@@ -10,9 +10,8 @@
   },
   "effects": [
     {
-      "type": "count",
+      "type": "run_all",
       "on": "hold",
-      "target": "holder",
       "when": [
         "crouching",
         {
@@ -26,32 +25,25 @@
         }
       ],
       "interval": 1,
-      "counter": "fuse",
-      "max": {
-        "base": 2,
-        "per_level": 1,
-        "operation": "add_value"
-      },
-      "tooltip": "Fuse: {count}"
-    },
-    {
-      "type": "play_sound",
-      "on": "hold",
-      "target": "holder",
-      "sound": "minecraft:entity.creeper.primed",
-      "when": [
-        "crouching",
+      "effects": [
         {
-          "from": "counter",
+          "type": "count",
+          "target": "holder",
+          "interval": 1,
           "counter": "fuse",
-          "below": {
+          "max": {
             "base": 2,
             "per_level": 1,
             "operation": "add_value"
-          }
+          },
+          "tooltip": "Fuse: {count}"
+        },
+        {
+          "type": "play_sound",
+          "target": "holder",
+          "sound": "minecraft:entity.creeper.primed"
         }
-      ],
-      "interval": 1
+      ]
     },
     {
       "type": "explode",

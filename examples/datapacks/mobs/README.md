@@ -21,7 +21,7 @@ The explosions of `creeper` and the basalt of `strider` change the world.
 | [`cat`](data/mobs/randomloot/trait/cat.json) | Cat's Hiss | armor | 16 cod | `hold` | `launch` |
 | [`chicken`](data/mobs/randomloot/trait/chicken.json) | Chicken's Flutter | chestplate | 16 egg | `hold` | `apply_effect`, `run_all`, `drop`, `play_sound` |
 | [`cow`](data/mobs/randomloot/trait/cow.json) | Cow's Comfort | helmet | 1 milk bucket | `eat` | `change_effects` |
-| [`creeper`](data/mobs/randomloot/trait/creeper.json) | Creeper's Fuse | weapons | 16 gunpowder | `hold`, `hit` | `count`, `play_sound`, `explode` |
+| [`creeper`](data/mobs/randomloot/trait/creeper.json) | Creeper's Fuse | weapons | 16 gunpowder | `hold`, `hit` | `run_all`, `count`, `play_sound`, `explode` |
 | [`dolphin`](data/mobs/randomloot/trait/dolphin.json) | Dolphin's Grace | leggings, boots | 2 nautilus shell | `hold` | `apply_effect` |
 | [`ender_dragon`](data/mobs/randomloot/trait/ender_dragon.json) | Dragon's Breath | hand held | 4 dragon breath | `use` | `summon`, `play_sound` |
 | [`enderman`](data/mobs/randomloot/trait/enderman.json) | Enderman's Dodge | armor | 8 popped chorus fruit | `hurt`, `low_health` | `change_damage`, `teleport` |
