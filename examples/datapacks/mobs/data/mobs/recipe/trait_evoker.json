@@ -1,0 +1,8 @@
+{
+  "type": "randomloot:trait_change",
+  "item": {
+    "id": "minecraft:totem_of_undying",
+    "count": 1
+  },
+  "trait": "mobs:evoker"
+}

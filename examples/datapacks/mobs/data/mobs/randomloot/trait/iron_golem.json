@@ -1,0 +1,35 @@
+{
+  "name": "Golem's Swing",
+  "color": "gray",
+  "description": "{chance:percent}% chance to throw the target into the air.",
+  "fits": [
+    "#weapons"
+  ],
+  "levels": {
+    "max": 4
+  },
+  "effects": [
+    {
+      "type": "run_all",
+      "on": "hit",
+      "chance": {
+        "base": 0.15,
+        "per_level": 0.1,
+        "operation": "add_value"
+      },
+      "effects": [
+        {
+          "type": "launch",
+          "target": "target",
+          "direction": "up",
+          "strength": 0.8
+        },
+        {
+          "type": "play_sound",
+          "target": "target",
+          "sound": "minecraft:entity.iron_golem.attack"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "type": "randomloot:trait_change",
+  "item": {
+    "id": "minecraft:dragon_breath",
+    "count": 4
+  },
+  "trait": "mobs:ender_dragon"
+}

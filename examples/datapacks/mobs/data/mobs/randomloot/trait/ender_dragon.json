@@ -1,0 +1,37 @@
+{
+  "name": "Dragon's Breath",
+  "color": "dark_purple",
+  "description": "Right-click to spit a dragon fireball. Costs {cost} durability.",
+  "fits": [
+    "#hand_held"
+  ],
+  "weight": 3,
+  "found_in": {
+    "description": "The End dimension only",
+    "any_of": [
+      {
+        "dimension": "minecraft:the_end"
+      }
+    ]
+  },
+  "effects": [
+    {
+      "type": "summon",
+      "on": "use",
+      "target": "holder",
+      "entity": "minecraft:dragon_fireball",
+      "direction": "look",
+      "strength": 1,
+      "cooldown": 5,
+      "cost": 15
+    },
+    {
+      "type": "play_sound",
+      "on": "use",
+      "target": "holder",
+      "sound": "minecraft:entity.ender_dragon.shoot",
+      "cooldown": 5,
+      "volume": 0.5
+    }
+  ]
+}

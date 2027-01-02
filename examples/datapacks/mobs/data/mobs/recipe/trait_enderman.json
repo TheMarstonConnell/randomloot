@@ -1,0 +1,8 @@
+{
+  "type": "randomloot:trait_change",
+  "item": {
+    "id": "minecraft:popped_chorus_fruit",
+    "count": 8
+  },
+  "trait": "mobs:enderman"
+}

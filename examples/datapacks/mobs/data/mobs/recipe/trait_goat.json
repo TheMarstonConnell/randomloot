@@ -1,0 +1,8 @@
+{
+  "type": "randomloot:trait_change",
+  "item": {
+    "id": "minecraft:goat_horn",
+    "count": 1
+  },
+  "trait": "mobs:goat"
+}

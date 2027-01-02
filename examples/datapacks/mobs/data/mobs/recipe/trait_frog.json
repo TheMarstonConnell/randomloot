@@ -1,0 +1,8 @@
+{
+  "type": "randomloot:trait_change",
+  "item": {
+    "id": "minecraft:lily_pad",
+    "count": 8
+  },
+  "trait": "mobs:frog"
+}

@@ -1,0 +1,8 @@
+{
+  "type": "randomloot:trait_change",
+  "item": {
+    "id": "minecraft:milk_bucket",
+    "count": 1
+  },
+  "trait": "mobs:cow"
+}

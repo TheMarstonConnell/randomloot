@@ -1,0 +1,34 @@
+{
+  "name": "Skeleton's Aim",
+  "color": "gray",
+  "description": "Right-click to shoot an arrow. Costs {cost} durability.",
+  "fits": [
+    "#weapons"
+  ],
+  "levels": {
+    "max": 3
+  },
+  "effects": [
+    {
+      "type": "summon",
+      "on": "use",
+      "target": "holder",
+      "entity": "minecraft:arrow",
+      "direction": "look",
+      "strength": {
+        "base": 2,
+        "per_level": 0.5,
+        "operation": "add_value"
+      },
+      "cooldown": 1,
+      "cost": 2
+    },
+    {
+      "type": "play_sound",
+      "on": "use",
+      "target": "holder",
+      "sound": "minecraft:entity.skeleton.shoot",
+      "cooldown": 1
+    }
+  ]
+}

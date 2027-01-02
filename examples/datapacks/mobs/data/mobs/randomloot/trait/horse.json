@@ -1,0 +1,31 @@
+{
+  "name": "Horse's Gallop",
+  "color": "gold",
+  "description": "Sprint {amount:percent}% faster and step up whole blocks.",
+  "fits": [
+    "leggings",
+    "boots"
+  ],
+  "levels": {
+    "max": 3
+  },
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "minecraft:movement_speed",
+      "operation": "add_multiplied_base",
+      "amount": {
+        "base": 0.1,
+        "per_level": 0.05,
+        "operation": "add_value"
+      },
+      "when": "sprinting"
+    },
+    {
+      "type": "attribute",
+      "attribute": "minecraft:step_height",
+      "operation": "add_value",
+      "amount": 0.4
+    }
+  ]
+}

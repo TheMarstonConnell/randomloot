@@ -1,0 +1,58 @@
+{
+  "name": "Evoker's Totem",
+  "color": "gold",
+  "description": "Cheats death, then needs {charge} seconds to recover.",
+  "fits": [
+    "chestplate"
+  ],
+  "levels": {
+    "max": 3
+  },
+  "weight": 3,
+  "effects": [
+    {
+      "type": "run_all",
+      "on": "death",
+      "charge": [
+        1200,
+        900,
+        600
+      ],
+      "cost": 50,
+      "effects": [
+        {
+          "type": "give",
+          "target": "holder",
+          "what": "health",
+          "amount": 6
+        },
+        {
+          "type": "apply_effect",
+          "target": "holder",
+          "effect": "minecraft:regeneration",
+          "seconds": 10,
+          "amplifier": 1
+        },
+        {
+          "type": "apply_effect",
+          "target": "holder",
+          "effect": "minecraft:absorption",
+          "seconds": 5,
+          "amplifier": 1
+        },
+        {
+          "type": "particles",
+          "target": "holder",
+          "particle": {
+            "type": "minecraft:totem_of_undying"
+          }
+        },
+        {
+          "type": "play_sound",
+          "target": "holder",
+          "sound": "minecraft:item.totem.use"
+        }
+      ]
+    }
+  ]
+}

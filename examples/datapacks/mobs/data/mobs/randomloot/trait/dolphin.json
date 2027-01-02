@@ -1,0 +1,22 @@
+{
+  "name": "Dolphin's Grace",
+  "color": "blue",
+  "description": "Swim like a dolphin.",
+  "fits": [
+    "leggings",
+    "boots"
+  ],
+  "excludes": [
+    "mobs:strider"
+  ],
+  "effects": [
+    {
+      "type": "apply_effect",
+      "on": "hold",
+      "target": "holder",
+      "effect": "minecraft:dolphins_grace",
+      "seconds": 2,
+      "when": "in_water"
+    }
+  ]
+}

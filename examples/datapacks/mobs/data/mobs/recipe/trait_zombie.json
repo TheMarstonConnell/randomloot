@@ -1,0 +1,8 @@
+{
+  "type": "randomloot:trait_change",
+  "item": {
+    "id": "minecraft:rotten_flesh",
+    "count": 32
+  },
+  "trait": "mobs:zombie"
+}

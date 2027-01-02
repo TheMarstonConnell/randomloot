@@ -1,0 +1,8 @@
+{
+  "type": "randomloot:trait_change",
+  "item": {
+    "id": "minecraft:pointed_dripstone",
+    "count": 16
+  },
+  "trait": "mobs:bat"
+}

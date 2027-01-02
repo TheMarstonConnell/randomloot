@@ -1,0 +1,8 @@
+{
+  "type": "randomloot:trait_change",
+  "item": {
+    "id": "minecraft:shulker_shell",
+    "count": 1
+  },
+  "trait": "mobs:shulker"
+}

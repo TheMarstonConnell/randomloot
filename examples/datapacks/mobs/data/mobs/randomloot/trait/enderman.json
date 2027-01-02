@@ -1,0 +1,35 @@
+{
+  "name": "Enderman's Dodge",
+  "color": "dark_purple",
+  "description": "{chance:percent}% chance to avoid arrows. Teleports you up to {distance} blocks ahead when your health gets low.",
+  "fits": [
+    "#armor"
+  ],
+  "levels": {
+    "max": 3
+  },
+  "effects": [
+    {
+      "type": "change_damage",
+      "on": "hurt",
+      "damage_type": "#minecraft:is_projectile",
+      "chance": {
+        "base": 0.1,
+        "per_level": 0.05,
+        "operation": "add_value"
+      },
+      "reduce": 1,
+      "sound": "minecraft:entity.enderman.teleport"
+    },
+    {
+      "type": "teleport",
+      "on": "low_health",
+      "target": "holder",
+      "when": "first_of_set",
+      "cooldown": 30,
+      "direction": "look",
+      "distance": 16,
+      "cost": 5
+    }
+  ]
+}

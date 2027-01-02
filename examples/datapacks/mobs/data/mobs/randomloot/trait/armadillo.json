@@ -1,0 +1,25 @@
+{
+  "name": "Armadillo's Curl",
+  "color": "gold",
+  "description": "Crouch to curl up and take {reduce:percent}% less damage.",
+  "fits": [
+    "chestplate",
+    "leggings"
+  ],
+  "levels": {
+    "max": 3
+  },
+  "effects": [
+    {
+      "type": "change_damage",
+      "on": "hurt",
+      "when": "crouching",
+      "reduce": {
+        "base": 0.2,
+        "per_level": 0.1,
+        "operation": "add_value"
+      },
+      "sound": "minecraft:entity.armadillo.hurt_reduced"
+    }
+  ]
+}

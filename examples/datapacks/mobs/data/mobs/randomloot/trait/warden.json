@@ -1,0 +1,49 @@
+{
+  "name": "Warden's Boom",
+  "color": "dark_aqua",
+  "description": "Hits unleash a sonic boom for {amount} damage. Needs {charge} seconds to charge.",
+  "fits": [
+    "#weapons"
+  ],
+  "levels": {
+    "max": 3
+  },
+  "weight": 3,
+  "effects": [
+    {
+      "type": "run_all",
+      "on": "hit",
+      "charge": 15,
+      "effects": [
+        {
+          "type": "bonus_damage",
+          "target": "target",
+          "amount": {
+            "base": 6,
+            "per_level": 2,
+            "operation": "add_value"
+          }
+        },
+        {
+          "type": "launch",
+          "target": "target",
+          "direction": "away",
+          "strength": 1,
+          "lift": 0.3
+        },
+        {
+          "type": "particles",
+          "target": "target",
+          "particle": {
+            "type": "minecraft:sonic_boom"
+          }
+        },
+        {
+          "type": "play_sound",
+          "target": "target",
+          "sound": "minecraft:entity.warden.sonic_boom"
+        }
+      ]
+    }
+  ]
+}

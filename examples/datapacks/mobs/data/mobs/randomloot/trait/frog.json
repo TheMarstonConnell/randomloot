@@ -1,0 +1,35 @@
+{
+  "name": "Frog's Tongue",
+  "color": "green",
+  "description": "Right-click to pull in every monster within {target_radius} blocks. Costs {cost} durability.",
+  "fits": [
+    "#hand_held"
+  ],
+  "levels": {
+    "max": 3
+  },
+  "effects": [
+    {
+      "type": "launch",
+      "on": "use",
+      "target": "nearby_monsters",
+      "target_radius": {
+        "base": 6,
+        "per_level": 2,
+        "operation": "add_value"
+      },
+      "cooldown": 3,
+      "cost": 3,
+      "direction": "away",
+      "strength": -1,
+      "lift": 0.3
+    },
+    {
+      "type": "play_sound",
+      "on": "use",
+      "target": "holder",
+      "sound": "minecraft:entity.frog.tongue",
+      "cooldown": 3
+    }
+  ]
+}

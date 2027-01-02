@@ -1,0 +1,8 @@
+{
+  "type": "randomloot:trait_change",
+  "item": {
+    "id": "minecraft:breeze_rod",
+    "count": 2
+  },
+  "trait": "mobs:breeze"
+}

@@ -1,0 +1,37 @@
+{
+  "name": "Zombie's Hunger",
+  "color": "dark_green",
+  "description": "Rotten flesh never makes you sick and feeds you {1.amount} more.",
+  "fits": [
+    "helmet"
+  ],
+  "levels": {
+    "max": 3
+  },
+  "effects": [
+    {
+      "type": "change_effects",
+      "on": "eat",
+      "target": "holder",
+      "when": {
+        "item_type": "minecraft:rotten_flesh"
+      },
+      "effect": "minecraft:hunger",
+      "multiply": 0
+    },
+    {
+      "type": "give",
+      "on": "eat",
+      "target": "holder",
+      "when": {
+        "item_type": "minecraft:rotten_flesh"
+      },
+      "what": "food",
+      "amount": {
+        "base": 2,
+        "per_level": 1,
+        "operation": "add_value"
+      }
+    }
+  ]
+}
